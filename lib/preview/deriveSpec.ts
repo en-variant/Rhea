@@ -1,4 +1,4 @@
-import type { Analysis, Answer, Item, ProjectType, Quote } from '@/lib/schemas';
+import type { Analysis, Answer, Item, OptionId, ProjectType, Quote } from '@/lib/schemas';
 
 export type BlockState = 'confirmed' | 'suggested' | 'tbc' | 'previewing';
 
@@ -19,7 +19,7 @@ export type BlockKind =
 
 export interface PreviewOption {
   topicId: string;
-  optionId: 'A' | 'B';
+  optionId: OptionId;
 }
 
 export interface CanvasBlock {

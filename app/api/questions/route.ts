@@ -2,23 +2,18 @@ import Anthropic from '@anthropic-ai/sdk';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { redact } from '@/lib/llm/redact';
+import { ChecklistOptionSchema } from '@/lib/schemas';
 import type { Question } from '@/lib/schemas';
 
-const ChecklistOptionSchema = z.object({
-  id: z.enum(['A', 'B']),
-  title: z.string().min(1),
-  time: z.string().min(1),
-  work: z.string().min(1),
-  cost: z.string().min(1),
-});
+
 
 const QuestionSchema = z.object({
   itemId: z.string().min(1),
   topicId: z.string().min(1),
   text: z.string().min(1),
   whyItMatters: z.string().min(1),
-  options: z.tuple([ChecklistOptionSchema, ChecklistOptionSchema]),
-  recommended: z.enum(['A', 'B']),
+  options: z.array(ChecklistOptionSchema).min(1),
+  recommended: z.enum(['A', 'B', 'C']),
 });
 
 const RequestBodySchema = z.object({
@@ -36,10 +31,7 @@ function redactQuestion(question: Question): Question {
     ...question,
     text: redact(question.text),
     whyItMatters: redact(question.whyItMatters),
-    options: [
-      { ...question.options[0], title: redact(question.options[0].title) },
-      { ...question.options[1], title: redact(question.options[1].title) },
-    ],
+    options: question.options.map((option) => ({ ...option, title: redact(option.title) })),
   };
 }
 
@@ -110,10 +102,14 @@ export async function POST(request: Request) {
     const updatedQuestion: Question = {
       ...safeQuestion,
       text: redact(reworded.data.text),
-      options: [
-        { ...safeQuestion.options[0], title: redact(reworded.data.optionATitle) },
-        { ...safeQuestion.options[1], title: redact(reworded.data.optionBTitle) },
-      ],
+      options: safeQuestion.options.map((option) => ({
+        ...option,
+        title: option.id === 'A'
+          ? redact(reworded.data.optionATitle)
+          : option.id === 'B'
+            ? redact(reworded.data.optionBTitle)
+            : option.title,
+      })),
     };
 
     return NextResponse.json({ question: updatedQuestion, source: 'claude' });

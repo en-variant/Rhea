@@ -15,11 +15,13 @@ import {
 } from 'lucide-react';
 import { SplitText } from '@/components/anim/SplitText';
 import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
+import { DecisionBoard } from '@/components/DecisionBoard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EMPTY_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
-import { getQuestion } from '@/lib/engine';
-import type { Answer, Item, Question } from '@/lib/schemas';
+import { getQuestion, getTopicsForProject } from '@/lib/engine';
+import type { Answer, Item, OptionId, Question } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
+import { OptionStage } from '@/components/stage/OptionStage';
 
 export function StepDecide() {
   const prefersReduced = useReducedMotion();
@@ -29,7 +31,12 @@ export function StepDecide() {
   const saveAnswer = useRheaStore((s) => s.saveAnswer);
   const clearAnswer = useRheaStore((s) => s.clearAnswer);
   const setRewordedQuestion = useRheaStore((s) => s.setRewordedQuestion);
+  const appendBoardLog = useRheaStore((s) => s.appendBoardLog);
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
+  const stage = useRheaStore((s) => s.stage);
+  const openStageTopic = useRheaStore((s) => s.openTopic);
+  const hoverStageOption = useRheaStore((s) => s.hoverOption);
+  const pinStageOption = useRheaStore((s) => s.pinOption);
 
   const openItems = useMemo(() => {
     if (!analysis) return [];
@@ -50,6 +57,14 @@ export function StepDecide() {
   const displayQuestion: Question | null = baseQuestion
     ? rewordedQuestions[baseQuestion.itemId] ?? baseQuestion
     : null;
+
+  const checklistTopic = currentItem && analysis
+    ? getTopicsForProject(analysis.projectType).find((topic) => topic.id === currentItem.topicId)
+    : undefined;
+
+  useEffect(() => {
+    if (currentItem) openStageTopic(currentItem.topicId);
+  }, [currentItem, openStageTopic]);
 
   const existingAnswer = currentItem
     ? answers.find((a) => a.topicId === currentItem.topicId)
@@ -98,7 +113,7 @@ export function StepDecide() {
     return (
       <section className="mx-auto w-full max-w-3xl px-4 py-12 text-center">
         <div className="paper-card rounded-3xl border border-forest/15 p-8">
-          <p className="font-hand text-2xl text-coral mb-2">All clear!</p>
+          <p className="font-hand text-2xl text-coralText mb-2">All clear!</p>
           <h2 className="font-display text-3xl font-semibold text-forestDeep mb-3">
             {EMPTY_STATES[2]}
           </h2>
@@ -126,32 +141,27 @@ export function StepDecide() {
     }
   }
 
-  function handleSelectOption(optId: 'A' | 'B') {
-    if (!displayQuestion || !currentItem) return;
-    const option = displayQuestion.options.find((o) => o.id === optId);
-    if (!option) return;
-
-    const answer: Answer = {
-      itemId: currentItem.id,
-      topicId: currentItem.topicId,
-      choice: optId,
-      value: option.title,
-      status: 'confirmed',
-      at: new Date().toISOString(),
-    };
-    saveAnswer(answer);
-    goNextOrFinish();
+  function handleSelectOption(optId: OptionId) {
+    pinStageOption(optId);
   }
 
   function handleSaveCustom() {
     if (!currentItem || !customDraft.trim()) return;
-    saveAnswer({
+    const answer: Answer = {
       itemId: currentItem.id,
       topicId: currentItem.topicId,
       choice: 'custom',
       value: customDraft.trim(),
       status: 'confirmed',
       at: new Date().toISOString(),
+    };
+    saveAnswer(answer);
+    appendBoardLog({
+      topicId: currentItem.topicId,
+      from: currentItem.label === 'missing' ? 'empty' : 'half',
+      to: 'confirmed',
+      source: 'custom',
+      at: answer.at,
     });
     goNextOrFinish();
   }
@@ -173,10 +183,18 @@ export function StepDecide() {
 
   function handleAcceptSuggestion() {
     if (!currentItem || !existingAnswer) return;
-    saveAnswer({
+    const answer: Answer = {
       ...existingAnswer,
       status: 'confirmed',
       at: new Date().toISOString(),
+    };
+    saveAnswer(answer);
+    appendBoardLog({
+      topicId: currentItem.topicId,
+      from: 'half',
+      to: 'confirmed',
+      source: 'accepted-suggestion',
+      at: answer.at,
     });
     goNextOrFinish();
   }
@@ -192,12 +210,12 @@ export function StepDecide() {
       initial={prefersReduced ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35 }}
-      className="mx-auto w-full max-w-4xl px-4 py-8"
+      className="mx-auto w-full max-w-[90rem] px-4 py-8"
     >
       {/* Header + Three.js Decision Orb */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="font-hand text-2xl text-coral mb-0.5">
+          <p className="font-hand text-2xl text-coralText mb-0.5">
             Step 3 — Question {safeIndex + 1} of {openItems.length}
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-forestDeep">
@@ -245,6 +263,15 @@ export function StepDecide() {
         })}
       </div>
 
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(420px,45vw)]">
+        <div className="min-w-0">
+      <DecisionBoard
+        onOpenTopic={(topicId) => {
+          const topicIndex = openItems.findIndex((item) => item.topicId === topicId);
+          if (topicIndex >= 0) setIndex(topicIndex);
+        }}
+      />
+
       {/* Active Question Card */}
       <motion.div
         key={displayQuestion.itemId}
@@ -271,7 +298,7 @@ export function StepDecide() {
           {displayQuestion.text}
         </h2>
 
-        <p className="font-hand text-xl text-coral mb-6">
+        <p className="font-hand text-xl text-coralText mb-6">
           Why it matters: {displayQuestion.whyItMatters}
         </p>
 
@@ -320,6 +347,11 @@ export function StepDecide() {
                 key={opt.id}
                 type="button"
                 onClick={() => handleSelectOption(opt.id)}
+                onMouseEnter={() => hoverStageOption(opt.id)}
+                onMouseLeave={() => hoverStageOption(null)}
+                onFocus={() => hoverStageOption(opt.id)}
+                onBlur={() => hoverStageOption(null)}
+                aria-pressed={stage.pinned.includes(opt.id)}
                 className={`text-left rounded-2xl border-2 p-5 transition-all focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
                   isSelected
                     ? 'border-forest bg-forest/10 shadow-md'
@@ -331,7 +363,7 @@ export function StepDecide() {
                     {opt.id}
                   </span>
                   {displayQuestion.recommended === opt.id && (
-                    <span className="font-mono text-[11px] text-forest/80">Common choice</span>
+                    <span className="font-mono text-[11px] text-forestDeep">Common choice</span>
                   )}
                 </div>
 
@@ -364,7 +396,7 @@ export function StepDecide() {
           })}
         </div>
 
-        <p className="text-[11px] font-mono text-forestDeep/65 mb-6">
+        <p className="text-[11px] font-mono text-forestDeep/80 mb-6">
           Rhea does not quote prices — cost lines are relative indications only, and the final price is agreed with the freelancer.
         </p>
 
@@ -441,6 +473,9 @@ export function StepDecide() {
           </div>
         </div>
       </motion.div>
+        </div>
+        {checklistTopic && <OptionStage topic={checklistTopic} />}
+      </div>
     </motion.section>
   );
 }

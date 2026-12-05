@@ -96,7 +96,7 @@ describe('Site Canvas derivation', () => {
       itemId: pagesItem.id,
       topicId: 'pages',
       choice: 'suggested' as const,
-      value: 'Single landing page',
+      value: 'One scrolling page',
       status: 'suggested' as const,
       at: '2026-12-06T00:00:00.000Z',
     }];
@@ -119,7 +119,7 @@ describe('Site Canvas components', () => {
 
     expect(screen.getByRole('region', { name: /Editor for Number of pages/i })).toBeInTheDocument();
 
-    const option = screen.getByRole('button', { name: /Single landing page/i });
+    const option = screen.getByRole('button', { name: /One scrolling page/i });
     fireEvent.mouseEnter(option);
     expect(useRheaStore.getState().previewOption).toEqual({ topicId: 'pages', optionId: 'A' });
     fireEvent.mouseLeave(option);
