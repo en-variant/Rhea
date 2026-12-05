@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { AppHeader } from '@/components/AppHeader';
 import { AuthScreen } from '@/components/AuthScreen';
@@ -10,13 +10,15 @@ import { StepDecide } from '@/components/steps/StepDecide';
 import { StepPaste } from '@/components/steps/StepPaste';
 import { StepReview } from '@/components/steps/StepReview';
 import type { AuthUser } from '@/lib/auth';
-import { useRheaStore } from '@/lib/store';
+import { hasCurrentAnalysis, hasDraftWork, useRheaStore } from '@/lib/store';
 
 export default function HomePage() {
   const user = useRheaStore((s) => s.user);
   const authChecked = useRheaStore((s) => s.authChecked);
   const currentStep = useRheaStore((s) => s.currentStep);
-  const analysis = useRheaStore((s) => s.analysis);
+  const hasAnalysis = useRheaStore(hasCurrentAnalysis);
+  const canReset = useRheaStore((s) => s.analysis !== null || s.text.length > 0 || s.projectType !== 'website');
+  const [loggingOut, setLoggingOut] = useState(false);
   const setUser = useRheaStore((s) => s.setUser);
   const setAuthChecked = useRheaStore((s) => s.setAuthChecked);
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
@@ -45,9 +47,16 @@ export default function HomePage() {
   }, [setUser, setAuthChecked]);
 
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+    if (loggingOut) return;
+    setLoggingOut(true);
     setUser(null);
-    resetFlow();
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Local workflow is already cleared even if the network fails.
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   return (
@@ -62,7 +71,7 @@ export default function HomePage() {
 
         <ThreeBackdrop step={user ? currentStep : 0} />
 
-        {!authChecked ? (
+        {!authChecked || loggingOut ? (
           <main
             id="main-content"
             className="relative z-10 flex flex-1 items-center justify-center p-6"
@@ -78,9 +87,16 @@ export default function HomePage() {
             <AppHeader
               user={user}
               currentStep={currentStep}
-              hasAnalysis={analysis !== null}
+              hasAnalysis={hasAnalysis}
+              canReset={canReset}
               onSelectStep={setCurrentStep}
-              onReset={resetFlow}
+              onReset={() => {
+                const state = useRheaStore.getState();
+                if ((!hasDraftWork(state) && !state.text.trim()) ||
+                  window.confirm('Start a new request? Your request, answers and draft edits will be cleared.')) {
+                  resetFlow();
+                }
+              }}
               onLogout={() => void handleLogout()}
             />
             <main id="main-content" className="relative z-10 flex-1">

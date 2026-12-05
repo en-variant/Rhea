@@ -9,6 +9,7 @@ interface AppHeaderProps {
   user: AuthUser;
   currentStep: WorkflowStep;
   hasAnalysis: boolean;
+  canReset: boolean;
   onSelectStep: (step: WorkflowStep) => void;
   onReset: () => void;
   onLogout: () => void;
@@ -18,6 +19,7 @@ export function AppHeader({
   user,
   currentStep,
   hasAnalysis,
+  canReset,
   onSelectStep,
   onReset,
   onLogout,
@@ -55,7 +57,7 @@ export function AppHeader({
             </span>
           </span>
 
-          {hasAnalysis && (
+          {canReset && (
             <button
               type="button"
               onClick={onReset}

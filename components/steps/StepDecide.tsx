@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
@@ -36,8 +36,11 @@ export function StepDecide() {
     return analysis.items.filter((item) => item.label !== 'confirmed');
   }, [analysis]);
 
-  const [index, setIndex] = useState(0);
-  const [customDrafts, setCustomDrafts] = useState<Record<string, string>>({});
+  const index = useRheaStore((s) => s.questionIndex);
+  const setIndex = useRheaStore((s) => s.setQuestionIndex);
+  const customDrafts = useRheaStore((s) => s.customDrafts);
+  const setCustomDraft = useRheaStore((s) => s.setCustomDraft);
+  const revision = useRheaStore((s) => s.revision);
 
   const safeIndex = Math.min(index, Math.max(0, openItems.length - 1));
   const currentItem: Item | undefined = openItems[safeIndex];
@@ -47,9 +50,8 @@ export function StepDecide() {
     return getQuestion(currentItem, analysis.projectType);
   }, [analysis, currentItem]);
 
-  const displayQuestion: Question | null = baseQuestion
-    ? rewordedQuestions[baseQuestion.itemId] ?? baseQuestion
-    : null;
+  const cachedQuestion = baseQuestion ? rewordedQuestions[baseQuestion.itemId] : undefined;
+  const displayQuestion = cachedQuestion ?? baseQuestion;
 
   const existingAnswer = currentItem
     ? answers.find((a) => a.topicId === currentItem.topicId)
@@ -62,7 +64,7 @@ export function StepDecide() {
 
   // Non-blocking optional Claude rewording (uses engine wording immediately; swaps within 2s if available)
   useEffect(() => {
-    if (!baseQuestion || rewordedQuestions[baseQuestion.itemId]) return;
+    if (!baseQuestion || cachedQuestion || existingAnswer) return;
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2000);
@@ -75,8 +77,8 @@ export function StepDecide() {
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { question?: Question; source?: string } | null) => {
-        if (data?.question && data.source === 'claude') {
-          setRewordedQuestion(baseQuestion.itemId, data.question);
+        if (!controller.signal.aborted && data?.question && data.source === 'claude') {
+          setRewordedQuestion(baseQuestion.itemId, data.question, revision);
         }
       })
       .catch(() => {
@@ -90,7 +92,7 @@ export function StepDecide() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [baseQuestion, rewordedQuestions, setRewordedQuestion]);
+  }, [baseQuestion, cachedQuestion, existingAnswer, revision, setRewordedQuestion]);
 
   if (!analysis) return null;
 
@@ -157,7 +159,7 @@ export function StepDecide() {
   }
 
   function handleRecommendForMe() {
-    if (!displayQuestion || !currentItem) return;
+    if (!displayQuestion || !currentItem || existingAnswer?.status === 'confirmed') return;
     const recOption = displayQuestion.options.find((o) => o.id === displayQuestion.recommended);
     if (!recOption) return;
 
@@ -172,9 +174,13 @@ export function StepDecide() {
   }
 
   function handleAcceptSuggestion() {
-    if (!currentItem || !existingAnswer) return;
+    if (!currentItem || existingAnswer?.status !== 'suggested') return;
+    const acceptedOption = displayQuestion?.options.find((option) =>
+      option.id === displayQuestion?.recommended && option.title === existingAnswer.value
+    );
     saveAnswer({
       ...existingAnswer,
+      choice: acceptedOption?.id ?? 'suggested',
       status: 'confirmed',
       at: new Date().toISOString(),
     });
@@ -183,7 +189,6 @@ export function StepDecide() {
 
   function handleDecideLater() {
     if (!currentItem) return;
-    clearAnswer(currentItem.topicId);
     goNextOrFinish();
   }
 
@@ -305,9 +310,25 @@ export function StepDecide() {
                 onClick={() => clearAnswer(currentItem.topicId)}
                 className="rounded-xl border border-forest/25 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
-                Change
+                Dismiss suggestion
               </button>
             </div>
+          </div>
+        )}
+
+        {existingAnswer?.status === 'confirmed' && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-forest/25 bg-forest/5 p-4">
+            <div className="min-w-0">
+              <p className="font-mono text-xs font-semibold text-forest">Confirmed answer</p>
+              <p className="break-words text-sm text-forestDeep">{existingAnswer.value}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => clearAnswer(currentItem.topicId)}
+              className="rounded-xl border border-forest/25 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+            >
+              Clear answer
+            </button>
           </div>
         )}
 
@@ -380,13 +401,7 @@ export function StepDecide() {
               id="custom-answer"
               type="text"
               value={customDraft}
-              onChange={(e) => {
-                const value = e.target.value;
-                setCustomDrafts((prev) => ({
-                  ...prev,
-                  [currentItem.topicId]: value,
-                }));
-              }}
+              onChange={(e) => setCustomDraft(currentItem.topicId, e.target.value)}
               placeholder="Or type your own answer…"
               className="flex-1 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-sm text-forestDeep placeholder:text-forestDeep/60 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
             />
@@ -405,7 +420,8 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={handleRecommendForMe}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-gold bg-gold/20 px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-gold/30 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+                disabled={existingAnswer?.status === 'confirmed'}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-gold bg-gold/20 px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-gold/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-forestDeep" aria-hidden="true" />
                 <span>Recommend for me</span>
@@ -417,7 +433,7 @@ export function StepDecide() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep/85 hover:bg-creamSoft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Decide later</span>
+                <span>{existingAnswer ? 'Continue' : 'Decide later'}</span>
               </button>
             </div>
 

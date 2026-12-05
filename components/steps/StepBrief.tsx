@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -18,17 +18,28 @@ import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
 import { EMPTY_STATES, ERROR_STATES, STEP_INTROS, SUCCESS_TOASTS, pickCopy } from '@/lib/copy';
 import { briefToMarkdown, buildBrief, getQuestion, questionsToText } from '@/lib/engine';
 import type { Brief, BriefSection, Question } from '@/lib/schemas';
-import { useRheaStore } from '@/lib/store';
+import { hasCurrentAnalysis, useRheaStore } from '@/lib/store';
 
 export function StepBrief() {
   const prefersReduced = useReducedMotion();
   const analysis = useRheaStore((s) => s.analysis);
   const answers = useRheaStore((s) => s.answers);
+  const revision = useRheaStore((s) => s.revision);
   const editedBriefValues = useRheaStore((s) => s.editedBriefValues);
   const setEditedBriefValue = useRheaStore((s) => s.setEditedBriefValue);
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
 
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (toastTimer.current !== null) clearTimeout(toastTimer.current);
+    };
+  }, []);
 
   const baseBrief = useMemo(() => {
     if (!analysis) return null;
@@ -74,14 +85,22 @@ export function StepBrief() {
   const confirmedSectionsCount = liveBrief.sections.filter((s) => s.value !== null).length;
   const totalSectionsCount = liveBrief.sections.length;
 
+  function canExport() {
+    const state = useRheaStore.getState();
+    return state.user !== null && state.currentStep === 4 && state.revision === revision &&
+      state.analysis === analysis && hasCurrentAnalysis(state) &&
+      state.answers === answers && state.editedBriefValues === editedBriefValues;
+  }
+
   function showToastMessage(msg: string) {
+    if (!mounted.current || !canExport()) return;
+    if (toastTimer.current !== null) clearTimeout(toastTimer.current);
     setToast(msg);
-    setTimeout(() => {
-      setToast((curr) => (curr === msg ? null : curr));
-    }, 2600);
+    toastTimer.current = setTimeout(() => setToast(null), 2600);
   }
 
   async function copyToClipboard(content: string, successMessage: string) {
+    if (!canExport()) return;
     try {
       await navigator.clipboard.writeText(content);
       showToastMessage(successMessage);
@@ -91,7 +110,7 @@ export function StepBrief() {
   }
 
   function handleDownloadMarkdown() {
-    if (!liveBrief) return;
+    if (!liveBrief || !canExport()) return;
     const md = briefToMarkdown(liveBrief);
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);

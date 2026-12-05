@@ -1,12 +1,12 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Globe, Loader2, Palette, Sparkles } from 'lucide-react';
+import { ArrowRight, Globe, Palette, Sparkles } from 'lucide-react';
 import { SplitText } from '@/components/anim/SplitText';
-import { EMPTY_STATES, LOADING_LINES, STEP_INTROS, pickCopy } from '@/lib/copy';
+import { EMPTY_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
 import type { ProjectType } from '@/lib/schemas';
-import { useRheaStore } from '@/lib/store';
+import { hasCurrentAnalysis, hasDraftWork, useRheaStore } from '@/lib/store';
 
 const SAMPLES: {
   id: string;
@@ -42,8 +42,8 @@ export function StepPaste() {
   const setProjectType = useRheaStore((s) => s.setProjectType);
   const runAnalysis = useRheaStore((s) => s.runAnalysis);
 
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [loadingLineIdx, setLoadingLineIdx] = useState(0);
+  const hasAnalysis = useRheaStore(hasCurrentAnalysis);
+  const hasPreviousAnalysis = useRheaStore((s) => s.analysis !== null);
   const websiteRadioRef = useRef<HTMLButtonElement>(null);
   const brandingRadioRef = useRef<HTMLButtonElement>(null);
 
@@ -56,21 +56,17 @@ export function StepPaste() {
     }
   }
 
-  const canSubmit = text.trim().length > 0 && !isAnalyzing;
+  const canSubmit = text.trim().length > 0;
 
   function handleAnalyze() {
+    const state = useRheaStore.getState();
     if (!canSubmit) return;
-    if (prefersReduced) {
-      runAnalysis();
-      return;
-    }
-
-    setIsAnalyzing(true);
-    setLoadingLineIdx((prev) => (prev + 1) % LOADING_LINES.length);
-    setTimeout(() => {
-      runAnalysis();
-      setIsAnalyzing(false);
-    }, 420);
+    const replacingWork = !hasCurrentAnalysis(state) && hasDraftWork(state);
+    if (replacingWork && !window.confirm(
+      'Review this changed request? Your previous answers, custom drafts and brief edits will be cleared.'
+    )) return;
+    // The rules engine is synchronous; no delayed callback can analyze a newer input.
+    runAnalysis(replacingWork);
   }
 
   return (
@@ -179,14 +175,9 @@ export function StepPaste() {
         {/* Footer CTA */}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-forest/15 pt-5">
           <p className="text-xs text-forestDeep/80">
-            {isAnalyzing ? (
-              <span className="inline-flex items-center gap-2 font-mono text-forest">
-                <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" aria-hidden="true" />
-                <span>{LOADING_LINES[loadingLineIdx]}</span>
-              </span>
-            ) : (
-              'Every Confirmed or Unclear badge cites an exact phrase—never guessed.'
-            )}
+            {hasPreviousAnalysis && !hasAnalysis
+              ? 'Request changed. Review it again before opening the brief, or restore the original request.'
+              : 'Every Confirmed or Unclear badge cites an exact phrase—never guessed.'}
           </p>
 
           <button
@@ -195,7 +186,7 @@ export function StepPaste() {
             onClick={handleAnalyze}
             className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream shadow-sm hover:bg-forestDeep transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
-            <span>{isAnalyzing ? 'Checking receipts…' : 'Review my request'}</span>
+            <span>{hasAnalysis ? 'Return to review' : 'Review my request'}</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
