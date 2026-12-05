@@ -2,7 +2,8 @@
 
 import { create } from 'zustand';
 import type { AuthUser } from '@/lib/auth';
-import { analyze } from '@/lib/engine';
+import { analyze, getQuestion } from '@/lib/engine';
+import { validRewordedText } from '@/lib/llm/questionRewording';
 import type { Analysis, Answer, ProjectType, Question } from '@/lib/schemas';
 
 export type WorkflowStep = 1 | 2 | 3 | 4;
@@ -159,7 +160,9 @@ export const useRheaStore = create<RheaState>((set, get) => ({
     if (!canEdit(state) || state.currentStep !== 3 || state.revision !== revision ||
       !item || item.id !== itemId || question.itemId !== itemId ||
       state.answers.some((answer) => answer.itemId === itemId)) return state;
-    return { rewordedQuestions: { ...state.rewordedQuestions, [itemId]: question } };
+    const base = state.analysis && getQuestion(item, state.analysis.projectType);
+    if (!base || !validRewordedText(question.text)) return state;
+    return { rewordedQuestions: { ...state.rewordedQuestions, [itemId]: { ...base, text: question.text } } };
   }),
 
   setQuestionIndex: (questionIndex) => set((state) => {

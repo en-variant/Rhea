@@ -86,6 +86,11 @@ export function StepPaste() {
         </p>
       </div>
 
+      <p className="mb-4 text-xs text-forestDeep/85">
+        Your pasted request, quotes and decisions stay in this browser&apos;s current session.
+        Optional AI question wording sends only a predefined catalog question, not your request or answers.
+        Avoid pasting confidential information.
+      </p>
       <div className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-8">
         {/* Project Type Toggle */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">

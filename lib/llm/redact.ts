@@ -5,7 +5,7 @@ const PHONE_REGEX =
   /(?<!\$)(?:(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)[\s.-]?)\d{3,5}[\s.-]?\d{3,5}(?:[\s.-]?\d{2,4})?|(?:\+\d{1,3}[\s.-]?)?\b\d{3,5}[\s.-]\d{3,5}(?:[\s.-]\d{2,5})?\b|\b\+?\d{10,15}\b)/g;
 
 /**
- * Replaces emails with [email] and phone numbers with [phone] before any text leaves the browser.
+ * Replaces emails with [email] and phone numbers with [phone] as a secondary check for optional generated wording. This is not a complete PII detector.
  */
 export function redact(text: string): string {
   if (!text) return '';

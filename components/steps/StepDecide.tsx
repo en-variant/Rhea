@@ -18,6 +18,7 @@ import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EMPTY_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
 import { getQuestion } from '@/lib/engine';
+import { mergeRewordedQuestion } from '@/lib/llm/questionRewording';
 import type { Answer, Item, Question } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
 import { verifiedQuote } from './reviewEvidence';
@@ -72,7 +73,8 @@ export function StepDecide() {
   }, [analysis, currentItem]);
 
   const cachedQuestion = baseQuestion ? rewordedQuestions[baseQuestion.itemId] : undefined;
-  const displayQuestion = cachedQuestion ?? baseQuestion;
+  const displayQuestion = baseQuestion;
+  const projectType = analysis?.projectType;
 
   const existingAnswer = currentItem
     ? answers.find((a) => a.topicId === currentItem.topicId)
@@ -83,9 +85,9 @@ export function StepDecide() {
       (existingAnswer?.choice === 'custom' ? existingAnswer.value : '')
     : '';
 
-  // Non-blocking optional Claude rewording (uses engine wording immediately; swaps within 2s if available)
+  // Optional AI wording is supplemental; the original question and choices always remain authoritative.
   useEffect(() => {
-    if (!baseQuestion || cachedQuestion || existingAnswer) return;
+    if (!baseQuestion || !projectType || cachedQuestion || existingAnswer) return;
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2000);
@@ -93,14 +95,14 @@ export function StepDecide() {
     fetch('/api/questions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: baseQuestion }),
+      body: JSON.stringify({ projectType, topicId: baseQuestion.topicId }),
       signal: controller.signal,
     })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { question?: Question; source?: string } | null) => {
-        if (!controller.signal.aborted && data?.question && data.source === 'claude') {
-          setRewordedQuestion(baseQuestion.itemId, data.question, revision);
-        }
+      .then((data: unknown) => {
+        if (controller.signal.aborted) return;
+        const reworded = mergeRewordedQuestion(baseQuestion, projectType, data);
+        if (reworded) setRewordedQuestion(baseQuestion.itemId, reworded, revision);
       })
       .catch(() => {
         // Silent fallback — engine wording stays active
@@ -113,7 +115,7 @@ export function StepDecide() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [baseQuestion, cachedQuestion, existingAnswer, revision, setRewordedQuestion]);
+  }, [baseQuestion, projectType, cachedQuestion, existingAnswer, revision, setRewordedQuestion]);
 
   if (!analysis) return null;
 
@@ -315,6 +317,13 @@ export function StepDecide() {
         <h2 ref={questionHeadingRef} tabIndex={-1} className="scroll-mt-40 font-display text-2xl sm:text-3xl font-semibold text-forestDeep leading-snug mb-2 focus-visible:outline-2 focus-visible:outline-forest">
           {displayQuestion.text}
         </h2>
+
+        {cachedQuestion && cachedQuestion.text !== displayQuestion.text && (
+          <p className="mb-3 text-sm text-forestDeep break-words">
+            <span className="font-medium">AI-assisted wording (optional): </span>
+            {cachedQuestion.text}
+          </p>
+        )}
 
         <p className="mb-3 rounded-xl bg-creamSoft px-3 py-2 text-xs text-forestDeep break-words">
           {sourceQuote ? <>Original wording: &ldquo;{sourceQuote.text}&rdquo;</> :
