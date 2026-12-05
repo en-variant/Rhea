@@ -50,8 +50,20 @@ export function StepDecide() {
 
   useEffect(() => {
     const heading = questionHeadingRef.current;
-    heading?.focus({ preventScroll: true });
-    heading?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    if (!heading) return;
+    const frame = requestAnimationFrame(() => {
+      // The header wraps on narrow screens; use its actual height, not a fixed guess.
+      const header = document.querySelector('header');
+      const top = (header?.getBoundingClientRect().bottom ?? 0) + 24;
+      heading.focus({ preventScroll: true });
+      const bounds = heading.getBoundingClientRect();
+      if (bounds.top < top || bounds.bottom > window.innerHeight) {
+        // Leave room for priority and topic labels above the heading.
+        heading.style.scrollMarginTop = `${top + 64}px`;
+        heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [currentItem?.id]);
 
   const baseQuestion: Question | null = useMemo(() => {

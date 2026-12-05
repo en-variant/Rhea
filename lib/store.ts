@@ -32,6 +32,7 @@ interface RheaState {
   saveAnswer: (answer: Answer) => void;
   clearAnswer: (topicId: string) => void;
   setEditedBriefValue: (topicId: string, value: string) => void;
+  clearEditedBriefValue: (topicId: string) => void;
   setRewordedQuestion: (itemId: string, question: Question, revision: number) => void;
   setQuestionIndex: (index: number) => void;
   setCustomDraft: (topicId: string, value: string) => void;
@@ -144,6 +145,13 @@ export const useRheaStore = create<RheaState>((set, get) => ({
   setEditedBriefValue: (topicId, value) => set((state) => {
     if (!canEdit(state) || !state.analysis?.items.some((item) => item.topicId === topicId)) return state;
     return { editedBriefValues: { ...state.editedBriefValues, [topicId]: value } };
+  }),
+
+  clearEditedBriefValue: (topicId) => set((state) => {
+    if (!canEdit(state) || !Object.prototype.hasOwnProperty.call(state.editedBriefValues, topicId)) return state;
+    const editedBriefValues = { ...state.editedBriefValues };
+    delete editedBriefValues[topicId];
+    return { editedBriefValues };
   }),
 
   setRewordedQuestion: (itemId, question, revision) => set((state) => {
