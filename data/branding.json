@@ -1,0 +1,368 @@
+[
+  {
+    "id": "logo_variations",
+    "topic": "Logo variations",
+    "priority": 1,
+    "patterns": [
+      "\\bprimary logo\\b",
+      "\\bwordmark\\b",
+      "\\blogo mark\\b",
+      "\\bicon version\\b",
+      "\\bmonogram\\b",
+      "\\bhorizontal and stacked\\b",
+      "\\bfavicon\\b"
+    ],
+    "negations": [
+      "\\bjust one logo\\b",
+      "\\bonly a single logo\\b",
+      "\\bno variations\\b"
+    ],
+    "question": "Which versions of the logo do you need?",
+    "whyItMatters": "A full logo suite works across wide headers, square profile icons, and small stamps.",
+    "options": [
+      {
+        "id": "A",
+        "title": "One primary logo plus a small square icon mark",
+        "time": "Focused design scope",
+        "work": "Main lockup and simplified avatar mark",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Full suite (primary, stacked, horizontal, icon, monochrome)",
+        "time": "Adds layout and export time",
+        "work": "Multiple responsive lockups tested at all sizes",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "file_formats",
+    "topic": "File formats",
+    "priority": 1,
+    "patterns": [
+      "\\bsvg\\b",
+      "\\bvector\\b",
+      "\\bai file\\b",
+      "\\beps\\b",
+      "\\bpng\\b",
+      "\\bpdf\\b",
+      "\\btransparent background\\b"
+    ],
+    "negations": [
+      "\\bpng only\\b",
+      "\\bno source files\\b"
+    ],
+    "question": "Which file formats do you need delivered at handover?",
+    "whyItMatters": "Printers and web developers need scalable vector files, not just a flat PNG image.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Web and print pack (SVG, transparent PNG, and PDF)",
+        "time": "Standard export step",
+        "work": "Clean vector and web-ready exports",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Full source kit (AI, EPS, SVG, PNG, PDF, brand sheet)",
+        "time": "Adds packaging and prep time",
+        "work": "Layered editable source files and spec sheet",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "colour_palette",
+    "topic": "Colour palette",
+    "priority": 1,
+    "patterns": [
+      "\\b#[0-9a-fA-F]{6}\\b",
+      "\\bhex codes?\\b",
+      "\\bcolour palette\\b",
+      "\\bcolor palette\\b",
+      "\\bbrand colours?\\b",
+      "\\bbrand colors?\\b",
+      "\\bblack and white\\b"
+    ],
+    "negations": [
+      "\\bno bright colours\\b",
+      "\\bno bright colors\\b",
+      "\\bno neon\\b"
+    ],
+    "question": "Do you have brand colours in mind, or should we choose a palette?",
+    "whyItMatters": "Colour choices affect print costs, contrast accessibility, and how the brand feels.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Use colours I already like (with hex codes refined)",
+        "time": "Faster direction alignment",
+        "work": "Tune contrast and secondary shades",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Create a fresh colour palette (primary, accent, neutrals)",
+        "time": "Adds palette exploration",
+        "work": "Moodboards, RGB and CMYK colour specs",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "B",
+    "verified": true
+  },
+  {
+    "id": "style_direction",
+    "topic": "Style direction",
+    "priority": 1,
+    "patterns": [
+      "\\bhand-?drawn\\b",
+      "\\bgeometric\\b",
+      "\\btypographic\\b",
+      "\\bserif\\b",
+      "\\bsans-serif\\b",
+      "\\bemblem\\b",
+      "\\bbadge style\\b",
+      "\\bmascot\\b"
+    ],
+    "negations": [
+      "\\bno mascot\\b",
+      "\\bno gradients?\\b",
+      "\\bno 3d\\b"
+    ],
+    "question": "What visual direction fits your brand personality?",
+    "whyItMatters": "Choosing between a wordmark, symbol, or illustration avoids wasted concept rounds.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Clean wordmark or geometric symbol (timeless and versatile)",
+        "time": "Predictable concept phase",
+        "work": "Custom lettering and crisp vector shapes",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Custom illustrated emblem or detailed badge",
+        "time": "Adds illustration time",
+        "work": "Detailed sketching and vector refinement",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "name_tagline",
+    "topic": "Name and tagline",
+    "priority": 1,
+    "patterns": [
+      "\\bcalled ['\"a-zA-Z0-9 ]+\\b",
+      "\\bbrand name is\\b",
+      "\\bcompany name is\\b",
+      "\\bwith the tagline\\b",
+      "\\bno tagline\\b"
+    ],
+    "negations": [
+      "\\bno tagline\\b",
+      "\\bwithout (?:a )?tagline\\b",
+      "\\bdo not include (?:a )?tagline\\b"
+    ],
+    "question": "Is your business name final, and should a tagline appear in the logo?",
+    "whyItMatters": "Changing the spelling or adding a tagline later changes the balance of the whole logo.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Final business name only (no tagline inside the logo)",
+        "time": "No naming delay",
+        "work": "Cleaner lockup that scales down well",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Include a short tagline beneath or beside the name",
+        "time": "Standard design step",
+        "work": "Balance secondary type for legibility",
+        "cost": "About standard"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "deadline",
+    "topic": "Timeline and deadline",
+    "priority": 1,
+    "patterns": [
+      "\\bby (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b",
+      "\\b(?:by|before|on) \\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{2,4})?\\b",
+      "\\b(?:by|before|on) (?:\\d{1,2} )?(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)(?: \\d{1,2})?(?:,? \\d{4})?\\b",
+      "\\bwithin \\d+ (?:days?|weeks?|months?)\\b",
+      "\\bin \\d+ (?:days?|weeks?|months?)\\b"
+    ],
+    "negations": [
+      "\\bno rush\\b",
+      "\\bno strict deadline\\b"
+    ],
+    "question": "When do you need the first logo concepts to review?",
+    "whyItMatters": "Good brand concepts need time for sketching, testing at small sizes, and refinement.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Within 5 to 7 days (fast turnaround)",
+        "time": "About 1 week",
+        "work": "Focused concept sprint",
+        "cost": "Usually higher, rush work"
+      },
+      {
+        "id": "B",
+        "title": "Within 2 to 3 weeks (standard pace)",
+        "time": "About 2 to 3 weeks",
+        "work": "Exploration, concepts, and calm revisions",
+        "cost": "About standard"
+      }
+    ],
+    "recommended": "B",
+    "verified": true
+  },
+  {
+    "id": "budget",
+    "topic": "Budget range",
+    "priority": 1,
+    "patterns": [
+      "\\bbudget (?:is )?(?:around |about |of |under |up to )?[\\$£€₹]?\\d+(?:,\\d{3})?[kKmM]?\\b",
+      "[\\$£€₹]\\d{2,6}(?:,\\d{3})?(?:\\s?-\\s?[\\$£€₹]?\\d{2,6}(?:,\\d{3})?)?\\b"
+    ],
+    "negations": [
+      "\\bno fixed budget\\b"
+    ],
+    "question": "What level of branding package are you aiming for?",
+    "whyItMatters": "Budget determines how many concepts, deliverables, and guideline pages can be included.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Logo essentials (two concepts and core files)",
+        "time": "Shorter timeline",
+        "work": "Logo design and final exports",
+        "cost": "Usually lower"
+      },
+      {
+        "id": "B",
+        "title": "Full mini brand identity (logo, colours, fonts, mini guide)",
+        "time": "Longer design phase",
+        "work": "Complete visual system and usage rules",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "usage_medium",
+    "topic": "Usage (print or digital)",
+    "priority": 2,
+    "patterns": [
+      "\\bprint and digital\\b",
+      "\\bdigital only\\b",
+      "\\bwebsite and social\\b",
+      "\\bpackaging\\b",
+      "\\bbusiness cards?\\b",
+      "\\bmerch(?:andise)?\\b",
+      "\\bsignage\\b"
+    ],
+    "negations": [
+      "\\bno print\\b",
+      "\\bdigital only\\b"
+    ],
+    "question": "Where will the logo and branding be used most?",
+    "whyItMatters": "Print items like packaging or embroidery need simpler shapes and CMYK colour testing.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Mainly digital (website, social profiles, pitch decks)",
+        "time": "Standard prep",
+        "work": "RGB colour setup and screen sizing",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Both digital and physical print (packaging, signage, cards)",
+        "time": "Adds print-readiness checks",
+        "work": "CMYK versions, fine-line checks, print specs",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "existing_assets",
+    "topic": "Who provides existing assets",
+    "priority": 2,
+    "patterns": [
+      "\\b(?:i|we) have (?:a |an )?(?:rough )?(?:sketch|old logo|existing logo|moodboard|references?)\\b",
+      "\\bstarting from scratch\\b",
+      "\\bredesign(?:ing)? (?:our|my) (?:current |old )?logo\\b"
+    ],
+    "negations": [
+      "\\bno existing assets\\b",
+      "\\bstarting fresh\\b"
+    ],
+    "question": "Are we starting from scratch or refreshing an existing logo or sketch?",
+    "whyItMatters": "Refining a rough sketch or legacy logo takes a different approach than inventing from zero.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Starting from scratch (no existing logo to keep)",
+        "time": "Full creative exploration",
+        "work": "Fresh concepts based on your brief",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Refresh or vectorise an existing logo or sketch",
+        "time": "Can speed up direction",
+        "work": "Clean up and modernise your current mark",
+        "cost": "Depends on the freelancer"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "revisions",
+    "topic": "Revision rounds",
+    "priority": 2,
+    "patterns": [
+      "\\b\\d+ (?:rounds? of )?revisions?\\b",
+      "\\b(?:two|three|one) (?:rounds? of )?revisions?\\b",
+      "\\bfeedback rounds?\\b"
+    ],
+    "negations": [
+      "\\bno revisions needed\\b"
+    ],
+    "question": "How many rounds of logo revisions should be included?",
+    "whyItMatters": "Clear revision limits keep concept refinement focused and on schedule.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Two revision rounds on the chosen concept",
+        "time": "Predictable turnaround",
+        "work": "Refine spacing, curves, and colour tweaks",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Up to four revision rounds across concepts",
+        "time": "Extends timeline",
+        "work": "Extra concept adjustments and variations",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  }
+]

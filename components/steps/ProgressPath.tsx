@@ -1,0 +1,65 @@
+'use client';
+
+import { FileCheck2, HelpCircle, ListChecks, PenLine } from 'lucide-react';
+import type { WorkflowStep } from '@/lib/store';
+
+interface ProgressPathProps {
+  currentStep: WorkflowStep;
+  hasAnalysis: boolean;
+  onSelectStep: (step: WorkflowStep) => void;
+}
+
+const STEPS: { step: WorkflowStep; label: string; Icon: typeof PenLine }[] = [
+  { step: 1, label: 'Paste', Icon: PenLine },
+  { step: 2, label: 'Review', Icon: ListChecks },
+  { step: 3, label: 'Decide', Icon: HelpCircle },
+  { step: 4, label: 'Brief', Icon: FileCheck2 },
+];
+
+export function ProgressPath({
+  currentStep,
+  hasAnalysis,
+  onSelectStep,
+}: ProgressPathProps) {
+  return (
+    <nav aria-label="Workflow steps" className="flex items-center gap-1 sm:gap-2">
+      {STEPS.map(({ step, label, Icon }, idx) => {
+        const isCurrent = step === currentStep;
+        const isComplete = step < currentStep;
+        const canNavigate = step === 1 || hasAnalysis;
+
+        return (
+          <div key={step} className="flex items-center gap-1 sm:gap-2">
+            <button
+              type="button"
+              disabled={!canNavigate}
+              onClick={() => canNavigate && onSelectStep(step)}
+              aria-current={isCurrent ? 'step' : undefined}
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1 text-xs font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
+                isCurrent
+                  ? 'bg-forest text-cream shadow-sm'
+                  : isComplete
+                  ? 'bg-forest/15 text-forest hover:bg-forest/25 cursor-pointer'
+                  : canNavigate
+                  ? 'bg-creamSoft text-forestDeep/80 hover:bg-creamSoft/80 cursor-pointer'
+                  : 'bg-creamSoft/50 text-forestDeep/40 cursor-not-allowed'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{step}.</span>
+              <span>{label}</span>
+            </button>
+            {idx < STEPS.length - 1 && (
+              <span
+                aria-hidden="true"
+                className={`h-[2px] w-3 sm:w-5 rounded-full ${
+                  step < currentStep ? 'bg-forest' : 'bg-forest/20'
+                }`}
+              />
+            )}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}

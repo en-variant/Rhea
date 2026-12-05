@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Rhea — Receipts for Every Requirement
 
-## Getting Started
+Rhea is a direct medium between a client and a freelancer built by Team Zenin (Chandan, Raziq G S, and Vishal Gowda R). A client signs in and pastes a project request, and a deterministic TypeScript rules engine sorts every requirement into **Confirmed**, **Unclear**, or **Missing**, citing exact character-offset quotes from the client's own words so nothing is silently assumed. An optional Claude API route rewrites open questions into warm, plain language (with full offline fallback when no API key is configured), showing each option's relative effect on time, work, and cost, before producing an editable Markdown brief and deliverables checklist where every unresolved field stays loudly marked **To be confirmed**.
 
-First, run the development server:
+## Architecture & Disclosure
+
+- **Rules engine (`lib/engine/`)**: Pure TypeScript (`Intl.Segmenter` with regex fallback) + verified JSON checklists (`data/website.json`, `data/branding.json`, `data/vague.json`). Classification is 100% deterministic; unknown phrasing fails safe to `missing`.
+- **Optional LLM rewording (`app/api/questions/route.ts`, `lib/llm/redact.ts`)**: Emails and phone numbers are redacted before leaving the browser; Claude (`@anthropic-ai/sdk`) only rephrases wording and never adds facts, prices, or consequences. Works cleanly with `ANTHROPIC_API_KEY` omitted.
+- **Auth & UI (`lib/auth.ts`, `app/api/auth/*`, `components/`)**: HMAC-SHA256 signed cookie session auth, Zustand workflow store, editorial notebook design system (Fraunces, DM Sans, JetBrains Mono, Caveat), Lucide icons, Framer Motion, and Three.js ambient & decision-progress visuals.
+- **AI Assistance & Verification**: See [`docs/AI_USE_LOG.md`](docs/AI_USE_LOG.md) and [`tests/requests.json`](tests/requests.json) (30 anonymised labelled requests with 0 wrongly confirmed items).
+
+## Local Setup
 
 ```bash
+npm install
+npm test
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Optional `.env.local` (never commit):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```env
+ANTHROPIC_API_KEY=sk-ant-...
+ANTHROPIC_MODEL=claude-haiku-5-5
+AUTH_SECRET=replace-with-a-random-secret
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Deploy to Vercel
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Push the repository to GitHub and import it into Vercel.
+2. Set environment variables in Vercel Project Settings:
+   - `ANTHROPIC_API_KEY` (optional — app falls back cleanly to verified engine questions if absent)
+   - `ANTHROPIC_MODEL` (optional, defaults to `claude-haiku-5-5`)
+   - `AUTH_SECRET` (recommended for production session cookies)
+3. Deploy — `next build` requires no external database.

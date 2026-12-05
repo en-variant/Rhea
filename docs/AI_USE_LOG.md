@@ -1,0 +1,11 @@
+# Rhea AI-Use Log
+
+Team Zenin — maintained from Day 1 of the build window.
+
+| Date | Area | Tool / Source | What It Produced | Reviewed & Verified By |
+| :--- | :--- | :--- | :--- | :--- |
+| 2026-12-05 | Project scaffold & schemas | Next.js CLI (`create-next-app`), AI coding assistant | Initial TypeScript/Tailwind/Vitest scaffold and `lib/schemas.ts` matching Section 3 contract | Chandan |
+| 2026-12-05 | Rules engine (`lib/engine/`) | AI coding assistant | `segment.ts`, `analyze.ts`, `questions.ts`, `brief.ts`, `text.ts` with exact offset quotes & fail-safe rules | Chandan (verified via 14 Vitest cases + 30-request dataset) |
+| 2026-12-05 | Checklists & vague lexicon (`data/`) | AI-drafted, human-verified | 18 website topics, 10 branding topics, 80 vague terms; all cost lines checked for relative-only wording | Chandan & Vishal (`verified: true`) |
+| 2026-12-05 | Test dataset & copy (`tests/requests.json`, `lib/copy.ts`) | AI-assisted + manual labelling | 30 anonymised requests with expected labels and warm microcopy bank | Vishal / Chandan (`npm test`: 152/152 checks matched, 0 false confirmed) |
+| 2026-12-05 | UI, Auth, Three.js & LLM route | AI coding assistant + `lucide-react`, `three`, `framer-motion`, `@anthropic-ai/sdk` | Auth flow, 4-step editorial notebook UI, Three.js backdrop & orb, `/api/questions` with 6s timeout & fallback | Chandan (verified via build, lint, unit tests, and live server checks) |

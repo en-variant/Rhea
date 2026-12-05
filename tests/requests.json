@@ -1,0 +1,364 @@
+[
+  {
+    "id": "req-01",
+    "projectType": "website",
+    "text": "Build a modern website quickly. It should have a menu and a contact form.",
+    "expected": {
+      "menu": "confirmed",
+      "contact_form": "confirmed",
+      "visual_style": "unclear",
+      "deadline": "unclear",
+      "pages": "missing",
+      "content_provider": "missing"
+    }
+  },
+  {
+    "id": "req-02",
+    "projectType": "website",
+    "text": "I need a 5-page website for my bakery by Friday. No blog and no online shop. I will provide the content and photos.",
+    "expected": {
+      "pages": "confirmed",
+      "deadline": "confirmed",
+      "blog": "confirmed",
+      "payments_shop": "confirmed",
+      "content_provider": "confirmed",
+      "media_provider": "confirmed"
+    }
+  },
+  {
+    "id": "req-03",
+    "projectType": "website",
+    "text": "Looking for a clean, affordable landing page for my dental clinic. Must work on mobile and have a booking form.",
+    "expected": {
+      "pages": "confirmed",
+      "visual_style": "unclear",
+      "budget": "unclear",
+      "mobile_responsive": "confirmed",
+      "contact_form": "confirmed",
+      "deadline": "missing"
+    }
+  },
+  {
+    "id": "req-04",
+    "projectType": "website",
+    "text": "Can you make a simple website for our plumbing business ASAP? We need Google Maps and a contact form. Budget is around $1200.",
+    "expected": {
+      "pages": "unclear",
+      "deadline": "unclear",
+      "integrations": "confirmed",
+      "contact_form": "confirmed",
+      "budget": "confirmed",
+      "cms_editing": "missing"
+    }
+  },
+  {
+    "id": "req-05",
+    "projectType": "website",
+    "text": "We want an online store with Stripe checkout and a blog. Needs to be bilingual in English and Spanish, ready within 3 weeks.",
+    "expected": {
+      "payments_shop": "confirmed",
+      "blog": "confirmed",
+      "languages": "confirmed",
+      "deadline": "confirmed",
+      "domain_hosting": "missing"
+    }
+  },
+  {
+    "id": "req-06",
+    "projectType": "website",
+    "text": "Need a professional site for my coaching practice. Something user-friendly with good SEO. No payments needed.",
+    "expected": {
+      "visual_style": "unclear",
+      "menu": "unclear",
+      "seo": "unclear",
+      "payments_shop": "confirmed",
+      "content_provider": "missing"
+    }
+  },
+  {
+    "id": "req-07",
+    "projectType": "website",
+    "text": "Hi, I already own a domain and want a single-page portfolio. I will send the photos next month, and I want to edit the text myself using a CMS.",
+    "expected": {
+      "domain_hosting": "confirmed",
+      "pages": "confirmed",
+      "media_provider": "confirmed",
+      "deadline": "unclear",
+      "cms_editing": "confirmed"
+    }
+  },
+  {
+    "id": "req-08",
+    "projectType": "website",
+    "text": "Please build a website before 15 March with 3 rounds of revisions. We have a tight schedule, please keep it cheap.",
+    "expected": {
+      "deadline": "confirmed",
+      "revisions": "confirmed",
+      "budget": "unclear",
+      "contact_form": "missing"
+    }
+  },
+  {
+    "id": "req-09",
+    "projectType": "website",
+    "text": "Need a site for our yoga studio. Should look warm and peaceful, include a navigation bar, and integrate Calendly for classes.",
+    "expected": {
+      "visual_style": "unclear",
+      "menu": "confirmed",
+      "integrations": "confirmed",
+      "payments_shop": "missing",
+      "pages": "missing"
+    }
+  },
+  {
+    "id": "req-10",
+    "projectType": "website",
+    "text": "We are launching a cafe and want a website with no blog, no CMS, just a static site. English only. You write the copy please.",
+    "expected": {
+      "blog": "confirmed",
+      "cms_editing": "confirmed",
+      "languages": "confirmed",
+      "content_provider": "confirmed",
+      "budget": "missing"
+    }
+  },
+  {
+    "id": "req-11",
+    "projectType": "website",
+    "text": "Want a sleek site for my photography studio. We have our own logo and photos. Must be mobile-friendly and ready in 2 weeks.",
+    "expected": {
+      "visual_style": "unclear",
+      "media_provider": "confirmed",
+      "mobile_responsive": "confirmed",
+      "deadline": "confirmed",
+      "pages": "missing"
+    }
+  },
+  {
+    "id": "req-12",
+    "projectType": "website",
+    "text": "Looking for a multi-page site for our law firm matching our brand colours #1A2B3C. No animations. Ongoing maintenance plan needed.",
+    "expected": {
+      "pages": "confirmed",
+      "visual_style": "confirmed",
+      "maintenance": "confirmed",
+      "deadline": "missing"
+    }
+  },
+  {
+    "id": "req-13",
+    "projectType": "website",
+    "text": "Need an e-commerce store on Shopify with 8 pages, Google Analytics, and a newsletter signup. Budget is $2500.",
+    "expected": {
+      "payments_shop": "confirmed",
+      "pages": "confirmed",
+      "integrations": "confirmed",
+      "budget": "confirmed",
+      "revisions": "missing"
+    }
+  },
+  {
+    "id": "req-14",
+    "projectType": "website",
+    "text": "Hey, can you whip up something cool and fast for our weekend pop-up? Just a contact form and Instagram feed.",
+    "expected": {
+      "visual_style": "unclear",
+      "deadline": "unclear",
+      "contact_form": "confirmed",
+      "integrations": "confirmed",
+      "pages": "missing"
+    }
+  },
+  {
+    "id": "req-15",
+    "projectType": "website",
+    "text": "We need a website for a tutoring centre. It should have a few pages, look trustworthy and polished, and rank on Google.",
+    "expected": {
+      "pages": "unclear",
+      "visual_style": "unclear",
+      "seo": "unclear",
+      "contact_form": "missing",
+      "budget": "missing"
+    }
+  },
+  {
+    "id": "req-16",
+    "projectType": "website",
+    "text": "Need a WordPress site where I can update pages myself. No online payments, no third-party integrations, and two rounds of revisions.",
+    "expected": {
+      "cms_editing": "confirmed",
+      "payments_shop": "confirmed",
+      "integrations": "confirmed",
+      "revisions": "confirmed",
+      "deadline": "missing"
+    }
+  },
+  {
+    "id": "req-17",
+    "projectType": "website",
+    "text": "Can we build a dark theme landing page with a header links menu and a quote form? Use stock photos. No strict deadline.",
+    "expected": {
+      "visual_style": "confirmed",
+      "pages": "confirmed",
+      "menu": "confirmed",
+      "contact_form": "confirmed",
+      "media_provider": "confirmed",
+      "deadline": "confirmed"
+    }
+  },
+  {
+    "id": "req-18",
+    "projectType": "website",
+    "text": "I want a small site for my landscaping business, affordable price, and easy to update. Hosted on Netlify.",
+    "expected": {
+      "pages": "unclear",
+      "budget": "unclear",
+      "cms_editing": "unclear",
+      "domain_hosting": "confirmed",
+      "content_provider": "missing"
+    }
+  },
+  {
+    "id": "req-19",
+    "projectType": "website",
+    "text": "Need a bilingual website in English and French with meta tags and sitemap for technical SEO. No maintenance after handover.",
+    "expected": {
+      "languages": "confirmed",
+      "seo": "confirmed",
+      "maintenance": "confirmed",
+      "pages": "missing"
+    }
+  },
+  {
+    "id": "req-20",
+    "projectType": "website",
+    "text": "Looking for someone to redo our site urgently. We want something minimalist and fresh, works everywhere, with a few revisions.",
+    "expected": {
+      "deadline": "unclear",
+      "visual_style": "unclear",
+      "mobile_responsive": "unclear",
+      "revisions": "unclear",
+      "contact_form": "missing"
+    }
+  },
+  {
+    "id": "req-21",
+    "projectType": "branding",
+    "text": "Need a modern logo quickly for our new coffee brand called 'Cedar & Bean'. Include SVG and PNG files.",
+    "expected": {
+      "style_direction": "unclear",
+      "deadline": "unclear",
+      "name_tagline": "confirmed",
+      "file_formats": "confirmed",
+      "colour_palette": "missing"
+    }
+  },
+  {
+    "id": "req-22",
+    "projectType": "branding",
+    "text": "We want a geometric wordmark and favicon with no tagline. Colour palette should use #2E5A44 and #F4EFE6. Budget is $600.",
+    "expected": {
+      "style_direction": "confirmed",
+      "logo_variations": "confirmed",
+      "name_tagline": "confirmed",
+      "colour_palette": "confirmed",
+      "budget": "confirmed",
+      "deadline": "missing"
+    }
+  },
+  {
+    "id": "req-23",
+    "projectType": "branding",
+    "text": "Looking for a unique, timeless logo in all formats for print and digital. Starting from scratch, ready by Monday.",
+    "expected": {
+      "style_direction": "unclear",
+      "file_formats": "unclear",
+      "usage_medium": "confirmed",
+      "existing_assets": "confirmed",
+      "deadline": "confirmed"
+    }
+  },
+  {
+    "id": "req-24",
+    "projectType": "branding",
+    "text": "Please redesign our current logo into a hand-drawn emblem with no gradients. Need it in 10 days with 2 rounds of revisions.",
+    "expected": {
+      "existing_assets": "confirmed",
+      "style_direction": "confirmed",
+      "deadline": "confirmed",
+      "revisions": "confirmed",
+      "budget": "missing"
+    }
+  },
+  {
+    "id": "req-25",
+    "projectType": "branding",
+    "text": "I need a versatile logo with nice colours, affordable pricing, and delivered soon for packaging and business cards.",
+    "expected": {
+      "logo_variations": "unclear",
+      "colour_palette": "unclear",
+      "budget": "unclear",
+      "deadline": "unclear",
+      "usage_medium": "confirmed"
+    }
+  },
+  {
+    "id": "req-26",
+    "projectType": "branding",
+    "text": "Our brand name is Northwind Studio with the tagline 'Built to Last'. Digital only, vector AI file and transparent background PNG.",
+    "expected": {
+      "name_tagline": "confirmed",
+      "usage_medium": "confirmed",
+      "file_formats": "confirmed",
+      "deadline": "missing",
+      "budget": "missing"
+    }
+  },
+  {
+    "id": "req-27",
+    "projectType": "branding",
+    "text": "We have a rough sketch and want a clean typographic monogram. No mascot, no bright colours, and just one logo.",
+    "expected": {
+      "existing_assets": "confirmed",
+      "style_direction": "confirmed",
+      "colour_palette": "confirmed",
+      "logo_variations": "confirmed"
+    }
+  },
+  {
+    "id": "req-28",
+    "projectType": "branding",
+    "text": "Want an iconic, bold badge style logo for merch. Need primary logo and horizontal and stacked versions before 20 April.",
+    "expected": {
+      "style_direction": "unclear",
+      "usage_medium": "confirmed",
+      "logo_variations": "confirmed",
+      "deadline": "confirmed",
+      "budget": "missing"
+    }
+  },
+  {
+    "id": "req-29",
+    "projectType": "branding",
+    "text": "Just starting a small candle business and need branding right away. Reasonable budget, standard formats please.",
+    "expected": {
+      "deadline": "unclear",
+      "budget": "unclear",
+      "file_formats": "unclear",
+      "name_tagline": "missing"
+    }
+  },
+  {
+    "id": "req-30",
+    "projectType": "website",
+    "text": "Hi, can you build me something amazing for my startup? We want to launch right away and stand out.",
+    "expected": {
+      "deadline": "unclear",
+      "pages": "missing",
+      "contact_form": "missing",
+      "menu": "missing",
+      "content_provider": "missing",
+      "budget": "missing"
+    }
+  }
+]

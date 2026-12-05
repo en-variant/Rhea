@@ -1,0 +1,683 @@
+[
+  {
+    "id": "pages",
+    "topic": "Number of pages",
+    "priority": 1,
+    "patterns": [
+      "\\b(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[- ]pages?\\b",
+      "\\bsingle[- ]page\\b",
+      "\\bone[- ]pager\\b",
+      "\\blanding page\\b",
+      "\\bmulti[- ]page\\b",
+      "\\bhome,? about,? (?:and )?(?:services|contact)\\b"
+    ],
+    "negations": [
+      "\\bno extra pages\\b",
+      "\\bjust one page\\b",
+      "\\bonly (?:a )?(?:single|one) page\\b"
+    ],
+    "question": "How many pages should the website have?",
+    "whyItMatters": "Every extra page needs its own layout, copy, and mobile check before launch.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Single landing page (all key info on one scrolling page)",
+        "time": "Shorter timeline",
+        "work": "One layout with clear sections",
+        "cost": "Usually lower"
+      },
+      {
+        "id": "B",
+        "title": "Up to 5 core pages (Home, About, Services, Work, Contact)",
+        "time": "Moderate timeline",
+        "work": "Separate layouts and navigation links",
+        "cost": "About standard"
+      }
+    ],
+    "recommended": "B",
+    "verified": true
+  },
+  {
+    "id": "menu",
+    "topic": "Navigation menu",
+    "priority": 1,
+    "patterns": [
+      "\\b(?:a |top |main |navigation |nav )?menu\\b",
+      "\\bnavigation(?: bar)?\\b",
+      "\\bnavbar\\b",
+      "\\bheader links\\b"
+    ],
+    "negations": [
+      "\\bno (?:navigation )?menu\\b",
+      "\\bwithout (?:a )?(?:navigation )?menu\\b",
+      "\\bdo not need (?:a )?menu\\b",
+      "\\bdon'?t need (?:a )?menu\\b"
+    ],
+    "question": "What links should appear in your navigation menu?",
+    "whyItMatters": "The menu decides how visitors move through your site and whether a mobile drawer is needed.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Simple top bar with 3 to 5 links",
+        "time": "Quick to set up",
+        "work": "Clean header and mobile menu toggle",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Multi-level menu with dropdown categories",
+        "time": "Adds extra build time",
+        "work": "Nested menus and keyboard accessibility checks",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "contact_form",
+    "topic": "Contact form",
+    "priority": 1,
+    "patterns": [
+      "\\b(?:a |the )?contact form\\b",
+      "\\binquiry form\\b",
+      "\\benquiry form\\b",
+      "\\bquote form\\b",
+      "\\bbooking form\\b",
+      "\\bget in touch form\\b",
+      "\\bemail form\\b"
+    ],
+    "negations": [
+      "\\bno contact form\\b",
+      "\\bwithout (?:a )?contact form\\b",
+      "\\bdo not need (?:a )?contact form\\b",
+      "\\bdon'?t need (?:a )?contact form\\b",
+      "\\bno forms?\\b"
+    ],
+    "question": "How should visitors reach you through the site?",
+    "whyItMatters": "A working form needs field validation, spam protection, and an email destination configured.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Standard contact form (name, email, message sent to your inbox)",
+        "time": "Quick to build",
+        "work": "Form fields, validation, and email delivery",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Detailed intake form with service picker or file upload",
+        "time": "Adds build and testing time",
+        "work": "Custom fields, conditional logic, and upload handling",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "deadline",
+    "topic": "Timeline and deadline",
+    "priority": 1,
+    "patterns": [
+      "\\bby (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b",
+      "\\b(?:by|before|on) \\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{2,4})?\\b",
+      "\\b(?:by|before|on) (?:\\d{1,2} )?(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)(?: \\d{1,2})?(?:,? \\d{4})?\\b",
+      "\\bwithin \\d+ (?:days?|weeks?|months?)\\b",
+      "\\bin \\d+ (?:days?|weeks?|months?)\\b",
+      "\\b\\d+ (?:days?|weeks?|months?) from now\\b"
+    ],
+    "negations": [
+      "\\bno strict deadline\\b",
+      "\\bno rush\\b",
+      "\\bno fixed deadline\\b"
+    ],
+    "question": "When do you need the first version ready to review?",
+    "whyItMatters": "Timeline directly shapes whether the site uses a ready-made layout or a custom design.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Within one week (fast turnaround)",
+        "time": "About 5 to 7 days",
+        "work": "Focused scope using proven layout patterns",
+        "cost": "Usually higher, rush work"
+      },
+      {
+        "id": "B",
+        "title": "Within three to four weeks (standard pace)",
+        "time": "About 3 to 4 weeks",
+        "work": "Room for custom styling and full review rounds",
+        "cost": "About standard"
+      }
+    ],
+    "recommended": "B",
+    "verified": true
+  },
+  {
+    "id": "content_provider",
+    "topic": "Who provides the text",
+    "priority": 1,
+    "patterns": [
+      "\\bi(?:'ll| will) (?:provide|supply|send|write|give) (?:all )?(?:the )?(?:text|copy|content|wording)\\b",
+      "\\bwe(?:'ll| will) (?:provide|supply|send|write|give) (?:all )?(?:the )?(?:text|copy|content|wording)\\b",
+      "\\b(?:text|copy|content) is ready\\b",
+      "\\bi have (?:all )?(?:the )?(?:text|copy|content) ready\\b",
+      "\\byou (?:write|create|draft) (?:the )?(?:text|copy|content)\\b",
+      "\\bneed copywriting\\b",
+      "\\binclude copywriting\\b"
+    ],
+    "negations": [
+      "\\bno copywriting needed\\b",
+      "\\bdon'?t write (?:the )?(?:text|copy|content)\\b"
+    ],
+    "question": "Who is writing the text for the website pages?",
+    "whyItMatters": "Waiting on final text or adding copywriting changes both the schedule and the scope of work.",
+    "options": [
+      {
+        "id": "A",
+        "title": "I will send all page text before design starts",
+        "time": "Keeps build moving smoothly",
+        "work": "Freelancer places and formats your copy",
+        "cost": "Usually lower"
+      },
+      {
+        "id": "B",
+        "title": "The freelancer should draft or polish the copy",
+        "time": "Adds writing and approval time",
+        "work": "Copywriting and editing added to scope",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "media_provider",
+    "topic": "Who provides images and logo",
+    "priority": 1,
+    "patterns": [
+      "\\bi(?:'ll| will) (?:provide|send|supply) (?:all )?(?:the )?(?:(?:text|copy|content) and )?(?:photos?|images?|pictures?|logo|assets)\\b",
+      "\\bwe(?:'ll| will) (?:provide|send|supply) (?:all )?(?:the )?(?:(?:text|copy|content) and )?(?:photos?|images?|pictures?|logo|assets)\\b",
+      "\\bwe have (?:a |our own )?(?:logo|photos?|images?|brand assets)\\b",
+      "\\buse stock (?:photos?|images?)\\b",
+      "\\bneed (?:a )?new logo\\b",
+      "\\bsource (?:the )?(?:photos?|images?)\\b"
+    ],
+    "negations": [
+      "\\bno logo needed\\b",
+      "\\bno stock photos\\b",
+      "\\bwithout images\\b"
+    ],
+    "question": "Who will provide the logo and photos for the site?",
+    "whyItMatters": "Sourcing, editing, or creating visual assets takes extra time if you do not have them ready.",
+    "options": [
+      {
+        "id": "A",
+        "title": "I already have my logo and photos ready to share",
+        "time": "No asset sourcing delay",
+        "work": "Optimise and place your existing files",
+        "cost": "Usually lower"
+      },
+      {
+        "id": "B",
+        "title": "Use curated stock photos (and simple text logo if needed)",
+        "time": "Adds curation time",
+        "work": "Search, licence check, and image cropping",
+        "cost": "About standard"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "budget",
+    "topic": "Budget range",
+    "priority": 1,
+    "patterns": [
+      "\\bbudget (?:is )?(?:around |about |of |under |up to )?[\\$£€₹]?\\d+(?:,\\d{3})?[kKmM]?\\b",
+      "[\\$£€₹]\\d{2,6}(?:,\\d{3})?(?:\\s?-\\s?[\\$£€₹]?\\d{2,6}(?:,\\d{3})?)?\\b",
+      "\\bup to [\\$£€₹]?\\d+(?:,\\d{3})?[kKmM]?\\b"
+    ],
+    "negations": [
+      "\\bno fixed budget\\b"
+    ],
+    "question": "What kind of investment level fits this project?",
+    "whyItMatters": "Knowing the rough range helps match the right level of customisation before anyone quotes.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Lean starter build focused on essentials only",
+        "time": "Faster to scope",
+        "work": "Essential features, minimal custom components",
+        "cost": "Usually lower"
+      },
+      {
+        "id": "B",
+        "title": "Full custom build with tailored design and polish",
+        "time": "Allows thorough craft",
+        "work": "Custom design system, interactions, and QA",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "visual_style",
+    "topic": "Visual style",
+    "priority": 2,
+    "patterns": [
+      "\\bmatch(?:ing)? our brand(?:ing| colours| colors| guidelines)\\b",
+      "\\bbrand colours?\\b",
+      "\\bbrand colors?\\b",
+      "\\bdark theme\\b",
+      "\\blight theme\\b",
+      "\\beditorial style\\b",
+      "\\blike [a-z0-9.-]+\\.(?:com|io|co|org)\\b",
+      "\\b#[0-9a-fA-F]{6}\\b"
+    ],
+    "negations": [
+      "\\bno dark mode\\b",
+      "\\bno animations?\\b"
+    ],
+    "question": "What visual look and feel fits your business best?",
+    "whyItMatters": "Words like 'modern' mean different things to different people unless backed by a clear direction.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Clean and minimal (plenty of whitespace, crisp typography)",
+        "time": "Predictable design phase",
+        "work": "Focused palette and clear hierarchy",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Bold and expressive (strong colours, custom graphics, motion)",
+        "time": "Adds design exploration time",
+        "work": "Bespoke styling and motion details",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "domain_hosting",
+    "topic": "Domain and hosting",
+    "priority": 2,
+    "patterns": [
+      "\\balready (?:own|have) (?:a |the )?domain\\b",
+      "\\bhosted on (?:vercel|netlify|cloudflare|aws|godaddy|namecheap|wordpress)\\b",
+      "\\bdomain (?:is|and hosting)\\b",
+      "\\bneed (?:a )?domain\\b",
+      "\\bneed hosting\\b"
+    ],
+    "negations": [
+      "\\bno hosting needed\\b",
+      "\\bwithout hosting\\b",
+      "\\bwe(?:'ll| will) handle hosting\\b"
+    ],
+    "question": "Do you already have a website domain name and hosting set up?",
+    "whyItMatters": "Connecting DNS and hosting accounts can hold up launch if ownership is unclear.",
+    "options": [
+      {
+        "id": "A",
+        "title": "I already own the domain and just need it connected",
+        "time": "Quick launch step",
+        "work": "DNS update and SSL verification",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "I need help buying the domain and setting up hosting",
+        "time": "Adds setup coordination",
+        "work": "Account setup, domain registration, and deploy",
+        "cost": "Depends on the freelancer"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "cms_editing",
+    "topic": "Content editing after launch",
+    "priority": 2,
+    "patterns": [
+      "\\bedit (?:the )?(?:text|content|pages?) (?:myself|ourselves)\\b",
+      "\\bupdate (?:it|content|pages?) (?:myself|ourselves)\\b",
+      "\\b(?:with |using )?(?:a )?cms\\b",
+      "\\bwordpress\\b",
+      "\\bwebflow\\b",
+      "\\bsanity\\b"
+    ],
+    "negations": [
+      "\\bno cms\\b",
+      "\\bwithout (?:a )?cms\\b",
+      "\\bstatic site\\b",
+      "\\bdo not need to edit\\b",
+      "\\bdon'?t need to edit\\b"
+    ],
+    "question": "Do you need to edit text and photos yourself after launch?",
+    "whyItMatters": "Adding an admin editor or CMS adds setup work compared to a static site.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Static site (ask the freelancer when rare edits are needed)",
+        "time": "Faster to build",
+        "work": "No admin dashboard to build or secure",
+        "cost": "Usually lower"
+      },
+      {
+        "id": "B",
+        "title": "Editable CMS so I can update pages and photos myself",
+        "time": "Adds CMS setup time",
+        "work": "Content schema, admin login, and training note",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "payments_shop",
+    "topic": "Online payments or shop",
+    "priority": 2,
+    "patterns": [
+      "\\bonline payments?\\b",
+      "\\baccept payments?\\b",
+      "\\bcheckout\\b",
+      "\\bshopping cart\\b",
+      "\\be-?commerce\\b",
+      "\\bonline (?:shop|store)\\b",
+      "\\bstripe\\b",
+      "\\bpaypal\\b",
+      "\\brazorpay\\b",
+      "\\bshopify\\b"
+    ],
+    "negations": [
+      "\\bno (?:online )?payments?\\b",
+      "\\bno (?:online )?(?:shop|store)\\b",
+      "\\bno e-?commerce\\b",
+      "\\bno checkout\\b",
+      "\\bnot selling online\\b"
+    ],
+    "question": "Will customers buy products or pay online through the website?",
+    "whyItMatters": "Payments and product catalogues involve checkout flows, tax rules, and security testing.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Informational site only (no online checkout)",
+        "time": "Shorter timeline",
+        "work": "No payment gateway or cart logic",
+        "cost": "Usually lower"
+      },
+      {
+        "id": "B",
+        "title": "Include online shop or payment checkout",
+        "time": "Adds significant build and testing time",
+        "work": "Product setup, cart, payment gateway, receipts",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "languages",
+    "topic": "Languages",
+    "priority": 2,
+    "patterns": [
+      "\\benglish only\\b",
+      "\\bin english\\b",
+      "\\bbilingual\\b",
+      "\\bmulti-?lingual\\b",
+      "\\b(?:two|multiple) languages\\b",
+      "\\benglish and (?:spanish|french|german|hindi|kannada|arabic)\\b"
+    ],
+    "negations": [
+      "\\bno translations?\\b",
+      "\\bonly one language\\b"
+    ],
+    "question": "Which language or languages should the website be in?",
+    "whyItMatters": "Supporting multiple languages multiplies page copy, layout checks, and URL routing.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Single language only",
+        "time": "Standard timeline",
+        "work": "One set of pages and copy",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Two or more languages with a switcher",
+        "time": "Adds routing and translation layout work",
+        "work": "Language toggle, translated pages, URL structure",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "mobile_responsive",
+    "topic": "Mobile responsiveness",
+    "priority": 2,
+    "patterns": [
+      "\\bmobile[- ]responsive\\b",
+      "\\bmobile[- ]friendly\\b",
+      "\\bresponsive design\\b",
+      "\\bworks? on (?:mobile|phones?|tablets?)\\b",
+      "\\bdesktop and mobile\\b"
+    ],
+    "negations": [
+      "\\bdesktop only\\b",
+      "\\bno mobile version\\b"
+    ],
+    "question": "Does the layout need to adapt smoothly across phones, tablets, and desktops?",
+    "whyItMatters": "Responsive breakpoints and touch testing are essential when most visitors browse on phones.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Full mobile, tablet, and desktop layouts",
+        "time": "Built into standard workflow",
+        "work": "Responsive breakpoints and phone testing",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Desktop-first only (internal or desktop tool)",
+        "time": "Slightly faster QA",
+        "work": "Single-screen sizing focus",
+        "cost": "Usually lower"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "revisions",
+    "topic": "Revision rounds",
+    "priority": 2,
+    "patterns": [
+      "\\b\\d+ (?:rounds? of )?revisions?\\b",
+      "\\b(?:two|three|one) (?:rounds? of )?revisions?\\b",
+      "\\bfeedback rounds?\\b"
+    ],
+    "negations": [
+      "\\bno revisions needed\\b"
+    ],
+    "question": "How many feedback and revision rounds should be included?",
+    "whyItMatters": "Agreeing on revision rounds upfront protects both sides from endless back-and-forth.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Two structured revision rounds after initial draft",
+        "time": "Keeps launch predictable",
+        "work": "Batched feedback at design and build stages",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Flexible extra review rounds as we iterate",
+        "time": "Extends delivery schedule",
+        "work": "Additional design and adjustment cycles",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "blog",
+    "topic": "Blog or news section",
+    "priority": 3,
+    "patterns": [
+      "\\b(?:a |company )?blog\\b",
+      "\\barticles? section\\b",
+      "\\bnews section\\b",
+      "\\bjournal\\b"
+    ],
+    "negations": [
+      "\\bno blog\\b",
+      "\\bwithout (?:a )?blog\\b",
+      "\\bdo not need (?:a )?blog\\b",
+      "\\bdon'?t need (?:a )?blog\\b",
+      "\\bno news section\\b"
+    ],
+    "question": "Do you want a blog or articles section on the website?",
+    "whyItMatters": "A blog requires an article template, index page, and an easy way to publish posts.",
+    "options": [
+      {
+        "id": "A",
+        "title": "No blog needed for now",
+        "time": "Saves build time",
+        "work": "Keep focus on core pages",
+        "cost": "Usually lower"
+      },
+      {
+        "id": "B",
+        "title": "Include a blog with post list and article template",
+        "time": "Adds template and listing work",
+        "work": "Article layout, categories, and publishing setup",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "seo",
+    "topic": "Search visibility (SEO)",
+    "priority": 3,
+    "patterns": [
+      "\\bmeta tags?\\b",
+      "\\bsitemap\\b",
+      "\\bsearch engine optimisation\\b",
+      "\\bsearch engine optimization\\b",
+      "\\btechnical seo\\b",
+      "\\bon-page seo\\b"
+    ],
+    "negations": [
+      "\\bno seo\\b",
+      "\\bwithout seo\\b"
+    ],
+    "question": "What level of search-engine setup do you expect?",
+    "whyItMatters": "Basic page titles and sitemaps differ greatly from ongoing keyword research and SEO writing.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Foundational setup (clean headings, meta titles, sitemap)",
+        "time": "Quick technical checklist",
+        "work": "Page metadata and clean HTML structure",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Full keyword research and SEO copy optimisation",
+        "time": "Adds research and writing time",
+        "work": "Keyword mapping, schema markup, content edits",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "integrations",
+    "topic": "Integrations (maps, social, analytics)",
+    "priority": 3,
+    "patterns": [
+      "\\bgoogle maps?\\b",
+      "\\bgoogle analytics\\b",
+      "\\bcalendly\\b",
+      "\\bnewsletter sign-?up\\b",
+      "\\bmailchimp\\b",
+      "\\bwhatsapp button\\b",
+      "\\bsocial media links?\\b",
+      "\\binstagram feed\\b"
+    ],
+    "negations": [
+      "\\bno integrations?\\b",
+      "\\bno analytics\\b",
+      "\\bno third[- ]party\\b"
+    ],
+    "question": "Which external tools or embeds should connect to the website?",
+    "whyItMatters": "Each embedded calendar, map, newsletter, or analytics script needs API keys and testing.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Simple links only (social icons and basic analytics)",
+        "time": "Minimal setup",
+        "work": "Links and lightweight tracking snippet",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Embedded tools (booking calendar, live map, newsletter sync)",
+        "time": "Adds integration and QA time",
+        "work": "API keys, embed styling, and form sync",
+        "cost": "Usually higher"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  },
+  {
+    "id": "maintenance",
+    "topic": "Maintenance after launch",
+    "priority": 3,
+    "patterns": [
+      "\\bongoing maintenance\\b",
+      "\\bmaintenance plan\\b",
+      "\\bmonthly support\\b",
+      "\\bpost[- ]launch support\\b",
+      "\\bhandover only\\b"
+    ],
+    "negations": [
+      "\\bno maintenance\\b",
+      "\\bno ongoing support\\b",
+      "\\bjust hand it over\\b"
+    ],
+    "question": "What happens after the website goes live?",
+    "whyItMatters": "Knowing whether this is a clean handover or ongoing support avoids surprises later.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Clean handover with a short bug-fix window after launch",
+        "time": "Clear project end date",
+        "work": "Documentation and launch check",
+        "cost": "About standard"
+      },
+      {
+        "id": "B",
+        "title": "Ongoing monthly updates, backups, and support",
+        "time": "Ongoing commitment",
+        "work": "Regular checks, updates, and small edits",
+        "cost": "Depends on the freelancer"
+      }
+    ],
+    "recommended": "A",
+    "verified": true
+  }
+]
