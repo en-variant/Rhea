@@ -3,12 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronDown, Menu, Search, X } from 'lucide-react';
 import type { OptionPreview } from '@/lib/schemas';
-
-export interface PreviewProps {
-  props: OptionPreview['props'];
-  brandWords?: { siteName?: string; pageNames?: string[] };
-  compact: boolean;
-}
+import type { PreviewProps } from './types';
 
 function numberProp(props: OptionPreview['props'], key: string, fallback: number): number {
   const value = props[key];
