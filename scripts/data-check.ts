@@ -1,7 +1,8 @@
 import website from '../data/website.json';
 import { WebsiteChecklistSchema } from '../lib/schemas';
+import { registeredPreviewComponents } from '../components/stage/registry';
 
-const registeredComponents = new Set(['nav', 'form', 'pageTabs', 'blog', 'shop', 'hero']);
+const registeredComponents = new Set(registeredPreviewComponents);
 const parsed = WebsiteChecklistSchema.parse(website);
 for (const topic of parsed) {
   if (!topic.whatIsThis.trim()) throw new Error(`Missing whatIsThis for ${topic.id}`);

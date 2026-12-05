@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, CircleDashed, X } from 'lucide-react';
-import type { ChecklistTopic, OptionId, RegionId } from '@/lib/schemas';
+import { CircleDashed, X } from 'lucide-react';
+import type { ChecklistOption, ChecklistTopic, OptionId, RegionId } from '@/lib/schemas';
+import { describeOption } from '@/lib/preview/describe';
 import { useRheaStore } from '@/lib/store';
 import { MiniMap } from './MiniMap';
+import { previewRegistry } from './registry';
 
 interface OptionStageProps {
   topic: ChecklistTopic;
@@ -60,9 +62,13 @@ export function OptionStage({ topic, onClose }: OptionStageProps) {
   if (!stage.activeTopicId || stage.activeTopicId !== topic.id) return null;
 
   const pinned = stage.pinned.filter((id): id is OptionId => id !== null);
-  const selected = stage.hoverOptionId
-    ? [stage.hoverOptionId]
-    : pinned.slice(0, 1);
+  const selected = stage.mode === 'comparing' && pinned.length === 2
+    ? pinned
+    : stage.hoverOptionId && pinned[0] && stage.hoverOptionId !== pinned[0]
+      ? [pinned[0], stage.hoverOptionId]
+      : stage.hoverOptionId
+        ? [stage.hoverOptionId]
+        : pinned.slice(0, 1);
   const announcement = stage.mode === 'comparing' && pinned.length === 2
     ? `Comparing option ${pinned[0]} and option ${pinned[1]}`
     : stage.hoverOptionId
@@ -106,13 +112,11 @@ export function OptionStage({ topic, onClose }: OptionStageProps) {
       >
         <p className="border-l-2 border-neutral-400 bg-white p-3 text-sm text-neutral-800">{topic.whatIsThis || 'This part of the site will be decided with you.'}</p>
         <div className="mt-3 min-h-36 border border-dashed border-neutral-400 bg-white p-4" aria-label="Option example area">
-          {stage.mode === 'comparing' && pinned.length === 2 ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {pinned.map((optionId) => <ExamplePlaceholder key={optionId} optionId={optionId} />)}
+          {selected.length ? (
+            <div className={selected.length > 1 ? 'grid gap-3 sm:grid-cols-2' : 'grid gap-3'}>
+              {selected.map((optionId) => <OptionExample key={optionId} option={topic.options.find((item) => item.id === optionId)} />)}
             </div>
-          ) : selected.length ? <ExamplePlaceholder optionId={selected[0]} /> : (
-            <p className="text-sm text-neutral-700">Choose an option to preview an example.</p>
-          )}
+          ) : <p className="text-sm text-neutral-700">Choose an option to preview an example.</p>}
         </div>
       </motion.div>
       <p className="sr-only" aria-live="polite">{announcement}</p>
@@ -120,12 +124,31 @@ export function OptionStage({ topic, onClose }: OptionStageProps) {
   );
 }
 
-function ExamplePlaceholder({ optionId }: { optionId: OptionId }) {
+function OptionExample({ option }: { option: ChecklistOption | undefined }) {
+  if (!option) return null;
+  const preview = option.preview;
+  const Example = preview ? previewRegistry[preview.component] : null;
+  const effortLabels = ['low', 'medium', 'high'] as const;
+  const [minimum, maximum] = option.typicalHours ?? [0, 0];
   return (
-    <div className="flex min-h-24 flex-col justify-between border border-neutral-300 bg-[#f7f5ef] p-3 text-sm text-neutral-800">
-      <span>Example for Option {optionId}</span>
-      <span className="flex items-center gap-1 text-xs"><CircleDashed className="h-3 w-3" aria-hidden="true" /> Example only</span>
-      <Check className="sr-only" aria-hidden="true" />
-    </div>
+    <section className="min-w-0 space-y-3" aria-label={
+      preview ? `Example for Option ${option.id}: ${describeOption(preview)}` : `Example for Option ${option.id}`
+    }>
+      {preview && Example ? <Example props={preview.props} compact /> : (
+        <div className="flex min-h-24 flex-col justify-between border border-neutral-300 bg-[#f7f5ef] p-3 text-sm text-neutral-800">
+          <span>Example for Option {option.id}</span>
+          <span className="flex items-center gap-1 text-xs"><CircleDashed className="h-3 w-3" aria-hidden="true" /> Example only</span>
+        </div>
+      )}
+      {preview && <p className="text-sm text-neutral-800">{describeOption(preview)}</p>}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-800">
+        <span className="inline-flex items-center gap-2" aria-label={`Effort: ${effortLabels[option.effort - 1] ?? 'not set'}`}>
+          <span className="flex gap-1" aria-hidden="true">{[1, 2, 3].map((dot) => <span key={dot} className={`h-2 w-2 rounded-full ${dot <= option.effort ? 'bg-[#14352A]' : 'border border-neutral-500'}`} />)}</span>
+          Effort: {effortLabels[option.effort - 1] ?? 'not set'}
+        </span>
+        {option.typicalHours && <span>Typical {minimum} to {maximum} hours</span>}
+        {option.hoursVerified === false && <span className="border border-[#D9A441] bg-[#FFF8E7] px-2 py-1 font-medium text-[#14352A]">Draft estimate</span>}
+      </div>
+    </section>
   );
 }
