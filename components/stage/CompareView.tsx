@@ -1,0 +1,48 @@
+'use client';
+
+import type { ChecklistOption, OptionId } from '@/lib/schemas';
+import { differenceHours, formatHours } from '@/lib/cost';
+import { CostPanel } from './CostPanel';
+import { OptionExample } from './OptionStage';
+
+interface CompareViewProps {
+  options: [ChecklistOption, ChecklistOption];
+  onUnpin: (optionId: OptionId) => void;
+  onChoose: (option: ChecklistOption) => void;
+}
+
+export function CompareView({ options, onUnpin, onChoose }: CompareViewProps) {
+  const [first, second] = options;
+  const difference = differenceHours(first.typicalHours, second.typicalHours);
+  let differenceCopy = 'Typical hours are not available for both options.';
+  if (difference) {
+    if (Math.abs(difference.low) < 1 && Math.abs(difference.high) < 1) {
+      differenceCopy = `Option ${second.id} takes about the same time as Option ${first.id}.`;
+    } else if (difference.low >= 0 && difference.high >= 0) {
+      differenceCopy = `Option ${second.id} takes about ${formatHours(difference.low)} to ${formatHours(difference.high)} more hours than Option ${first.id}.`;
+    } else if (difference.low <= 0 && difference.high <= 0) {
+      differenceCopy = `Option ${second.id} takes about ${formatHours(Math.abs(difference.high))} to ${formatHours(Math.abs(difference.low))} fewer hours than Option ${first.id}.`;
+    } else {
+      differenceCopy = `The typical hours for Option ${first.id} and Option ${second.id} overlap.`;
+    }
+  }
+
+  return (
+    <div className="space-y-3" aria-label="Option comparison">
+      <div className="grid grid-cols-1 gap-3 min-[1280px]:grid-cols-2">
+        {options.map((option) => (
+          <section key={option.id} className="min-w-0 border border-neutral-300 bg-white p-3" aria-label={`Option ${option.id} comparison`}>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h3 className="font-medium text-neutral-900">Option {option.id}</h3>
+              <button type="button" onClick={() => onUnpin(option.id)} className="border border-neutral-400 px-2 py-1 text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]">Unpin</button>
+            </div>
+            <OptionExample option={option} />
+            <CostPanel option={option} />
+            <button type="button" onClick={() => onChoose(option)} className="mt-3 border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Choose this</button>
+          </section>
+        ))}
+      </div>
+      <p className="border-t border-neutral-300 pt-3 text-sm text-neutral-900" aria-live="polite">{differenceCopy}</p>
+    </div>
+  );
+}

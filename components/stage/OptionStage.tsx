@@ -8,6 +8,8 @@ import { describeOption } from '@/lib/preview/describe';
 import { useRheaStore } from '@/lib/store';
 import { MiniMap } from './MiniMap';
 import { previewRegistry } from './registry';
+import { CompareView } from './CompareView';
+import { RateControl } from './CostPanel';
 
 interface OptionStageProps {
   topic: ChecklistTopic;
@@ -19,6 +21,7 @@ export function OptionStage({ topic, onClose }: OptionStageProps) {
   const finishZoom = useRheaStore((state) => state.finishZoom);
   const skipZoom = useRheaStore((state) => state.skipZoom);
   const clear = useRheaStore((state) => state.clear);
+  const unpinOption = useRheaStore((state) => state.unpinOption);
   const reducedMotion = useReducedMotion() ?? false;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -112,19 +115,26 @@ export function OptionStage({ topic, onClose }: OptionStageProps) {
       >
         <p className="border-l-2 border-neutral-400 bg-white p-3 text-sm text-neutral-800">{topic.whatIsThis || 'This part of the site will be decided with you.'}</p>
         <div className="mt-3 min-h-36 border border-dashed border-neutral-400 bg-white p-4" aria-label="Option example area">
-          {selected.length ? (
+          {stage.mode === 'comparing' && pinned.length === 2 && topic.options.find((item) => item.id === pinned[0]) && topic.options.find((item) => item.id === pinned[1]) ? (
+            <CompareView
+              options={[topic.options.find((item) => item.id === pinned[0])!, topic.options.find((item) => item.id === pinned[1])!]}
+              onUnpin={unpinOption}
+              onChoose={() => undefined}
+            />
+          ) : selected.length ? (
             <div className={selected.length > 1 ? 'grid gap-3 sm:grid-cols-2' : 'grid gap-3'}>
               {selected.map((optionId) => <OptionExample key={optionId} option={topic.options.find((item) => item.id === optionId)} />)}
             </div>
           ) : <p className="text-sm text-neutral-700">Choose an option to preview an example.</p>}
         </div>
       </motion.div>
+      <RateControl />
       <p className="sr-only" aria-live="polite">{announcement}</p>
     </motion.aside>
   );
 }
 
-function OptionExample({ option }: { option: ChecklistOption | undefined }) {
+export function OptionExample({ option }: { option: ChecklistOption | undefined }) {
   if (!option) return null;
   const preview = option.preview;
   const Example = preview ? previewRegistry[preview.component] : null;

@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { AuthUser } from '@/lib/auth';
 import { analyze } from '@/lib/engine';
+import { validateRate, type FreelancerRate } from '@/lib/cost';
 import type {
   Analysis,
   Answer,
@@ -41,6 +42,7 @@ interface RheaState {
   activeTopicId: string | null;
   previewOption: { topicId: string; optionId: OptionId } | null;
   stage: OptionStageState;
+  rate: FreelancerRate | null;
 
   setUser: (user: AuthUser | null) => void;
   setAuthChecked: (checked: boolean) => void;
@@ -66,6 +68,8 @@ interface RheaState {
   finishZoom: () => void;
   skipZoom: () => void;
   clear: () => void;
+  setRate: (rate: FreelancerRate) => void;
+  clearRate: () => void;
   resetFlow: () => void;
 }
 
@@ -85,6 +89,7 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
   activeTopicId: null,
   previewOption: null,
   stage: { activeTopicId: null, mode: 'idle', hoverOptionId: null, pinned: [null, null], seenZoom: false },
+  rate: null,
 
   setUser: (user) => set({ user }),
   setAuthChecked: (authChecked) => set({ authChecked }),
@@ -190,6 +195,12 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
   clear: () => set((state) => ({
     stage: { activeTopicId: null, mode: 'idle', hoverOptionId: null, pinned: [null, null], seenZoom: state.stage.seenZoom },
   })),
+
+  setRate: (rate) => {
+    if (validateRate(rate)) return;
+    set({ rate });
+  },
+  clearRate: () => set({ rate: null }),
 
   resetFlow: () =>
     set({
