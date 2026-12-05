@@ -1,0 +1,105 @@
+'use client';
+
+import Link from 'next/link';
+import { useMemo, useState } from 'react';
+import { analyze, briefToMarkdown, buildBrief, getTopicsForProject } from '@/lib/engine';
+import { decodeShareState, type EncodableShareState } from '@/lib/share';
+import type { Brief } from '@/lib/schemas';
+import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
+import { ProjectEstimateSummary } from '@/components/stage/ProjectEstimateSummary';
+
+export default function SharedBriefPage() {
+  const [initial] = useState<{ state: EncodableShareState | null; error: string | null }>(() => {
+    if (typeof window === 'undefined') return { state: null, error: null };
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const encoded = params.get('d');
+    if (!encoded) return { state: null, error: 'This brief link is missing its data.' };
+    try {
+      return { state: decodeShareState(encoded), error: null };
+    } catch (cause) {
+      return { state: null, error: cause instanceof Error ? cause.message : 'This share link is invalid.' };
+    }
+  });
+  const state = initial.state;
+  const error = initial.error;
+
+  const analysis = useMemo(() => state ? analyze(state.text, state.projectType) : null, [state]);
+  const topics = useMemo(() => state ? getTopicsForProject(state.projectType) : [], [state]);
+  const brief = useMemo<Brief | null>(() => {
+    if (!state || !analysis) return null;
+    return buildBrief(analysis, state.answers);
+  }, [analysis, state]);
+
+  if (error) {
+    return (
+      <main className="mx-auto max-w-xl px-4 py-16 text-center">
+        <div className="paper-card rounded-2xl border border-coral/40 p-8">
+          <p className="font-hand text-2xl text-coralText">This receipt could not be opened.</p>
+          <h1 className="mt-2 font-display text-2xl font-semibold text-forestDeep">{error}</h1>
+          <Link href="/" className="mt-5 inline-block rounded-xl bg-forest px-4 py-2 text-sm text-cream">Start a new brief</Link>
+        </div>
+      </main>
+    );
+  }
+
+  if (!brief) {
+    return <main className="p-8 text-center font-mono text-xs text-forestDeep/70">Opening shared receipt…</main>;
+  }
+
+  return (
+    <main className="mx-auto max-w-4xl px-4 py-8 print:px-0 print:py-0">
+      <header className="mb-6 flex items-start justify-between gap-4 print:hidden">
+        <div>
+          <p className="font-hand text-xl text-coralText">Shared Rhea brief</p>
+          <h1 className="font-display text-3xl font-semibold text-forestDeep">Read-only project record</h1>
+        </div>
+        <button type="button" onClick={() => window.print()} className="rounded-xl bg-forest px-4 py-2 text-sm text-cream">Print / Save PDF</button>
+      </header>
+
+      <article className="paper-card rounded-2xl border border-forest/15 p-6">
+        {brief.sections.map((section) => {
+          const answer = state?.answers.find((candidate) => candidate.topicId === section.topicId && candidate.status === 'confirmed');
+          const selectedOption = answer && ['A', 'B', 'C'].includes(answer.choice)
+            ? topics.find((topic) => topic.id === section.topicId)?.options.find((option) => option.id === answer.choice)
+            : undefined;
+          return (
+          <section key={section.topicId} className="border-b border-forest/10 py-4 last:border-b-0 break-inside-avoid">
+            <h2 className="font-display text-lg font-semibold text-forestDeep">{section.topic}</h2>
+            {section.value ? (
+              <>
+                <p className="mt-1 text-sm">{state?.briefEdits[section.topicId] || section.value}</p>
+                {section.quote && <p className="mt-1 font-mono text-xs text-forestDeep/65">Receipt: “{section.quote.text}”</p>}
+                {selectedOption?.hoursVerified === false && <span className="mt-2 inline-flex border border-[#D9A441] bg-[#FFF8E7] px-2 py-1 text-xs font-medium text-[#14352A]">Draft estimate</span>}
+              </>
+            ) : (
+              <p className="mt-1 rounded-lg border border-coral/35 bg-coral/10 px-3 py-2 text-sm font-medium">To be confirmed</p>
+            )}
+          </section>
+          );
+        })}
+
+        {state?.decisionLog.length ? (
+          <section className="mt-4 border-t border-forest/15 pt-4 break-inside-avoid">
+            <h2 className="font-display text-lg font-semibold text-forestDeep">Decision history</h2>
+            <ol className="mt-2 space-y-1 text-sm">
+              {state.decisionLog.map((entry, index) => (
+                <li key={entry.topicId + entry.at + index}>{entry.topicId}: {entry.from} to {entry.to} ({entry.source})</li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
+
+      </article>
+
+      {analysis && state && (
+        <>
+          <ProjectEstimateSummary topics={topics} answers={state.answers} />
+          <YourSiteSoFar analysis={analysis} answers={state.answers} readOnly />
+        </>
+      )}
+
+      <p className="mt-4 text-xs text-forestDeep/60 print:hidden">This link contains the request text. Do not share it publicly.</p>
+      <textarea className="sr-only" readOnly value={briefToMarkdown(brief)} aria-label="Markdown brief" />
+    </main>
+  );
+}

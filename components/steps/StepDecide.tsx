@@ -15,13 +15,14 @@ import {
 } from 'lucide-react';
 import { SplitText } from '@/components/anim/SplitText';
 import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
-import { DecisionBoard } from '@/components/DecisionBoard';
+import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EMPTY_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
 import { getQuestion, getTopicsForProject } from '@/lib/engine';
-import type { Answer, Item, OptionId, Question } from '@/lib/schemas';
+import type { Answer, ChecklistOption, Item, OptionId, Question } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
 import { OptionStage } from '@/components/stage/OptionStage';
+import { describeOption } from '@/lib/preview/describe';
 
 export function StepDecide() {
   const prefersReduced = useReducedMotion();
@@ -35,19 +36,24 @@ export function StepDecide() {
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
   const stage = useRheaStore((s) => s.stage);
   const openStageTopic = useRheaStore((s) => s.openTopic);
+  const clearStage = useRheaStore((s) => s.clear);
   const hoverStageOption = useRheaStore((s) => s.hoverOption);
   const pinStageOption = useRheaStore((s) => s.pinOption);
 
   const openItems = useMemo(() => {
     if (!analysis) return [];
-    return analysis.items.filter((item) => item.label !== 'confirmed');
-  }, [analysis]);
+    const confirmedTopics = new Set(answers.filter((answer) => answer.status === 'confirmed').map((answer) => answer.topicId));
+    return analysis.items.filter((item) => item.label !== 'confirmed' && !confirmedTopics.has(item.topicId));
+  }, [analysis, answers]);
 
   const [index, setIndex] = useState(0);
+  const [reviewTopicId, setReviewTopicId] = useState<string | null>(null);
   const [customDrafts, setCustomDrafts] = useState<Record<string, string>>({});
 
   const safeIndex = Math.min(index, Math.max(0, openItems.length - 1));
-  const currentItem: Item | undefined = openItems[safeIndex];
+  const currentItem: Item | undefined = reviewTopicId
+    ? analysis?.items.find((item) => item.topicId === reviewTopicId)
+    : openItems[safeIndex];
 
   const baseQuestion: Question | null = useMemo(() => {
     if (!analysis || !currentItem) return null;
@@ -133,10 +139,23 @@ export function StepDecide() {
   const confirmedAnswersCount = answers.filter((a) => a.status === 'confirmed').length;
   const progressRatio = openItems.length > 0 ? confirmedAnswersCount / openItems.length : 1;
 
-  function goNextOrFinish() {
-    if (safeIndex < openItems.length - 1) {
-      setIndex(safeIndex + 1);
+  function goNextOrFinish(topicClosed = false) {
+    if (reviewTopicId) {
+      setReviewTopicId(null);
+      if (topicClosed && openItems.length === 0) {
+        clearStage();
+        setCurrentStep(4);
+      } else if (!topicClosed) {
+        setIndex(0);
+      }
+      return;
+    }
+    const nextIndex = topicClosed ? safeIndex : safeIndex + 1;
+    const nextTopicExists = topicClosed ? safeIndex < openItems.length - 1 : nextIndex < openItems.length;
+    if (nextTopicExists) {
+      setIndex(nextIndex);
     } else {
+      clearStage();
       setCurrentStep(4);
     }
   }
@@ -158,12 +177,34 @@ export function StepDecide() {
     saveAnswer(answer);
     appendBoardLog({
       topicId: currentItem.topicId,
-      from: currentItem.label === 'missing' ? 'empty' : 'half',
+      from: existingAnswer?.status === 'confirmed' ? 'confirmed' : existingAnswer?.status === 'suggested' || currentItem.label === 'unclear' ? 'half' : 'empty',
       to: 'confirmed',
       source: 'custom',
       at: answer.at,
     });
-    goNextOrFinish();
+    goNextOrFinish(true);
+  }
+
+  function handleChooseOption(option: ChecklistOption) {
+    if (!currentItem) return;
+    const value = option.preview ? describeOption(option.preview) : option.title;
+    const answer: Answer = {
+      itemId: currentItem.id,
+      topicId: currentItem.topicId,
+      choice: option.id,
+      value,
+      status: 'confirmed',
+      at: new Date().toISOString(),
+    };
+    saveAnswer(answer);
+    appendBoardLog({
+      topicId: currentItem.topicId,
+      from: existingAnswer?.status === 'confirmed' ? 'confirmed' : existingAnswer?.status === 'suggested' || currentItem.label === 'unclear' ? 'half' : 'empty',
+      to: 'confirmed',
+      source: 'client',
+      at: answer.at,
+    });
+    goNextOrFinish(true);
   }
 
   function handleRecommendForMe() {
@@ -175,16 +216,24 @@ export function StepDecide() {
       itemId: currentItem.id,
       topicId: currentItem.topicId,
       choice: 'suggested',
-      value: recOption.title,
+      value: recOption.preview ? describeOption(recOption.preview) : recOption.title,
       status: 'suggested',
       at: new Date().toISOString(),
     });
+    openStageTopic(currentItem.topicId);
+    pinStageOption(recOption.id);
   }
 
   function handleAcceptSuggestion() {
-    if (!currentItem || !existingAnswer) return;
+    if (!currentItem || !existingAnswer || !displayQuestion) return;
+    const option = displayQuestion.options.find((candidate) => candidate.preview
+      ? describeOption(candidate.preview) === existingAnswer.value
+      : candidate.title === existingAnswer.value) ?? displayQuestion.options.find((candidate) => candidate.id === displayQuestion.recommended);
+    if (!option) return;
     const answer: Answer = {
       ...existingAnswer,
+      choice: option.id,
+      value: option.preview ? describeOption(option.preview) : option.title,
       status: 'confirmed',
       at: new Date().toISOString(),
     };
@@ -196,7 +245,7 @@ export function StepDecide() {
       source: 'accepted-suggestion',
       at: answer.at,
     });
-    goNextOrFinish();
+    goNextOrFinish(true);
   }
 
   function handleDecideLater() {
@@ -216,7 +265,7 @@ export function StepDecide() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="font-hand text-2xl text-coralText mb-0.5">
-            Step 3 — Question {safeIndex + 1} of {openItems.length}
+            {reviewTopicId ? 'Reviewing a decision' : `Step 3 — Question ${safeIndex + 1} of ${openItems.length}`}
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-forestDeep">
             <SplitText text="Clear choices, honest consequences." />
@@ -265,10 +314,15 @@ export function StepDecide() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(420px,45vw)]">
         <div className="min-w-0">
-      <DecisionBoard
+      <YourSiteSoFar
         onOpenTopic={(topicId) => {
           const topicIndex = openItems.findIndex((item) => item.topicId === topicId);
-          if (topicIndex >= 0) setIndex(topicIndex);
+          if (topicIndex >= 0) {
+            setReviewTopicId(null);
+            setIndex(topicIndex);
+          } else if (answers.some((answer) => answer.topicId === topicId && answer.status === 'confirmed')) {
+            setReviewTopicId(topicId);
+          }
         }}
       />
 
@@ -474,7 +528,13 @@ export function StepDecide() {
         </div>
       </motion.div>
         </div>
-        {checklistTopic && <OptionStage topic={checklistTopic} />}
+        {checklistTopic && (
+          <OptionStage
+            topic={checklistTopic}
+            onChooseOption={handleChooseOption}
+            onAcceptSuggestion={handleAcceptSuggestion}
+          />
+        )}
       </div>
     </motion.section>
   );

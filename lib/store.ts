@@ -215,6 +215,7 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
       boardLog: [],
       activeTopicId: null,
       previewOption: null,
+      stage: { activeTopicId: null, mode: 'idle', hoverOptionId: null, pinned: [null, null], seenZoom: false },
     }),
 }), {
   name: 'rhea-workflow-v1',
@@ -227,8 +228,6 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     currentStep: state.currentStep,
     changeRequests: state.changeRequests,
     boardLog: state.boardLog,
-    activeTopicId: state.activeTopicId,
-    previewOption: state.previewOption,
   }),
   onRehydrateStorage: () => (state) => {
     if (state?.text) {

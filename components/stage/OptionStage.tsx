@@ -14,10 +14,18 @@ import { RateControl } from './CostPanel';
 interface OptionStageProps {
   topic: ChecklistTopic;
   onClose?: () => void;
+  onChooseOption?: (option: ChecklistOption) => void;
+  onAcceptSuggestion?: () => void;
 }
 
-export function OptionStage({ topic, onClose }: OptionStageProps) {
+export function OptionStage({ topic, onClose, onChooseOption, onAcceptSuggestion }: OptionStageProps) {
   const stage = useRheaStore((state) => state.stage);
+  const suggestedAnswer = useRheaStore((state) => state.answers.find((answer) => answer.topicId === topic.id && answer.status === 'suggested'));
+  const suggestedOption = suggestedAnswer
+    ? topic.options.find((option) => option.preview
+      ? describeOption(option.preview) === suggestedAnswer.value
+      : option.title === suggestedAnswer.value)
+    : undefined;
   const finishZoom = useRheaStore((state) => state.finishZoom);
   const skipZoom = useRheaStore((state) => state.skipZoom);
   const clear = useRheaStore((state) => state.clear);
@@ -78,7 +86,7 @@ export function OptionStage({ topic, onClose }: OptionStageProps) {
       ? `Previewing option ${stage.hoverOptionId}`
       : pinned[0]
         ? `Pinned option ${pinned[0]}`
-        : '';
+        : `Next topic: ${topic.topic} options.`;
 
   return (
     <motion.aside
@@ -119,11 +127,29 @@ export function OptionStage({ topic, onClose }: OptionStageProps) {
             <CompareView
               options={[topic.options.find((item) => item.id === pinned[0])!, topic.options.find((item) => item.id === pinned[1])!]}
               onUnpin={unpinOption}
-              onChoose={() => undefined}
+              onChoose={onChooseOption ? (option) => onChooseOption(option) : () => undefined}
             />
           ) : selected.length ? (
             <div className={selected.length > 1 ? 'grid gap-3 sm:grid-cols-2' : 'grid gap-3'}>
-              {selected.map((optionId) => <OptionExample key={optionId} option={topic.options.find((item) => item.id === optionId)} />)}
+              {selected.map((optionId) => {
+                const option = topic.options.find((item) => item.id === optionId);
+                const isSuggested = suggestedOption?.id === optionId;
+                const canChoose = pinned.length === 1 && pinned[0] === optionId && !stage.hoverOptionId;
+                return (
+                  <div key={optionId} className="min-w-0">
+                    {isSuggested && (
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border border-[#D9A441] bg-[#FFF8E7] p-3 text-sm text-[#14352A]">
+                        <span>Suggested, not yet confirmed</span>
+                        <button type="button" onClick={onAcceptSuggestion} className="border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Accept</button>
+                      </div>
+                    )}
+                    <OptionExample option={option} />
+                    {canChoose && option && !isSuggested && (
+                      <button type="button" onClick={() => onChooseOption?.(option)} className="mt-3 border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Choose this</button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           ) : <p className="text-sm text-neutral-700">Choose an option to preview an example.</p>}
         </div>

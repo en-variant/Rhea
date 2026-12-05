@@ -15,9 +15,12 @@ import {
 } from 'lucide-react';
 import { SplitText } from '@/components/anim/SplitText';
 import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
+import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
+import { ProjectEstimateSummary } from '@/components/stage/ProjectEstimateSummary';
 import { EMPTY_STATES, ERROR_STATES, STEP_INTROS, SUCCESS_TOASTS, pickCopy } from '@/lib/copy';
-import { briefToMarkdown, buildBrief, getQuestion, questionsToText } from '@/lib/engine';
+import { briefToMarkdown, buildBrief, getQuestion, getTopicsForProject, questionsToText } from '@/lib/engine';
 import type { Brief, BriefSection, Question } from '@/lib/schemas';
+import { encodeShareState } from '@/lib/share';
 import { useRheaStore } from '@/lib/store';
 
 export function StepBrief() {
@@ -27,6 +30,10 @@ export function StepBrief() {
   const editedBriefValues = useRheaStore((s) => s.editedBriefValues);
   const setEditedBriefValue = useRheaStore((s) => s.setEditedBriefValue);
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
+  const text = useRheaStore((s) => s.text);
+  const projectType = useRheaStore((s) => s.projectType);
+  const changeRequests = useRheaStore((s) => s.changeRequests);
+  const decisionLog = useRheaStore((s) => s.boardLog);
 
   const [toast, setToast] = useState<string | null>(null);
 
@@ -58,6 +65,14 @@ export function StepBrief() {
     };
   }, [baseBrief, editedBriefValues]);
 
+  const draftEstimateTopics = useMemo(() => {
+    const topics = getTopicsForProject(projectType);
+    return new Set(answers.filter((answer) => {
+      if (answer.status !== 'confirmed' || !['A', 'B', 'C'].includes(answer.choice)) return false;
+      const option = topics.find((topic) => topic.id === answer.topicId)?.options.find((candidate) => candidate.id === answer.choice);
+      return option?.hoursVerified === false;
+    }).map((answer) => answer.topicId));
+  }, [answers, projectType]);
   const openQuestions: Question[] = useMemo(() => {
     if (!analysis || !liveBrief) return [];
     const unresolvedTopics = new Set(
@@ -88,6 +103,44 @@ export function StepBrief() {
     } catch {
       showToastMessage(ERROR_STATES[3]);
     }
+  }
+
+  function handleCopyLink() {
+    const encoded = encodeShareState({
+      v: 2,
+      projectType,
+      text,
+      answers,
+      briefEdits: editedBriefValues,
+      changeRequests,
+      decisionLog,
+    });
+    if (encoded.length > 6000) {
+      showToastMessage('This brief is too long for a chat link—use Download .json.');
+      return;
+    }
+    const url = `${window.location.origin}/b#d=${encoded}`;
+    void copyToClipboard(url, 'Share link copied—this URL contains the request text.');
+  }
+
+  function handleDownloadJson() {
+    const payload = JSON.stringify({
+      v: 2,
+      projectType,
+      text,
+      answers,
+      briefEdits: editedBriefValues,
+      changeRequests,
+      decisionLog,
+    }, null, 2);
+    const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `rhea-${projectType}-brief.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
   }
 
   function handleDownloadMarkdown() {
@@ -187,6 +240,22 @@ export function StepBrief() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={handleCopyLink}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep"
+          >
+            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Copy link</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadJson}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Download .json</span>
+          </button>
+          <button
+            type="button"
             onClick={() => void copyToClipboard(briefToMarkdown(liveBrief), SUCCESS_TOASTS[1])}
             className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-forestDeep cursor-pointer"
           >
@@ -244,6 +313,10 @@ export function StepBrief() {
                       <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
                       <span>confirmed choice</span>
                     </span>
+                  )}
+
+                  {draftEstimateTopics.has(section.topicId) && section.value !== null && (
+                    <span className="inline-flex items-center rounded-full border border-[#D9A441] bg-[#FFF8E7] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#14352A]">Draft estimate</span>
                   )}
 
                   {isTbc && (
@@ -316,6 +389,12 @@ export function StepBrief() {
           )}
         </aside>
       </div>
+
+      <YourSiteSoFar analysis={analysis} answers={answers} readOnly />
+      <div className="mt-4">
+        <ProjectEstimateSummary topics={getTopicsForProject(projectType)} answers={answers} />
+      </div>
+
     </motion.section>
   );
 }
