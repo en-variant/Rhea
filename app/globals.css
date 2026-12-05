@@ -6,6 +6,7 @@
   --color-cream: #F7F1E3;
   --color-creamSoft: #EFE6D0;
   --color-coral: #FF6F59;
+  --color-coralInk: #B43B29;
   --color-gold: #D9A441;
 
   --font-display: var(--font-fraunces), Georgia, serif;
@@ -15,11 +16,17 @@
 }
 
 @layer base {
+  html {
+    scroll-padding-top: 7rem;
+    overflow-x: clip;
+  }
+
   html,
   body {
     background-color: #F7F1E3;
     color: #14352A;
     font-family: var(--font-sans);
+    overflow-x: clip;
   }
 }
 

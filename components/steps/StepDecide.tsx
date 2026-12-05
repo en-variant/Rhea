@@ -105,7 +105,7 @@ export function StepDecide() {
           <button
             type="button"
             onClick={() => setCurrentStep(4)}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep cursor-pointer"
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <span>Open brief &amp; checklist</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -197,20 +197,20 @@ export function StepDecide() {
       {/* Header + Three.js Decision Orb */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="font-hand text-2xl text-coral mb-0.5">
+          <p className="font-hand text-2xl text-coralInk mb-0.5">
             Step 3 — Question {safeIndex + 1} of {openItems.length}
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-forestDeep">
             <SplitText text="Clear choices, honest consequences." />
           </h1>
-          <p className="text-sm text-forestDeep/80 mt-1">{pickCopy(STEP_INTROS.decide, 0)}</p>
+          <p className="text-sm text-forestDeep/85 mt-1">{pickCopy(STEP_INTROS.decide, 0)}</p>
         </div>
 
         <div className="flex items-center gap-3">
           <ThreeDecisionOrb progress={progressRatio} size={74} />
           <div className="text-right">
-            <p className="font-mono text-xs text-forestDeep/70">Confirmed</p>
-            <p className="font-display text-xl font-semibold text-forest">
+            <p className="font-mono text-xs text-forestDeep/80">Confirmed</p>
+            <p className="font-display text-xl font-semibold text-forest tabular-nums">
               {confirmedAnswersCount} / {openItems.length}
             </p>
           </div>
@@ -227,17 +227,18 @@ export function StepDecide() {
               key={item.id}
               type="button"
               onClick={() => setIndex(i)}
+              aria-current={isCurrent ? 'step' : undefined}
               title={`${item.topic}${ans ? ` (${ans.status})` : ''}`}
-              aria-label={`Jump to question ${i + 1}: ${item.topic}`}
-              className={`h-3 rounded-full transition-all focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
+              aria-label={`Jump to question ${i + 1}: ${item.topic}${ans ? `, ${ans.status}` : ''}`}
+              className={`h-3 rounded-full transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
                 isCurrent ? 'w-8 bg-forest' : 'w-3'
               } ${
                 !isCurrent && ans?.status === 'confirmed'
-                  ? 'bg-forest/70'
+                  ? 'bg-forest/75'
                   : !isCurrent && ans?.status === 'suggested'
                   ? 'bg-gold'
                   : !isCurrent
-                  ? 'bg-forest/20 hover:bg-forest/40'
+                  ? 'bg-forest/25 hover:bg-forest/45'
                   : ''
               }`}
             />
@@ -251,11 +252,11 @@ export function StepDecide() {
         initial={prefersReduced ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
-        className="paper-card rounded-3xl border border-forest/15 p-6 sm:p-8"
+        className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-8"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs uppercase tracking-wider text-forestDeep/70">
+            <span className="font-mono text-xs uppercase tracking-wider text-forestDeep/80">
               {currentItem.topic}
             </span>
             <StatusBadge label={currentItem.label} compact />
@@ -271,7 +272,7 @@ export function StepDecide() {
           {displayQuestion.text}
         </h2>
 
-        <p className="font-hand text-xl text-coral mb-6">
+        <p className="font-hand text-xl text-coralInk mb-6">
           Why it matters: {displayQuestion.whyItMatters}
         </p>
 
@@ -294,7 +295,7 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={handleAcceptSuggestion}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-3.5 py-2 text-xs font-medium text-cream hover:bg-forestDeep cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-3.5 py-2 text-xs font-medium text-cream hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Accept</span>
@@ -302,7 +303,7 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={() => clearAnswer(currentItem.topicId)}
-                className="rounded-xl border border-forest/25 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
+                className="rounded-xl border border-forest/25 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 Change
               </button>
@@ -319,8 +320,9 @@ export function StepDecide() {
               <button
                 key={opt.id}
                 type="button"
+                aria-pressed={isSelected}
                 onClick={() => handleSelectOption(opt.id)}
-                className={`text-left rounded-2xl border-2 p-5 transition-all focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
+                className={`text-left rounded-2xl border-2 p-5 transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
                   isSelected
                     ? 'border-forest bg-forest/10 shadow-md'
                     : 'border-forest/15 bg-cream hover:border-forest hover:shadow-sm'
@@ -331,7 +333,7 @@ export function StepDecide() {
                     {opt.id}
                   </span>
                   {displayQuestion.recommended === opt.id && (
-                    <span className="font-mono text-[11px] text-forest/80">Common choice</span>
+                    <span className="font-mono text-[11px] text-forest">Common choice</span>
                   )}
                 </div>
 
@@ -339,7 +341,7 @@ export function StepDecide() {
                   {opt.title}
                 </p>
 
-                <div className="space-y-1.5 text-xs text-forestDeep/85">
+                <div className="space-y-1.5 text-xs text-forestDeep/90">
                   <div className="flex items-center gap-2 rounded-lg bg-creamSoft/80 px-2.5 py-1.5">
                     <Clock className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
                     <span>
@@ -353,7 +355,7 @@ export function StepDecide() {
                     </span>
                   </div>
                   <div className="flex items-center gap-2 rounded-lg bg-creamSoft/80 px-2.5 py-1.5">
-                    <Coins className="w-3.5 h-3.5 text-coral shrink-0" aria-hidden="true" />
+                    <Coins className="w-3.5 h-3.5 text-coralInk shrink-0" aria-hidden="true" />
                     <span>
                       <strong className="font-medium">Cost:</strong> {opt.cost}
                     </span>
@@ -364,7 +366,7 @@ export function StepDecide() {
           })}
         </div>
 
-        <p className="text-[11px] font-mono text-forestDeep/65 mb-6">
+        <p className="text-[11px] font-mono text-forestDeep/80 mb-6">
           Rhea does not quote prices — cost lines are relative indications only, and the final price is agreed with the freelancer.
         </p>
 
@@ -386,13 +388,13 @@ export function StepDecide() {
                 }));
               }}
               placeholder="Or type your own answer…"
-              className="flex-1 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-sm text-forestDeep placeholder:text-forestDeep/45 focus:border-forest focus:outline-none"
+              className="flex-1 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-sm text-forestDeep placeholder:text-forestDeep/60 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
             />
             <button
               type="button"
               disabled={!customDraft.trim()}
               onClick={handleSaveCustom}
-              className="rounded-xl bg-forest px-4 py-2.5 text-xs font-medium text-cream hover:bg-forestDeep disabled:opacity-45 cursor-pointer"
+              className="rounded-xl bg-forest px-4 py-2.5 text-xs font-medium text-cream hover:bg-forestDeep disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
             >
               Save custom
             </button>
@@ -403,7 +405,7 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={handleRecommendForMe}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-gold bg-gold/20 px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-gold/30 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-gold bg-gold/20 px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-gold/30 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-forestDeep" aria-hidden="true" />
                 <span>Recommend for me</span>
@@ -412,7 +414,7 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={handleDecideLater}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep/80 hover:bg-creamSoft transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep/85 hover:bg-creamSoft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Decide later</span>
@@ -423,7 +425,7 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={() => (safeIndex > 0 ? setIndex(safeIndex - 1) : setCurrentStep(2))}
-                className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-3 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-3 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Back</span>
@@ -432,7 +434,7 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={() => setCurrentStep(4)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-forestDeep px-4 py-2 text-xs font-medium text-cream hover:bg-forest cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-forestDeep px-4 py-2 text-xs font-medium text-cream hover:bg-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <span>View brief</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

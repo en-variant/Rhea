@@ -125,11 +125,11 @@ export function StepBrief() {
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="font-hand text-2xl text-coral mb-0.5">Step 4 — Editable Brief &amp; Checklist</p>
+          <p className="font-hand text-2xl text-coralInk mb-0.5">Step 4 — Editable Brief &amp; Checklist</p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-forestDeep">
             <SplitText text="Built strictly from confirmed facts." />
           </h1>
-          <p className="text-sm text-forestDeep/80 mt-1">{pickCopy(STEP_INTROS.brief, 0)}</p>
+          <p className="text-sm text-forestDeep/85 mt-1">{pickCopy(STEP_INTROS.brief, 0)}</p>
         </div>
 
         <div className="flex items-center gap-3">
@@ -140,7 +140,7 @@ export function StepBrief() {
           <button
             type="button"
             onClick={() => setCurrentStep(2)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Back to review</span>
@@ -151,13 +151,13 @@ export function StepBrief() {
       {/* Action Toolbar */}
       <div className="paper-card rounded-2xl border border-forest/15 p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-mono text-forestDeep/70 mr-1">Copy open questions:</span>
+          <span className="text-xs font-mono text-forestDeep/80 mr-1">Copy open questions:</span>
           <button
             type="button"
             onClick={() =>
               void copyToClipboard(questionsToText(openQuestions, 'email'), SUCCESS_TOASTS[2])
             }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <Mail className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Email</span>
@@ -167,7 +167,7 @@ export function StepBrief() {
             onClick={() =>
               void copyToClipboard(questionsToText(openQuestions, 'chat'), SUCCESS_TOASTS[2])
             }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Chat</span>
@@ -177,7 +177,7 @@ export function StepBrief() {
             onClick={() =>
               void copyToClipboard(questionsToText(openQuestions, 'list'), SUCCESS_TOASTS[2])
             }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <ListOrdered className="w-3.5 h-3.5" aria-hidden="true" />
             <span>List</span>
@@ -188,7 +188,7 @@ export function StepBrief() {
           <button
             type="button"
             onClick={() => void copyToClipboard(briefToMarkdown(liveBrief), SUCCESS_TOASTS[1])}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-forestDeep cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <Copy className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Copy brief</span>
@@ -196,9 +196,9 @@ export function StepBrief() {
           <button
             type="button"
             onClick={handleDownloadMarkdown}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-coral px-4 py-2 text-xs font-medium text-white hover:bg-coral/90 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-coral bg-coral/20 px-4 py-2 text-xs font-semibold text-forestDeep hover:bg-coral/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <Download className="w-3.5 h-3.5 text-coralInk" aria-hidden="true" />
             <span>Download .md</span>
           </button>
         </div>
@@ -248,7 +248,7 @@ export function StepBrief() {
 
                   {isTbc && (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-coral/15 border border-coral/40 px-2.5 py-0.5 font-mono text-[11px] text-forestDeep">
-                      <CircleDashed className="w-3 h-3 text-coral" aria-hidden="true" />
+                      <CircleDashed className="w-3 h-3 text-coralInk" aria-hidden="true" />
                       <span>To be confirmed</span>
                     </span>
                   )}
@@ -271,11 +271,11 @@ export function StepBrief() {
         </div>
 
         {/* Deliverables Checklist */}
-        <aside className="lg:col-span-4 lg:sticky lg:top-20 paper-card rounded-3xl border border-forest/20 p-6">
+        <aside className="lg:col-span-4 lg:sticky lg:top-24 paper-card rounded-3xl border border-forest/20 p-5 sm:p-6">
           <h2 className="font-display text-xl font-semibold text-forestDeep mb-1">
             Deliverables checklist
           </h2>
-          <p className="text-xs text-forestDeep/70 mb-4">
+          <p className="text-xs text-forestDeep/80 mb-4">
             Built only from confirmed items ({liveBrief.checklist.length} of {totalSectionsCount}).
           </p>
 
@@ -288,13 +288,13 @@ export function StepBrief() {
               {liveBrief.checklist.map((item, idx) => (
                 <li
                   key={`${item}-${idx}`}
-                  className="flex items-start gap-2 rounded-xl bg-cream px-3 py-2 text-xs text-forestDeep border border-forest/10"
+                  className="flex items-start gap-2 rounded-xl bg-cream px-3 py-2 text-xs text-forestDeep border border-forest/10 break-words"
                 >
                   <CheckCircle2
                     className="w-4 h-4 text-forest shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
-                  <span>{item}</span>
+                  <span className="min-w-0 break-words">{item}</span>
                 </li>
               ))}
             </ul>
@@ -302,13 +302,13 @@ export function StepBrief() {
 
           {openQuestions.length > 0 && (
             <div className="mt-5 border-t border-forest/15 pt-4">
-              <p className="font-hand text-lg text-coral mb-1">
+              <p className="font-hand text-lg text-coralInk mb-1">
                 {openQuestions.length} item{openQuestions.length === 1 ? '' : 's'} still open
               </p>
               <button
                 type="button"
                 onClick={() => setCurrentStep(3)}
-                className="text-xs font-medium text-forest underline underline-offset-4 hover:text-forestDeep cursor-pointer"
+                className="text-xs font-medium text-forest underline underline-offset-4 hover:text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 Answer remaining questions
               </button>

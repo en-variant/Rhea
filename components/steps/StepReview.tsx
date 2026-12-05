@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
 import { CountUp } from '@/components/anim/CountUp';
@@ -67,6 +67,18 @@ export function StepReview() {
   const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 });
   const [tooltipItem, setTooltipItem] = useState<Item | null>(null);
 
+  useEffect(() => {
+    if (!tooltipItem) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setTooltipItem(null);
+        setHoveredItemId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [tooltipItem, setHoveredItemId]);
+
   const segments = useMemo(
     () => (analysis ? buildHighlightedSegments(analysis.text, analysis.items) : []),
     [analysis]
@@ -88,22 +100,22 @@ export function StepReview() {
       transition={{ duration: 0.35 }}
       className="mx-auto w-full max-w-6xl px-4 py-8"
     >
-      <CursorTooltip item={tooltipItem} x={cursorPos.x} y={cursorPos.y} />
+      <CursorTooltip id="receipt-tooltip" item={tooltipItem} x={cursorPos.x} y={cursorPos.y} />
 
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-hand text-2xl text-coral mb-0.5">Step 2 — Review with receipts</p>
+          <p className="font-hand text-2xl text-coralInk mb-0.5">Step 2 — Review with receipts</p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-forestDeep">
             <SplitText text="What your request proves." />
           </h1>
-          <p className="text-sm text-forestDeep/80 mt-1">{pickCopy(STEP_INTROS.review, 0)}</p>
+          <p className="text-sm text-forestDeep/85 mt-1">{pickCopy(STEP_INTROS.review, 0)}</p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => setCurrentStep(1)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Edit request</span>
@@ -112,7 +124,7 @@ export function StepReview() {
           <button
             type="button"
             onClick={() => setCurrentStep(openCount > 0 ? 3 : 4)}
-            className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-coral/90 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-2.5 text-sm font-medium text-cream shadow-sm hover:bg-forestDeep transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <span>
               {openCount > 0 ? 'Ask me the right questions' : 'Build confirmed brief'}
@@ -123,8 +135,8 @@ export function StepReview() {
       </div>
 
       {/* Count-up Summary Strip */}
-      <div className="grid grid-cols-3 gap-3 mb-6">
-        <div className="paper-card rounded-2xl border border-forest/20 p-4 flex items-center justify-between">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+        <div className="paper-card rounded-2xl border border-forest/20 p-3.5 sm:p-4 flex items-center justify-between gap-2">
           <div>
             <p className="text-xs font-mono uppercase tracking-wider text-forest">Confirmed</p>
             <p className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep">
@@ -134,9 +146,9 @@ export function StepReview() {
           <StatusBadge label="confirmed" compact />
         </div>
 
-        <div className="paper-card rounded-2xl border border-gold/40 p-4 flex items-center justify-between">
+        <div className="paper-card rounded-2xl border border-gold/40 p-3.5 sm:p-4 flex items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-forestDeep/80">Unclear</p>
+            <p className="text-xs font-mono uppercase tracking-wider text-forestDeep/85">Unclear</p>
             <p className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep">
               <CountUp value={counts.unclear} />
             </p>
@@ -144,9 +156,9 @@ export function StepReview() {
           <StatusBadge label="unclear" compact />
         </div>
 
-        <div className="paper-card rounded-2xl border border-coral/40 p-4 flex items-center justify-between">
+        <div className="paper-card rounded-2xl border border-coral/40 p-3.5 sm:p-4 flex items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-forestDeep/80">Missing</p>
+            <p className="text-xs font-mono uppercase tracking-wider text-forestDeep/85">Missing</p>
             <p className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep">
               <CountUp value={counts.missing} />
             </p>
@@ -158,18 +170,18 @@ export function StepReview() {
       {/* Split View (stacks on mobile) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Original Wording */}
-        <div className="lg:col-span-5 lg:sticky lg:top-20 paper-card rounded-3xl border border-forest/15 p-6">
-          <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-forest/15">
+        <div className="lg:col-span-5 lg:sticky lg:top-24 paper-card rounded-3xl border border-forest/15 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-forest/15">
             <div className="inline-flex items-center gap-2 text-sm font-display font-semibold text-forestDeep">
               <FileText className="w-4 h-4 text-forest" aria-hidden="true" />
               <span>Original wording</span>
             </div>
-            <span className="font-mono text-[11px] text-forestDeep/65">
-              Hover highlight for receipt
+            <span className="font-mono text-[11px] text-forestDeep/75">
+              Hover or focus highlight for receipt
             </span>
           </div>
 
-          <p className="text-base leading-8 text-forestDeep whitespace-pre-wrap">
+          <p className="text-base leading-8 text-forestDeep whitespace-pre-wrap break-words">
             {segments.map((seg, i) => {
               if (seg.type === 'plain' || !seg.item) {
                 return <span key={`plain-${i}`}>{seg.text}</span>;
@@ -180,6 +192,8 @@ export function StepReview() {
                   key={item.id}
                   text={seg.text}
                   label={item.label}
+                  ariaLabel={`${seg.text} — ${item.topic}: ${item.label}`}
+                  ariaDescribedBy={tooltipItem?.id === item.id ? 'receipt-tooltip' : undefined}
                   isActive={hoveredItemId === item.id}
                   onMouseEnter={() => {
                     setHoveredItemId(item.id);
@@ -192,8 +206,16 @@ export function StepReview() {
                     setHoveredItemId(null);
                     setTooltipItem(null);
                   }}
-                  onFocus={() => setHoveredItemId(item.id)}
-                  onBlur={() => setHoveredItemId(null)}
+                  onFocus={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setHoveredItemId(item.id);
+                    setCursorPos({ x: rect.left, y: rect.bottom });
+                    setTooltipItem(item);
+                  }}
+                  onBlur={() => {
+                    setHoveredItemId(null);
+                    setTooltipItem(null);
+                  }}
                 />
               );
             })}
@@ -210,7 +232,7 @@ export function StepReview() {
               <div key={label} className="space-y-3">
                 <h2 className="font-display text-lg font-semibold text-forestDeep flex items-center gap-2">
                   <span>{heading}</span>
-                  <span className="font-mono text-xs text-forestDeep/60">
+                  <span className="font-mono text-xs text-forestDeep/75">
                     ({groupItems.length})
                   </span>
                 </h2>
@@ -222,6 +244,7 @@ export function StepReview() {
                       <motion.article
                         key={item.id}
                         tabIndex={0}
+                        aria-label={`${item.topic} — ${item.label}`}
                         initial={prefersReduced ? false : { opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.25, delay: Math.min(idx * 0.03, 0.25) }}
@@ -229,9 +252,9 @@ export function StepReview() {
                         onMouseLeave={() => setHoveredItemId(null)}
                         onFocus={() => setHoveredItemId(item.id)}
                         onBlur={() => setHoveredItemId(null)}
-                        className={`rounded-2xl border p-4 transition-all focus-visible:outline-2 focus-visible:outline-forest ${
+                        className={`rounded-2xl border p-4 transition-colors motion-safe:transition-transform motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
                           isHovered
-                            ? 'bg-cream border-forest shadow-md -translate-y-0.5'
+                            ? 'bg-cream border-forest shadow-md motion-safe:-translate-y-0.5'
                             : 'bg-cream/85 border-forest/15'
                         }`}
                       >
@@ -243,14 +266,16 @@ export function StepReview() {
                         </div>
 
                         {item.quote ? (
-                          <div className="rounded-xl bg-creamSoft px-2.5 py-1.5 mb-2 font-mono text-xs text-forestDeep">
+                          <div className="rounded-xl bg-creamSoft px-2.5 py-1.5 mb-2 font-mono text-xs text-forestDeep break-words">
                             &ldquo;<Typewriter text={item.quote.text} />&rdquo;
                           </div>
                         ) : (
-                          <p className="font-mono text-xs text-coral mb-2">Not mentioned</p>
+                          <p className="font-mono text-xs font-medium text-coralInk mb-2">
+                            Not mentioned
+                          </p>
                         )}
 
-                        <p className="text-xs text-forestDeep/80 leading-relaxed">{item.reason}</p>
+                        <p className="text-xs text-forestDeep/85 leading-relaxed">{item.reason}</p>
                       </motion.article>
                     );
                   })}

@@ -12,18 +12,22 @@ interface ThreeDecisionOrbProps {
 export function ThreeDecisionOrb({ progress, size = 76 }: ThreeDecisionOrbProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(progress);
+  const renderStaticRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     progressRef.current = progress;
+    renderStaticRef.current?.();
   }, [progress]);
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
 
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motionQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let prefersReduced = motionQuery?.matches ?? false;
 
     let renderer: THREE.WebGLRenderer | null = null;
     try {
@@ -64,20 +68,23 @@ export function ThreeDecisionOrb({ progress, size = 76 }: ThreeDecisionOrbProps)
     const forestColor = new THREE.Color('#1F4D3A');
 
     let rafId = 0;
-    const clock = new THREE.Clock();
+    let startTime = performance.now();
 
-    const animate = () => {
-      const t = clock.getElapsedTime();
+    const applyProgressState = () => {
       const p = Math.max(0, Math.min(1, progressRef.current));
-
       if (p < 0.5) {
         innerMat.color.lerpColors(coralColor, goldColor, p * 2);
       } else {
         innerMat.color.lerpColors(goldColor, forestColor, (p - 0.5) * 2);
       }
-
       const scale = 0.85 + p * 0.25;
       core.scale.setScalar(scale);
+      return p;
+    };
+
+    const animate = () => {
+      const t = (performance.now() - startTime) / 1000;
+      const p = applyProgressState();
 
       if (!prefersReduced) {
         core.rotation.y = t * (0.55 + p * 0.45);
@@ -92,10 +99,32 @@ export function ThreeDecisionOrb({ progress, size = 76 }: ThreeDecisionOrbProps)
       }
     };
 
+    renderStaticRef.current = () => {
+      if (prefersReduced) {
+        applyProgressState();
+        renderer?.render(scene, camera);
+      }
+    };
+
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      prefersReduced = e.matches;
+      cancelAnimationFrame(rafId);
+      if (prefersReduced) {
+        applyProgressState();
+        renderer?.render(scene, camera);
+      } else {
+        startTime = performance.now();
+        rafId = requestAnimationFrame(animate);
+      }
+    };
+    motionQuery?.addEventListener('change', onMotionChange);
+
     animate();
 
     return () => {
       cancelAnimationFrame(rafId);
+      renderStaticRef.current = null;
+      motionQuery?.removeEventListener('change', onMotionChange);
       coreGeo.dispose();
       coreMat.dispose();
       innerGeo.dispose();

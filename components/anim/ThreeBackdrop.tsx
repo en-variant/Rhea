@@ -10,18 +10,22 @@ interface ThreeBackdropProps {
 export function ThreeBackdrop({ step }: ThreeBackdropProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stepRef = useRef(step);
+  const renderStaticRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     stepRef.current = step;
+    renderStaticRef.current?.();
   }, [step]);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motionQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let prefersReduced = motionQuery?.matches ?? false;
 
     let renderer: THREE.WebGLRenderer | null = null;
     try {
@@ -99,10 +103,45 @@ export function ThreeBackdrop({ step }: ThreeBackdropProps) {
 
     const pointer = { x: 0, y: 0 };
     const onMouseMove = (e: MouseEvent) => {
+      if (prefersReduced) return;
       pointer.x = (e.clientX / window.innerWidth - 0.5) * 0.6;
       pointer.y = (e.clientY / window.innerHeight - 0.5) * 0.6;
     };
     window.addEventListener('mousemove', onMouseMove, { passive: true });
+
+    let rafId = 0;
+    let startTime = performance.now();
+    let currentAngle = (stepRef.current - 1) * 0.4;
+
+    const renderFrame = () => {
+      const elapsed = (performance.now() - startTime) / 1000;
+      const targetAngle = (stepRef.current - 1) * 0.4;
+
+      if (prefersReduced) {
+        currentAngle = targetAngle;
+        ringA.rotation.x = 0.6 + currentAngle;
+        ringB.rotation.y = currentAngle;
+        renderer?.render(scene, camera);
+        return;
+      }
+
+      currentAngle += (targetAngle - currentAngle) * 0.05;
+      particles.rotation.y = elapsed * 0.03 + pointer.x * 0.2;
+      particles.rotation.x = pointer.y * 0.15;
+      ringA.rotation.x = 0.6 + Math.sin(elapsed * 0.35) * 0.15 + currentAngle;
+      ringA.rotation.y = elapsed * 0.14;
+      ringB.rotation.x = -0.4 + Math.cos(elapsed * 0.3) * 0.12;
+      ringB.rotation.y = -elapsed * 0.12 + currentAngle;
+
+      renderer?.render(scene, camera);
+      rafId = requestAnimationFrame(renderFrame);
+    };
+
+    renderStaticRef.current = () => {
+      if (prefersReduced) {
+        renderFrame();
+      }
+    };
 
     const onResize = () => {
       if (!renderer || !container) return;
@@ -111,37 +150,34 @@ export function ThreeBackdrop({ step }: ThreeBackdropProps) {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      if (prefersReduced) {
+        renderFrame();
+      }
     };
     window.addEventListener('resize', onResize);
 
-    let rafId = 0;
-    const clock = new THREE.Clock();
-
-    const renderFrame = () => {
-      const elapsed = clock.getElapsedTime();
-      const targetAngle = (stepRef.current - 1) * 0.4;
-
-      if (!prefersReduced) {
-        particles.rotation.y = elapsed * 0.03 + pointer.x * 0.2;
-        particles.rotation.x = pointer.y * 0.15;
-        ringA.rotation.x = 0.6 + Math.sin(elapsed * 0.35) * 0.15 + targetAngle;
-        ringA.rotation.y = elapsed * 0.14;
-        ringB.rotation.x = -0.4 + Math.cos(elapsed * 0.3) * 0.12;
-        ringB.rotation.y = -elapsed * 0.12 + targetAngle;
-      }
-
-      renderer?.render(scene, camera);
-      if (!prefersReduced) {
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      prefersReduced = e.matches;
+      cancelAnimationFrame(rafId);
+      if (prefersReduced) {
+        pointer.x = 0;
+        pointer.y = 0;
+        renderFrame();
+      } else {
+        startTime = performance.now();
         rafId = requestAnimationFrame(renderFrame);
       }
     };
+    motionQuery?.addEventListener('change', onMotionChange);
 
     renderFrame();
 
     return () => {
       cancelAnimationFrame(rafId);
+      renderStaticRef.current = null;
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('resize', onResize);
+      motionQuery?.removeEventListener('change', onMotionChange);
       particleGeo.dispose();
       particleMat.dispose();
       ringGeo.dispose();

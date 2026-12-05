@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { AppHeader } from '@/components/AppHeader';
 import { AuthScreen } from '@/components/AuthScreen';
 import { ThreeBackdrop } from '@/components/anim/ThreeBackdrop';
@@ -50,35 +51,47 @@ export default function HomePage() {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col">
-      <ThreeBackdrop step={user ? currentStep : 0} />
+    <MotionConfig reducedMotion="user">
+      <div className="relative flex min-h-screen flex-col">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-xl focus:bg-forest focus:px-4 focus:py-2 focus:text-xs focus:font-medium focus:text-cream focus:shadow-lg focus:outline-2 focus:outline-offset-2 focus:outline-forestDeep"
+        >
+          Skip to main content
+        </a>
 
-      {!authChecked ? (
-        <main className="relative z-10 flex flex-1 items-center justify-center p-6">
-          <p className="font-mono text-xs text-forestDeep/70">Opening Rhea notebook…</p>
-        </main>
-      ) : !user ? (
-        <main className="relative z-10 flex flex-1 flex-col">
-          <AuthScreen onSuccess={(signedInUser) => setUser(signedInUser)} />
-        </main>
-      ) : (
-        <>
-          <AppHeader
-            user={user}
-            currentStep={currentStep}
-            hasAnalysis={analysis !== null}
-            onSelectStep={setCurrentStep}
-            onReset={resetFlow}
-            onLogout={() => void handleLogout()}
-          />
-          <main className="relative z-10 flex-1">
-            {currentStep === 1 && <StepPaste />}
-            {currentStep === 2 && <StepReview />}
-            {currentStep === 3 && <StepDecide />}
-            {currentStep === 4 && <StepBrief />}
+        <ThreeBackdrop step={user ? currentStep : 0} />
+
+        {!authChecked ? (
+          <main
+            id="main-content"
+            className="relative z-10 flex flex-1 items-center justify-center p-6"
+          >
+            <p className="font-mono text-xs text-forestDeep/80">Opening Rhea notebook…</p>
           </main>
-        </>
-      )}
-    </div>
+        ) : !user ? (
+          <main id="main-content" className="relative z-10 flex flex-1 flex-col">
+            <AuthScreen onSuccess={(signedInUser) => setUser(signedInUser)} />
+          </main>
+        ) : (
+          <>
+            <AppHeader
+              user={user}
+              currentStep={currentStep}
+              hasAnalysis={analysis !== null}
+              onSelectStep={setCurrentStep}
+              onReset={resetFlow}
+              onLogout={() => void handleLogout()}
+            />
+            <main id="main-content" className="relative z-10 flex-1">
+              {currentStep === 1 && <StepPaste />}
+              {currentStep === 2 && <StepReview />}
+              {currentStep === 3 && <StepDecide />}
+              {currentStep === 4 && <StepBrief />}
+            </main>
+          </>
+        )}
+      </div>
+    </MotionConfig>
   );
 }
