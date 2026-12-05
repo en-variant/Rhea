@@ -2,54 +2,16 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileText, Link2 } from 'lucide-react';
 import { CountUp } from '@/components/anim/CountUp';
 import { CursorTooltip } from '@/components/anim/CursorTooltip';
 import { HighlightSweep } from '@/components/anim/HighlightSweep';
 import { SplitText } from '@/components/anim/SplitText';
-import { Typewriter } from '@/components/anim/Typewriter';
 import { StatusBadge } from '@/components/StatusBadge';
 import { STEP_INTROS, pickCopy } from '@/lib/copy';
 import type { Item, Label } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
-
-interface TextSegment {
-  type: 'plain' | 'quote';
-  text: string;
-  item?: Item;
-}
-
-function buildHighlightedSegments(originalText: string, items: Item[]): TextSegment[] {
-  const quotedItems = items
-    .filter((item): item is Item & { quote: NonNullable<Item['quote']> } => Boolean(item.quote))
-    .sort((a, b) => a.quote.start - b.quote.start);
-
-  const segments: TextSegment[] = [];
-  let cursor = 0;
-
-  for (const item of quotedItems) {
-    const { start, end } = item.quote;
-    // Skip invalid or overlapping quotes to preserve original text integrity
-    if (start < cursor || end > originalText.length || start >= end) {
-      continue;
-    }
-    if (start > cursor) {
-      segments.push({ type: 'plain', text: originalText.slice(cursor, start) });
-    }
-    segments.push({
-      type: 'quote',
-      text: originalText.slice(start, end),
-      item,
-    });
-    cursor = end;
-  }
-
-  if (cursor < originalText.length) {
-    segments.push({ type: 'plain', text: originalText.slice(cursor) });
-  }
-
-  return segments;
-}
+import { buildEvidenceSegments, questionIndexForItem, verifiedQuote } from './reviewEvidence';
 
 const GROUP_ORDER: { label: Label; heading: string }[] = [
   { label: 'confirmed', heading: 'Confirmed from your words' },
@@ -60,38 +22,78 @@ const GROUP_ORDER: { label: Label; heading: string }[] = [
 export function StepReview() {
   const prefersReduced = useReducedMotion();
   const analysis = useRheaStore((s) => s.analysis);
-  const hoveredItemId = useRheaStore((s) => s.hoveredItemId);
-  const setHoveredItemId = useRheaStore((s) => s.setHoveredItemId);
+  const answers = useRheaStore((s) => s.answers);
+  const setQuestionIndex = useRheaStore((s) => s.setQuestionIndex);
+  const [hoveredIds, setHoveredIds] = useState<string[] | null>(null);
+  const [focusedIds, setFocusedIds] = useState<string[] | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const activeIds = hoveredIds ?? focusedIds ?? selectedIds;
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
 
   const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 });
   const [tooltipItem, setTooltipItem] = useState<Item | null>(null);
 
   useEffect(() => {
-    if (!tooltipItem) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setTooltipItem(null);
-        setHoveredItemId(null);
+        setHoveredIds(null);
+        setFocusedIds(null);
+        setSelectedIds([]);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [tooltipItem, setHoveredItemId]);
+  }, []);
 
   const segments = useMemo(
-    () => (analysis ? buildHighlightedSegments(analysis.text, analysis.items) : []),
+    () => (analysis ? buildEvidenceSegments(analysis.text, analysis.items) : []),
     [analysis]
   );
 
   if (!analysis) return null;
 
+  const selectedItems = analysis.items.filter((item) => selectedIds.includes(item.id));
+  const unverifiedItems = analysis.items.filter((item) => item.label !== 'missing' && !verifiedQuote(analysis.text, item));
   const counts = {
-    confirmed: analysis.items.filter((i) => i.label === 'confirmed').length,
-    unclear: analysis.items.filter((i) => i.label === 'unclear').length,
+    confirmed: analysis.items.filter((i) => i.label === 'confirmed' && verifiedQuote(analysis.text, i)).length,
+    unclear: analysis.items.filter((i) => i.label === 'unclear' && verifiedQuote(analysis.text, i)).length,
     missing: analysis.items.filter((i) => i.label === 'missing').length,
   };
-  const openCount = counts.unclear + counts.missing;
+  const openCount = analysis.items.filter((item) => item.label !== 'confirmed').length;
+
+  function scrollTo(id: string, focus = false) {
+    const target = document.getElementById(id);
+    if (focus) target?.focus({ preventScroll: true });
+    target?.scrollIntoView({
+      block: 'nearest',
+      behavior: prefersReduced ? 'instant' : 'smooth',
+    });
+  }
+
+  function activateSource(itemIds: string[]) {
+    setHoveredIds(null);
+    setSelectedIds(itemIds);
+    setTooltipItem(null);
+    if (itemIds.length === 1) scrollTo(`review-card-${itemIds[0]}`, true);
+  }
+
+  function showSource(item: Item) {
+    const segment = segments.find((part) => part.items.some((candidate) => candidate.id === item.id));
+    if (!segment) return;
+    setHoveredIds(null);
+    setSelectedIds([item.id]);
+    setTooltipItem(null);
+    scrollTo(`receipt-${segment.start}`);
+  }
+
+  function clarifyItem(item: Item) {
+    if (!analysis) return;
+    const index = questionIndexForItem(analysis.items, item.id);
+    if (index < 0) return;
+    setQuestionIndex(index);
+    setCurrentStep(3);
+  }
 
   return (
     <motion.section
@@ -177,55 +179,99 @@ export function StepReview() {
               <span>Original wording</span>
             </div>
             <span className="font-mono text-[11px] text-forestDeep/75">
-              Hover or focus highlight for receipt
+              Hover, focus or tap evidence. Double underline = shared evidence.
             </span>
           </div>
 
           <p className="text-base leading-8 text-forestDeep whitespace-pre-wrap break-words">
-            {segments.map((seg, i) => {
-              if (seg.type === 'plain' || !seg.item) {
-                return <span key={`plain-${i}`}>{seg.text}</span>;
+            {segments.map((seg) => {
+              if (seg.items.length === 0) {
+                return <span key={seg.start}>{seg.text}</span>;
               }
-              const item = seg.item;
+              const itemIds = seg.items.map((item) => item.id);
+              const activeMatches = seg.items.filter((item) => activeIds.includes(item.id));
+              // If an overlap contains unclear evidence, never hide its ambiguity.
+              const label = seg.items.some((item) => item.label === 'unclear') ? 'unclear' : 'confirmed';
+              const singleItem = seg.items.length === 1 ? seg.items[0] : null;
               return (
                 <HighlightSweep
-                  key={item.id}
+                  key={seg.start}
+                  id={`receipt-${seg.start}`}
+                  controls={itemIds.map((id) => `review-card-${id}`).join(' ')}
                   text={seg.text}
-                  label={item.label}
-                  ariaLabel={`${seg.text} — ${item.topic}: ${item.label}`}
-                  ariaDescribedBy={tooltipItem?.id === item.id ? 'receipt-tooltip' : undefined}
-                  isActive={hoveredItemId === item.id}
+                  label={label}
+                  overlapping={seg.items.length > 1}
+                  ariaLabel={`${seg.text} — ${seg.items.map((item) => `${item.topic}: ${item.label}`).join('; ')}`}
+                  ariaDescribedBy={singleItem && tooltipItem?.id === singleItem.id ? 'receipt-tooltip' : undefined}
+                  isActive={activeMatches.length > 0}
+                  onActivate={() => activateSource(itemIds)}
                   onMouseEnter={() => {
-                    setHoveredItemId(item.id);
-                    setTooltipItem(item);
+                    setHoveredIds(itemIds);
+                    setTooltipItem(singleItem);
                   }}
-                  onMouseMove={(e) => {
-                    setCursorPos({ x: e.clientX, y: e.clientY });
-                  }}
+                  onMouseMove={(e) => setCursorPos({ x: e.clientX, y: e.clientY })}
                   onMouseLeave={() => {
-                    setHoveredItemId(null);
+                    setHoveredIds(null);
                     setTooltipItem(null);
                   }}
                   onFocus={(e) => {
                     const rect = e.currentTarget.getBoundingClientRect();
-                    setHoveredItemId(item.id);
+                    setFocusedIds(itemIds);
                     setCursorPos({ x: rect.left, y: rect.bottom });
-                    setTooltipItem(item);
+                    setTooltipItem(singleItem);
                   }}
                   onBlur={() => {
-                    setHoveredItemId(null);
+                    setFocusedIds(null);
                     setTooltipItem(null);
                   }}
                 />
               );
             })}
           </p>
+          {selectedItems.length > 0 && (
+            <div className="mt-4 rounded-xl border border-forest/20 bg-creamSoft p-3">
+              <p role="status" className="mb-2 text-xs font-medium text-forestDeep">
+                {selectedItems.length} linked requirement{selectedItems.length === 1 ? '' : 's'}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {selectedItems.map((item) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    onFocus={() => setFocusedIds([item.id])}
+                    onBlur={() => setFocusedIds(null)}
+                    onClick={() => {
+                      setSelectedIds([item.id]);
+                      scrollTo(`review-card-${item.id}`, true);
+                    }}
+                    className="rounded-lg border border-forest/20 bg-cream px-3 py-2 text-xs font-medium text-forestDeep hover:bg-forest/10 focus-visible:outline-2 focus-visible:outline-forest"
+                  >
+                    {item.topic} · {item.label}
+                  </button>
+                ))}
+                <button type="button" onClick={() => {
+                  setSelectedIds([]);
+                  setHoveredIds(null);
+                  setFocusedIds(null);
+                  setTooltipItem(null);
+                }} className="px-2 text-xs text-forest underline focus-visible:outline-2 focus-visible:outline-forest">
+                  Clear selection
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right: Grouped Analysis Cards */}
         <div className="lg:col-span-7 space-y-6">
+          {unverifiedItems.length > 0 && (
+            <div role="alert" className="rounded-xl border border-coral/50 bg-cream p-4 text-sm text-forestDeep">
+              Source evidence could not be verified for: {unverifiedItems.map((item) => item.topic).join(', ')}.
+              Review the original request before relying on these items.
+            </div>
+          )}
           {GROUP_ORDER.map(({ label, heading }) => {
-            const groupItems = analysis.items.filter((i) => i.label === label);
+            const groupItems = analysis.items.filter((i) => i.label === label && !unverifiedItems.includes(i));
             if (groupItems.length === 0) return null;
 
             return (
@@ -239,20 +285,25 @@ export function StepReview() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {groupItems.map((item, idx) => {
-                    const isHovered = hoveredItemId === item.id;
+                    const isHovered = activeIds.includes(item.id);
+                    const quote = verifiedQuote(analysis.text, item);
+                    const answer = answers.find((candidate) => candidate.itemId === item.id);
                     return (
                       <motion.article
                         key={item.id}
-                        tabIndex={0}
+                        id={`review-card-${item.id}`}
+                        tabIndex={-1}
                         aria-label={`${item.topic} — ${item.label}`}
                         initial={prefersReduced ? false : { opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.25, delay: Math.min(idx * 0.03, 0.25) }}
-                        onMouseEnter={() => setHoveredItemId(item.id)}
-                        onMouseLeave={() => setHoveredItemId(null)}
-                        onFocus={() => setHoveredItemId(item.id)}
-                        onBlur={() => setHoveredItemId(null)}
-                        className={`rounded-2xl border p-4 transition-colors motion-safe:transition-transform motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
+                        onMouseEnter={() => setHoveredIds([item.id])}
+                        onMouseLeave={() => setHoveredIds(null)}
+                        onFocus={() => setFocusedIds([item.id])}
+                        onBlur={(event) => {
+                          if (!event.currentTarget.contains(event.relatedTarget)) setFocusedIds(null);
+                        }}
+                        className={`scroll-mt-40 rounded-2xl border p-4 transition-colors motion-safe:transition-transform motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
                           isHovered
                             ? 'bg-cream border-forest shadow-md motion-safe:-translate-y-0.5'
                             : 'bg-cream/85 border-forest/15'
@@ -265,9 +316,9 @@ export function StepReview() {
                           <StatusBadge label={item.label} compact />
                         </div>
 
-                        {item.quote ? (
+                        {quote ? (
                           <div className="rounded-xl bg-creamSoft px-2.5 py-1.5 mb-2 font-mono text-xs text-forestDeep break-words">
-                            &ldquo;<Typewriter text={item.quote.text} />&rdquo;
+                            &ldquo;{quote.text}&rdquo;
                           </div>
                         ) : (
                           <p className="font-mono text-xs font-medium text-coralInk mb-2">
@@ -276,6 +327,35 @@ export function StepReview() {
                         )}
 
                         <p className="text-xs text-forestDeep/85 leading-relaxed">{item.reason}</p>
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          {quote && (
+                            <button
+                              type="button"
+                              onClick={() => showSource(item)}
+                              aria-label={`Show source for ${item.topic}`}
+                              aria-controls={segments.filter((part) => part.items.some((candidate) => candidate.id === item.id)).map((part) => `receipt-${part.start}`).join(' ')}
+                              className="inline-flex items-center gap-1 rounded-lg bg-creamSoft px-2.5 py-2 text-xs font-medium text-forest focus-visible:outline-2 focus-visible:outline-forest"
+                            >
+                              <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Show source
+                            </button>
+                          )}
+                          {item.label !== 'confirmed' && (
+                            <button
+                              type="button"
+                              onClick={() => clarifyItem(item)}
+                              aria-label={`${answer?.status === 'confirmed' ? 'Review answer for' : 'Clarify'} ${item.topic}`}
+                              className="rounded-lg border border-forest/20 px-2.5 py-2 text-xs font-medium text-forestDeep hover:bg-forest/10 focus-visible:outline-2 focus-visible:outline-forest"
+                            >
+                              {answer?.status === 'confirmed' ? 'Review answer' : 'Clarify'}
+                            </button>
+                          )}
+                          {answer && (
+                            <span className="text-xs text-forestDeep/85">
+                              {answer.status === 'confirmed' ? 'Answer recorded' : 'Suggestion pending'}
+                            </span>
+                          )}
+                        </div>
                       </motion.article>
                     );
                   })}

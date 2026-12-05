@@ -5,6 +5,10 @@ import type { Label } from '@/lib/schemas';
 
 interface HighlightSweepProps {
   text: string;
+  id: string;
+  controls: string;
+  overlapping?: boolean;
+  onActivate: () => void;
   label: Label;
   ariaLabel?: string;
   ariaDescribedBy?: string;
@@ -36,6 +40,10 @@ const HIGHLIGHT_CLASSES: Record<Label, { base: string; active: string; sweep: st
 
 export function HighlightSweep({
   text,
+  id,
+  controls,
+  overlapping = false,
+  onActivate,
   label,
   ariaLabel,
   ariaDescribedBy,
@@ -51,8 +59,17 @@ export function HighlightSweep({
 
   return (
     <span
+      id={id}
       tabIndex={0}
-      role="mark"
+      role="button"
+      aria-controls={controls}
+      onClick={onActivate}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onActivate();
+        }
+      }}
       aria-label={ariaLabel}
       aria-describedby={ariaDescribedBy}
       onMouseEnter={onMouseEnter}
@@ -60,9 +77,9 @@ export function HighlightSweep({
       onMouseMove={onMouseMove}
       onFocus={onFocus}
       onBlur={onBlur}
-      className={`relative isolate inline box-decoration-clone rounded px-1 py-0.5 transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${styles.base} ${
+      className={`relative isolate inline box-decoration-clone rounded py-0.5 transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${styles.base} ${
         isActive ? styles.active : ''
-      }`}
+      } ${overlapping ? 'decoration-double underline underline-offset-4' : ''} scroll-mt-40`}
     >
       {!prefersReduced && (
         <motion.span

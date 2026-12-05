@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
@@ -20,6 +20,7 @@ import { EMPTY_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
 import { getQuestion } from '@/lib/engine';
 import type { Answer, Item, Question } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
+import { verifiedQuote } from './reviewEvidence';
 
 export function StepDecide() {
   const prefersReduced = useReducedMotion();
@@ -44,6 +45,14 @@ export function StepDecide() {
 
   const safeIndex = Math.min(index, Math.max(0, openItems.length - 1));
   const currentItem: Item | undefined = openItems[safeIndex];
+  const questionHeadingRef = useRef<HTMLHeadingElement>(null);
+  const sourceQuote = analysis && currentItem ? verifiedQuote(analysis.text, currentItem) : undefined;
+
+  useEffect(() => {
+    const heading = questionHeadingRef.current;
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [currentItem?.id]);
 
   const baseQuestion: Question | null = useMemo(() => {
     if (!analysis || !currentItem) return null;
@@ -100,10 +109,21 @@ export function StepDecide() {
     return (
       <section className="mx-auto w-full max-w-3xl px-4 py-12 text-center">
         <div className="paper-card rounded-3xl border border-forest/15 p-8">
-          <p className="font-hand text-2xl text-coral mb-2">All clear!</p>
+          <p className="font-hand text-2xl text-coral mb-2">
+            {openItems.length === 0 ? 'All clear!' : 'Question unavailable'}
+          </p>
           <h2 className="font-display text-3xl font-semibold text-forestDeep mb-3">
-            {EMPTY_STATES[2]}
+            {openItems.length === 0 ? EMPTY_STATES[2] : 'This decision remains unresolved.'}
           </h2>
+          {openItems.length > 0 && (
+            <button
+              type="button"
+              onClick={() => safeIndex + 1 < openItems.length ? setIndex(safeIndex + 1) : setCurrentStep(2)}
+              className="mr-2 mt-4 rounded-xl border border-forest/20 px-4 py-3 text-sm font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-forest"
+            >
+              {safeIndex + 1 < openItems.length ? 'Next question' : 'Back to review'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setCurrentStep(4)}
@@ -117,7 +137,9 @@ export function StepDecide() {
     );
   }
 
-  const confirmedAnswersCount = answers.filter((a) => a.status === 'confirmed').length;
+  const confirmedAnswersCount = openItems.filter((item) =>
+    answers.some((answer) => answer.itemId === item.id && answer.status === 'confirmed')
+  ).length;
   const progressRatio = openItems.length > 0 ? confirmedAnswersCount / openItems.length : 1;
 
   function goNextOrFinish() {
@@ -218,38 +240,42 @@ export function StepDecide() {
             <p className="font-display text-xl font-semibold text-forest tabular-nums">
               {confirmedAnswersCount} / {openItems.length}
             </p>
+            <p className="text-xs text-forestDeep/80">{openItems.length - confirmedAnswersCount} unresolved</p>
           </div>
         </div>
       </div>
 
-      {/* Vine / Dot Progress Path */}
-      <div className="mb-6 flex flex-wrap items-center gap-1.5" aria-label="Question progress">
-        {openItems.map((item, i) => {
-          const ans = answers.find((a) => a.topicId === item.topicId);
-          const isCurrent = i === safeIndex;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setIndex(i)}
-              aria-current={isCurrent ? 'step' : undefined}
-              title={`${item.topic}${ans ? ` (${ans.status})` : ''}`}
-              aria-label={`Jump to question ${i + 1}: ${item.topic}${ans ? `, ${ans.status}` : ''}`}
-              className={`h-3 rounded-full transition-all motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
-                isCurrent ? 'w-8 bg-forest' : 'w-3'
-              } ${
-                !isCurrent && ans?.status === 'confirmed'
-                  ? 'bg-forest/75'
-                  : !isCurrent && ans?.status === 'suggested'
-                  ? 'bg-gold'
-                  : !isCurrent
-                  ? 'bg-forest/25 hover:bg-forest/45'
-                  : ''
-              }`}
-            />
-          );
-        })}
-      </div>
+      {/* Numbered progress: state is not communicated by colour alone. */}
+      <nav className="mb-6" aria-label="Question progress">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {openItems.map((item, i) => {
+            const ans = answers.find((a) => a.itemId === item.id);
+            const isCurrent = i === safeIndex;
+            const status = ans?.status ?? 'unanswered';
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setIndex(i)}
+                aria-current={isCurrent ? 'step' : undefined}
+                title={`${item.topic} (${status})`}
+                aria-label={`Jump to question ${i + 1}: ${item.topic}, ${status}`}
+                className={`inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-medium tabular-nums transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
+                  isCurrent ? 'border-forest ring-2 ring-forest/40 bg-forest text-cream'
+                    : ans?.status === 'confirmed' ? 'bg-forest/15 border-forest/30 text-forestDeep'
+                    : ans?.status === 'suggested' ? 'bg-gold/20 border-gold text-forestDeep'
+                    : 'bg-cream border-forest/20 text-forestDeep'
+                }`}
+              >
+                {i + 1}
+                {ans?.status === 'confirmed' ? <Check className="h-3 w-3" aria-hidden="true" />
+                  : ans?.status === 'suggested' ? <span aria-hidden="true">?</span> : null}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-xs text-forestDeep/80">Check = confirmed · ? = suggestion pending · number only = unanswered</p>
+      </nav>
 
       {/* Active Question Card */}
       <motion.div
@@ -266,17 +292,22 @@ export function StepDecide() {
             </span>
             <StatusBadge label={currentItem.label} compact />
           </div>
-          {currentItem.blocksWork && (
-            <span className="rounded-full bg-coral/15 border border-coral/35 px-2.5 py-0.5 text-[11px] font-medium text-forestDeep">
-              Blocks work most
-            </span>
-          )}
+          <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-forestDeep ${
+            currentItem.blocksWork ? 'bg-coral/15 border-coral/35' : 'bg-creamSoft border-forest/20'
+          }`}>
+            {currentItem.priority === 1 ? 'High priority' : currentItem.priority === 2 ? 'Medium priority' : 'Low priority'}
+            {currentItem.blocksWork ? ' · Blocks work most' : ''}
+          </span>
         </div>
 
-        <h2 className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep leading-snug mb-2">
+        <h2 ref={questionHeadingRef} tabIndex={-1} className="scroll-mt-40 font-display text-2xl sm:text-3xl font-semibold text-forestDeep leading-snug mb-2 focus-visible:outline-2 focus-visible:outline-forest">
           {displayQuestion.text}
         </h2>
 
+        <p className="mb-3 rounded-xl bg-creamSoft px-3 py-2 text-xs text-forestDeep break-words">
+          {sourceQuote ? <>Original wording: &ldquo;{sourceQuote.text}&rdquo;</> :
+            currentItem.label === 'missing' ? 'Not mentioned in the original request.' : 'Original source could not be verified.'}
+        </p>
         <p className="font-hand text-xl text-coralInk mb-6">
           Why it matters: {displayQuestion.whyItMatters}
         </p>
@@ -294,6 +325,7 @@ export function StepDecide() {
                   Suggested, not yet confirmed
                 </p>
                 <p className="text-sm text-forestDeep mt-0.5">{existingAnswer.value}</p>
+                <p className="mt-1 text-xs text-forestDeep/80">Only enters the brief if you explicitly accept it.</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
