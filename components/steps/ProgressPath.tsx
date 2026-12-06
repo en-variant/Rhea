@@ -22,10 +22,9 @@ export function ProgressPath({
   onSelectStep,
 }: ProgressPathProps) {
   return (
-    <nav aria-label="Workflow steps" className="flex items-center gap-1 sm:gap-2">
+    <nav aria-label="Workflow steps" className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
       {STEPS.map(({ step, label, Icon }, idx) => {
         const isCurrent = step === currentStep;
-        const isComplete = step < currentStep;
         const canNavigate = step === 1 || hasAnalysis;
 
         return (
@@ -35,26 +34,22 @@ export function ProgressPath({
               disabled={!canNavigate}
               onClick={() => canNavigate && onSelectStep(step)}
               aria-current={isCurrent ? 'step' : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1 text-xs font-medium transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
+              className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-full px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
                 isCurrent
                   ? 'bg-forest text-cream shadow-sm'
-                  : isComplete
-                  ? 'bg-forest/15 text-forest hover:bg-forest/25 cursor-pointer'
                   : canNavigate
-                  ? 'bg-creamSoft text-forestDeep/80 hover:bg-creamSoft/80 cursor-pointer'
-                  : 'bg-creamSoft/50 text-forestDeep/40 cursor-not-allowed'
+                  ? 'bg-creamSoft text-forestDeep hover:bg-creamSoft/80 cursor-pointer'
+                  : 'bg-creamSoft/60 text-forestDeep/55 cursor-not-allowed'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+              <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{step}.</span>
               <span>{label}</span>
             </button>
             {idx < STEPS.length - 1 && (
               <span
                 aria-hidden="true"
-                className={`h-[2px] w-3 sm:w-5 rounded-full ${
-                  step < currentStep ? 'bg-forest' : 'bg-forest/20'
-                }`}
+                className="h-[2px] w-1.5 sm:w-5 rounded-full bg-forest/20"
               />
             )}
           </div>

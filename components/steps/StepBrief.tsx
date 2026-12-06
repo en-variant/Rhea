@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -16,6 +16,10 @@ import {
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
+import { ERROR_STATES, STEP_INTROS, SUCCESS_TOASTS, pickCopy } from '@/lib/copy';
+import { presentBrief, presentedBriefToMarkdown, presentedQuestionsToText, priorityLabel } from './briefPresentation';
+import { questionIndexForItem } from './reviewEvidence';
+import { hasCurrentAnalysis, useRheaStore } from '@/lib/store';
 import { ChangeRequestPanel } from '@/components/ChangeRequestPanel';
 import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
 import { DeliveryCheck } from '@/components/DeliveryCheck';
@@ -29,44 +33,31 @@ export function StepBrief() {
   const prefersReduced = useReducedMotion();
   const analysis = useRheaStore((s) => s.analysis);
   const answers = useRheaStore((s) => s.answers);
+  const revision = useRheaStore((s) => s.revision);
   const editedBriefValues = useRheaStore((s) => s.editedBriefValues);
   const setEditedBriefValue = useRheaStore((s) => s.setEditedBriefValue);
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
+  const clearEditedBriefValue = useRheaStore((s) => s.clearEditedBriefValue);
+  const setQuestionIndex = useRheaStore((s) => s.setQuestionIndex);
   const text = useRheaStore((s) => s.text);
   const projectType = useRheaStore((s) => s.projectType);
   const changeRequests = useRheaStore((s) => s.changeRequests);
   const decisionLog = useRheaStore((s) => s.boardLog);
 
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const baseBrief = useMemo(() => {
-    if (!analysis) return null;
-    return buildBrief(analysis, answers);
-  }, [analysis, answers]);
-
-  const liveBrief: Brief | null = useMemo(() => {
-    if (!baseBrief) return null;
-    const sections: BriefSection[] = baseBrief.sections.map((sec) => {
-      const hasOverride = Object.prototype.hasOwnProperty.call(editedBriefValues, sec.topicId);
-      if (!hasOverride) return sec;
-      const edited = editedBriefValues[sec.topicId].trim();
-      if (!edited || edited.toLowerCase() === 'to be confirmed') {
-        return { ...sec, value: null, source: 'tbc', quote: undefined };
-      }
-      return { ...sec, value: edited };
-    });
-
-    const checklist = sections
-      .filter((s) => s.value !== null)
-      .map((s) => `${s.topic}: ${s.value}`);
-
-    return {
-      ...baseBrief,
-      sections,
-      checklist,
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (toastTimer.current !== null) clearTimeout(toastTimer.current);
     };
-  }, [baseBrief, editedBriefValues]);
+  }, []);
 
+  const liveBrief = useMemo(() => analysis ? presentBrief(analysis, answers, editedBriefValues) : null,
+    [analysis, answers, editedBriefValues]);
   const hasDraftEstimates = useMemo(
     () => hasDraftEstimatesForAnswers(projectType, answers),
     [answers, projectType],
@@ -84,17 +75,28 @@ export function StepBrief() {
 
   if (!analysis || !liveBrief) return null;
 
+  const openQuestions = liveBrief.questions;
   const confirmedSectionsCount = liveBrief.sections.filter((s) => s.value !== null).length;
   const totalSectionsCount = liveBrief.sections.length;
+  const draftCount = liveBrief.sections.filter((section) => section.hasDraft).length;
+  const markdown = presentedBriefToMarkdown(liveBrief);
+
+  function canExport() {
+    const state = useRheaStore.getState();
+    return state.user !== null && state.currentStep === 4 && state.revision === revision &&
+      state.analysis === analysis && hasCurrentAnalysis(state) &&
+      state.answers === answers && state.editedBriefValues === editedBriefValues;
+  }
 
   function showToastMessage(msg: string) {
+    if (!mounted.current || !canExport()) return;
+    if (toastTimer.current !== null) clearTimeout(toastTimer.current);
     setToast(msg);
-    setTimeout(() => {
-      setToast((curr) => (curr === msg ? null : curr));
-    }, 2600);
+    toastTimer.current = setTimeout(() => setToast(null), 2600);
   }
 
   async function copyToClipboard(content: string, successMessage: string) {
+    if (!canExport()) return;
     try {
       await navigator.clipboard.writeText(content);
       showToastMessage(successMessage);
@@ -142,6 +144,8 @@ export function StepBrief() {
   }
 
   function handleDownloadMarkdown() {
+    if (!liveBrief || !canExport()) return;
+    const md = markdown;
     if (!liveBrief) return;
     const md = briefToMarkdown(liveBrief, { hasDraftEstimates });
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
@@ -174,6 +178,32 @@ export function StepBrief() {
         </div>
       )}
 
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="font-hand text-2xl text-coralInk mb-0.5">Step 4 — Editable Brief &amp; Checklist</p>
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-forestDeep">
+            <SplitText text="Your editable, evidence-backed draft." />
+          </h1>
+          <p className="text-sm text-forestDeep/85 mt-1">{pickCopy(STEP_INTROS.brief, 0)}</p>
+          <p className="mt-2 text-sm font-medium text-forestDeep" aria-live="polite">
+            {confirmedSectionsCount} / {totalSectionsCount} confirmed · {totalSectionsCount - confirmedSectionsCount} to be confirmed
+            {draftCount > 0 && ` · ${draftCount} draft edit${draftCount === 1 ? '' : 's'}`}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <ThreeDecisionOrb
+            progress={totalSectionsCount > 0 ? confirmedSectionsCount / totalSectionsCount : 1}
+            size={68}
+          />
+          <button
+            type="button"
+            onClick={() => setCurrentStep(2)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Back to review</span>
+          </button>
       <div className="background-media-scope mb-6 rounded-2xl p-4">
         <BackgroundMedia />
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
@@ -205,13 +235,13 @@ export function StepBrief() {
       {/* Action Toolbar */}
       <div className="paper-card rounded-2xl border border-forest/15 p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-mono text-forestDeep/70 mr-1">Copy open questions:</span>
+          <span className="text-xs font-mono text-forestDeep/80 mr-1">Copy open questions ({openQuestions.length}):</span>
           <button
             type="button"
             onClick={() =>
-              void copyToClipboard(questionsToText(openQuestions, 'email'), SUCCESS_TOASTS[2])
+              void copyToClipboard(presentedQuestionsToText(openQuestions, 'email'), SUCCESS_TOASTS[2])
             }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <Mail className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Email</span>
@@ -219,9 +249,9 @@ export function StepBrief() {
           <button
             type="button"
             onClick={() =>
-              void copyToClipboard(questionsToText(openQuestions, 'chat'), SUCCESS_TOASTS[2])
+              void copyToClipboard(presentedQuestionsToText(openQuestions, 'chat'), SUCCESS_TOASTS[2])
             }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Chat</span>
@@ -229,9 +259,9 @@ export function StepBrief() {
           <button
             type="button"
             onClick={() =>
-              void copyToClipboard(questionsToText(openQuestions, 'list'), SUCCESS_TOASTS[2])
+              void copyToClipboard(presentedQuestionsToText(openQuestions, 'list'), SUCCESS_TOASTS[2])
             }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <ListOrdered className="w-3.5 h-3.5" aria-hidden="true" />
             <span>List</span>
@@ -241,6 +271,8 @@ export function StepBrief() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => void copyToClipboard(markdown, SUCCESS_TOASTS[1])}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
             onClick={handleCopyLink}
             className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep"
           >
@@ -266,25 +298,23 @@ export function StepBrief() {
           <button
             type="button"
             onClick={handleDownloadMarkdown}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-coral px-4 py-2 text-xs font-medium text-white hover:bg-coral/90 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-coral bg-coral/20 px-4 py-2 text-xs font-semibold text-forestDeep hover:bg-coral/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <Download className="w-3.5 h-3.5 text-coralInk" aria-hidden="true" />
             <span>Download .md</span>
           </button>
         </div>
       </div>
 
+      <p className="mb-4 rounded-xl border border-forest/20 bg-creamSoft p-3 text-sm text-forestDeep">
+        Edit any field. Changed text stays a draft until clarified with the client; it never inherits an original quote or enters the confirmed checklist.
+        Copy and download include these drafts separately. Record agreed answers in Decide, or review a revised client request for changes to original wording.
+      </p>
       {/* Main Layout: Editable Brief Sections + Deliverables Checklist */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-4">
           {liveBrief.sections.map((section) => {
-            const hasOverride = Object.prototype.hasOwnProperty.call(
-              editedBriefValues,
-              section.topicId
-            );
-            const rawTextValue = hasOverride
-              ? editedBriefValues[section.topicId]
-              : section.value ?? 'To be confirmed';
+            const hasOverride = Object.prototype.hasOwnProperty.call(editedBriefValues, section.topicId);
             const isTbc = section.value === null;
 
             return (
@@ -316,10 +346,15 @@ export function StepBrief() {
                     </span>
                   )}
 
-                  {isTbc && (
+                  {isTbc && !section.hasDraft && (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-coral/15 border border-coral/40 px-2.5 py-0.5 font-mono text-[11px] text-forestDeep">
-                      <CircleDashed className="w-3 h-3 text-coral" aria-hidden="true" />
+                      <CircleDashed className="w-3 h-3 text-coralInk" aria-hidden="true" />
                       <span>To be confirmed</span>
+                    </span>
+                  )}
+                  {section.hasDraft && (
+                    <span className="rounded-full bg-gold/20 border border-gold px-2.5 py-0.5 font-mono text-[11px] text-forestDeep">
+                      Draft edit · not confirmed
                     </span>
                   )}
                 </div>
@@ -327,7 +362,8 @@ export function StepBrief() {
                 <textarea
                   id={`brief-${section.topicId}`}
                   rows={2}
-                  value={rawTextValue}
+                  value={section.editorValue}
+                  aria-describedby={`brief-source-${section.topicId}`}
                   onChange={(e) => setEditedBriefValue(section.topicId, e.target.value)}
                   className={`w-full rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed focus:outline-none focus:ring-2 ${
                     isTbc
@@ -335,41 +371,88 @@ export function StepBrief() {
                       : 'border-forest/15 bg-cream text-forestDeep focus:border-forest focus:ring-forest/20'
                   }`}
                 />
+                <div id={`brief-source-${section.topicId}`} className="mt-2 space-y-1 text-xs text-forestDeep/85 break-words">
+                  {section.hasDraft ? (
+                    <>
+                      <p>Current confirmed scope: To be confirmed.</p>
+                      {section.previousValue !== null && (
+                        <p>Previous {section.previousSource === 'client-quote' ? 'original wording' : 'confirmed choice'}: &ldquo;{section.previousValue}&rdquo;</p>
+                      )}
+                    </>
+                  ) : section.quote ? (
+                    <p>Original wording: &ldquo;{section.quote.text}&rdquo;</p>
+                  ) : section.source === 'answer' ? (
+                    <p>Source: explicitly confirmed choice.</p>
+                  ) : <p>Awaiting clarification.</p>}
+                </div>
+                {hasOverride && (
+                  <button type="button" onClick={() => clearEditedBriefValue(section.topicId)}
+                    className="mt-2 text-xs font-medium text-forest underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer">
+                    Restore generated value
+                  </button>
+                )}
               </div>
             );
           })}
         </div>
 
         {/* Deliverables Checklist */}
-        <aside className="lg:col-span-4 lg:sticky lg:top-20 paper-card rounded-3xl border border-forest/20 p-6">
+        <aside className="lg:col-span-4 paper-card rounded-3xl border border-forest/20 p-5 sm:p-6">
           <h2 className="font-display text-xl font-semibold text-forestDeep mb-1">
             Deliverables checklist
           </h2>
-          <p className="text-xs text-forestDeep/70 mb-4">
-            Built only from confirmed items ({liveBrief.checklist.length} of {totalSectionsCount}).
+          <p className="text-xs text-forestDeep/80 mb-4">
+            {liveBrief.checklist.length} confirmed scope item{liveBrief.checklist.length === 1 ? '' : 's'}, including explicit exclusions. Budget and other project terms stay in the brief.
           </p>
 
           {liveBrief.checklist.length === 0 ? (
             <p className="rounded-2xl border border-coral/35 bg-coral/10 p-4 text-xs text-forestDeep leading-relaxed">
-              {EMPTY_STATES[3]}
+              No deliverables confirmed yet. Resolve scope questions before work begins.
             </p>
           ) : (
             <ul className="space-y-2.5">
               {liveBrief.checklist.map((item, idx) => (
                 <li
                   key={`${item}-${idx}`}
-                  className="flex items-start gap-2 rounded-xl bg-cream px-3 py-2 text-xs text-forestDeep border border-forest/10"
+                  className="flex items-start gap-2 rounded-xl bg-cream px-3 py-2 text-xs text-forestDeep border border-forest/10 break-words"
                 >
-                  <CheckCircle2
+                  <CircleDashed
                     className="w-4 h-4 text-forest shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
-                  <span>{item}</span>
+                  <span className="min-w-0 break-words">{item}</span>
                 </li>
               ))}
             </ul>
           )}
 
+          <div className="mt-5 border-t border-forest/15 pt-4">
+            <h2 className="font-display text-xl font-semibold text-forestDeep mb-1">Questions for your client</h2>
+            <p className="text-xs text-forestDeep/85 mb-3">
+              {openQuestions.length ? `${openQuestions.length} unresolved · highest priority first` : 'No open questions.'}
+            </p>
+            <ol className="space-y-3">
+              {openQuestions.map((question) => (
+                <li key={question.topicId} className="rounded-xl border border-forest/15 bg-cream p-3 break-words">
+                  <span className="text-[11px] font-mono text-forestDeep/85">{priorityLabel(question.priority)} priority</span>
+                  <p className="mt-1 text-sm text-forestDeep">{question.text}</p>
+                  {question.itemId && (
+                    <button type="button" onClick={() => {
+                      const state = useRheaStore.getState();
+                      if (!canExport() || !state.analysis) return;
+                      const index = question.itemId ? questionIndexForItem(state.analysis.items, question.itemId) : -1;
+                      if (index >= 0) {
+                        setQuestionIndex(index);
+                        setCurrentStep(3);
+                      }
+                    }} className="mt-2 text-xs underline underline-offset-4 text-forest font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer">
+                      Clarify
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
           {openQuestions.length > 0 && (
             <div className="mt-5 border-t border-forest/15 pt-4">
               <p className="font-hand text-lg text-coralText mb-1">

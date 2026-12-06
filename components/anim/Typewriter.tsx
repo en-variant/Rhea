@@ -34,12 +34,22 @@ export function Typewriter({ text, className = '', speedMs = 18 }: TypewriterPro
     return () => clearInterval(interval);
   }, [text, speedMs, prefersReduced]);
 
+  const isTyping = !prefersReduced && visibleLength < text.length;
+
   return (
     <span className={className}>
-      {text.slice(0, visibleLength)}
-      {!prefersReduced && visibleLength < text.length && (
-        <span className="inline-block w-[2px] h-[0.95em] bg-forest align-middle ml-0.5 animate-pulse" />
-      )}
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">
+        {text.slice(0, visibleLength)}
+        {isTyping && (
+          <span className="relative inline-block w-0 align-middle">
+            <span className="inline-block w-[2px] h-[0.95em] bg-forest align-middle motion-safe:animate-pulse" />
+          </span>
+        )}
+        {visibleLength < text.length && (
+          <span className="invisible select-none">{text.slice(visibleLength)}</span>
+        )}
+      </span>
     </span>
   );
 }

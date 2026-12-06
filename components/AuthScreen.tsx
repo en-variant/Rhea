@@ -94,56 +94,54 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
             <p className="font-hand text-xl text-coral leading-snug mb-1">
               Never silently invented by a tool.
             </p>
-            <p className="text-xs text-cream/70">
+            <p className="text-xs text-cream/85">
               Rules classify every line with exact quotes; people make every decision.
             </p>
           </div>
         </div>
 
         {/* Auth card */}
-        <div className="md:col-span-3 paper-card rounded-3xl border border-forest/15 p-7 sm:p-8">
-          <div className="flex items-center justify-between gap-2 mb-6">
+        <div className="md:col-span-3 paper-card rounded-3xl border border-forest/15 p-6 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <div>
               <h2 className="font-display text-2xl font-semibold text-forestDeep">
                 {mode === 'login' ? 'Sign in to workspace' : 'Create local account'}
               </h2>
-              <p className="text-xs text-forestDeep/70 mt-0.5">
+              <p className="text-xs text-forestDeep/80 mt-0.5">
                 Choose your perspective and jump right in.
               </p>
             </div>
             <div
               className="inline-flex rounded-xl bg-cream p-1 border border-forest/15"
-              role="tablist"
+              role="group"
               aria-label="Authentication mode"
             >
               <button
                 type="button"
-                role="tab"
-                aria-selected={mode === 'login'}
+                aria-pressed={mode === 'login'}
                 onClick={() => {
                   setMode('login');
                   setError(null);
                 }}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-forest ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
                   mode === 'login'
                     ? 'bg-forest text-cream'
-                    : 'text-forestDeep/75 hover:text-forestDeep'
+                    : 'text-forestDeep/80 hover:text-forestDeep'
                 }`}
               >
                 Sign in
               </button>
               <button
                 type="button"
-                role="tab"
-                aria-selected={mode === 'register'}
+                aria-pressed={mode === 'register'}
                 onClick={() => {
                   setMode('register');
                   setError(null);
                 }}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-forest ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
                   mode === 'register'
                     ? 'bg-forest text-cream'
-                    : 'text-forestDeep/75 hover:text-forestDeep'
+                    : 'text-forestDeep/80 hover:text-forestDeep'
                 }`}
               >
                 Register
@@ -162,7 +160,7 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
                 </label>
                 <div className="relative">
                   <User
-                    className="w-4 h-4 text-forestDeep/50 absolute left-3.5 top-1/2 -translate-y-1/2"
+                    className="w-4 h-4 text-forestDeep/65 absolute left-3.5 top-1/2 -translate-y-1/2"
                     aria-hidden="true"
                   />
                   <input
@@ -171,7 +169,7 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Chandan H"
-                    className="w-full rounded-xl border border-forest/20 bg-cream pl-10 pr-3.5 py-2.5 text-sm text-forestDeep placeholder:text-forestDeep/40 focus:border-forest focus:outline-none"
+                    className="w-full rounded-xl border border-forest/20 bg-cream pl-10 pr-3.5 py-2.5 text-sm text-forestDeep placeholder:text-forestDeep/55 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
                   />
                 </div>
               </div>
@@ -186,7 +184,7 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
               </label>
               <div className="relative">
                 <Mail
-                  className="w-4 h-4 text-forestDeep/50 absolute left-3.5 top-1/2 -translate-y-1/2"
+                  className="w-4 h-4 text-forestDeep/65 absolute left-3.5 top-1/2 -translate-y-1/2"
                   aria-hidden="true"
                 />
                 <input
@@ -196,7 +194,7 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@studio.com"
-                  className="w-full rounded-xl border border-forest/20 bg-cream pl-10 pr-3.5 py-2.5 text-sm text-forestDeep placeholder:text-forestDeep/40 focus:border-forest focus:outline-none"
+                  className="w-full rounded-xl border border-forest/20 bg-cream pl-10 pr-3.5 py-2.5 text-sm text-forestDeep placeholder:text-forestDeep/55 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
                 />
               </div>
             </div>
@@ -206,11 +204,11 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
                 htmlFor="auth-password"
                 className="block text-xs font-medium text-forestDeep mb-1.5"
               >
-                Password <span className="text-forestDeep/50">(min 6 chars)</span>
+                Password <span className="text-forestDeep/75">(min 6 chars)</span>
               </label>
               <div className="relative">
                 <Lock
-                  className="w-4 h-4 text-forestDeep/50 absolute left-3.5 top-1/2 -translate-y-1/2"
+                  className="w-4 h-4 text-forestDeep/65 absolute left-3.5 top-1/2 -translate-y-1/2"
                   aria-hidden="true"
                 />
                 <input
@@ -221,7 +219,7 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••"
-                  className="w-full rounded-xl border border-forest/20 bg-cream pl-10 pr-3.5 py-2.5 text-sm text-forestDeep placeholder:text-forestDeep/40 focus:border-forest focus:outline-none"
+                  className="w-full rounded-xl border border-forest/20 bg-cream pl-10 pr-3.5 py-2.5 text-sm text-forestDeep placeholder:text-forestDeep/55 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
                 />
               </div>
             </div>
@@ -230,11 +228,12 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
               <span className="block text-xs font-medium text-forestDeep mb-1.5">
                 Signed in as
               </span>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
+                  aria-pressed={role === 'freelancer'}
                   onClick={() => setRole('freelancer')}
-                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-forest ${
+                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
                     role === 'freelancer'
                       ? 'border-forest bg-forest text-cream'
                       : 'border-forest/20 bg-cream text-forestDeep hover:bg-creamSoft'
@@ -245,8 +244,9 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={role === 'client'}
                   onClick={() => setRole('client')}
-                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-forest ${
+                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
                     role === 'client'
                       ? 'border-forest bg-forest text-cream'
                       : 'border-forest/20 bg-cream text-forestDeep hover:bg-creamSoft'
@@ -278,8 +278,8 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
           </form>
 
           <div className="mt-6 border-t border-forest/15 pt-4">
-            <p className="text-[11px] uppercase tracking-wider text-forestDeep/60 font-mono mb-2.5 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-coral" aria-hidden="true" />
+            <p className="text-[11px] uppercase tracking-wider text-forestDeep/75 font-mono mb-2.5 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-coralInk" aria-hidden="true" />
               <span>Quick demo access</span>
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -294,10 +294,10 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
                     role: 'freelancer',
                   })
                 }
-                className="rounded-xl border border-forest/20 bg-cream px-3 py-2 text-left text-xs hover:border-forest hover:bg-cream/80 transition-colors cursor-pointer"
+                className="rounded-xl border border-forest/20 bg-cream px-3 py-2 text-left text-xs hover:border-forest hover:bg-cream/80 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <span className="block font-semibold text-forestDeep">Freelancer Demo</span>
-                <span className="font-mono text-[11px] text-forestDeep/65">chandan@rhea.app</span>
+                <span className="font-mono text-[11px] text-forestDeep/75">chandan@rhea.app</span>
               </button>
               <button
                 type="button"
@@ -310,10 +310,10 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
                     role: 'client',
                   })
                 }
-                className="rounded-xl border border-forest/20 bg-cream px-3 py-2 text-left text-xs hover:border-forest hover:bg-cream/80 transition-colors cursor-pointer"
+                className="rounded-xl border border-forest/20 bg-cream px-3 py-2 text-left text-xs hover:border-forest hover:bg-cream/80 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <span className="block font-semibold text-forestDeep">Client Demo</span>
-                <span className="font-mono text-[11px] text-forestDeep/65">client@bakery.co</span>
+                <span className="font-mono text-[11px] text-forestDeep/75">client@bakery.co</span>
               </button>
             </div>
           </div>

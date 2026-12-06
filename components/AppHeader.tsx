@@ -9,6 +9,7 @@ interface AppHeaderProps {
   user: AuthUser;
   currentStep: WorkflowStep;
   hasAnalysis: boolean;
+  canReset: boolean;
   onSelectStep: (step: WorkflowStep) => void;
   onReset: () => void;
   onLogout: () => void;
@@ -18,47 +19,51 @@ export function AppHeader({
   user,
   currentStep,
   hasAnalysis,
+  canReset,
   onSelectStep,
   onReset,
   onLogout,
 }: AppHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest text-cream shadow-sm">
+    <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95 backdrop-blur-md">
+      <div className="mx-auto flex max-w-6xl flex-wrap md:flex-nowrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:py-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest text-cream shadow-sm">
             <BookOpen className="w-4 h-4" aria-hidden="true" />
           </div>
-          <div>
+          <div className="flex items-baseline gap-2 min-w-0">
             <span className="font-display text-lg font-semibold tracking-tight text-forestDeep">
               Rhea
             </span>
-            <span className="hidden md:inline-block ml-2 font-hand text-base text-coral">
+            <span className="hidden 2xl:inline-block font-hand text-base text-coralInk truncate">
               receipts for every requirement
             </span>
           </div>
         </div>
 
-        <ProgressPath
-          currentStep={currentStep}
-          hasAnalysis={hasAnalysis}
-          onSelectStep={onSelectStep}
-        />
+        <div className="order-3 md:order-2 w-full md:w-auto flex justify-center shrink-0">
+          <ProgressPath
+            currentStep={currentStep}
+            hasAnalysis={hasAnalysis}
+            onSelectStep={onSelectStep}
+          />
+        </div>
 
-        <div className="flex items-center gap-2">
-          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-forest/15 bg-creamSoft px-2.5 py-1 text-xs text-forestDeep">
-            <span className="font-medium">{user.name}</span>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-forest/80">
+        <div className="order-2 md:order-3 flex items-center gap-2 shrink-0">
+          <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-forest/15 bg-creamSoft px-2.5 py-1 text-xs text-forestDeep">
+            <span className="font-medium max-w-[7.5rem] truncate">{user.name}</span>
+            <span className="font-mono text-[10px] uppercase tracking-wider text-forest">
               {user.role}
             </span>
           </span>
 
-          {hasAnalysis && (
+          {canReset && (
             <button
               type="button"
               onClick={onReset}
               title="Start a new request"
-              className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer"
+              aria-label="Start a new request"
+              className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden lg:inline">New</span>
@@ -68,7 +73,7 @@ export function AppHeader({
           <button
             type="button"
             onClick={onLogout}
-            className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:border-coral hover:text-coral transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:border-coral hover:text-coralInk transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Sign out</span>

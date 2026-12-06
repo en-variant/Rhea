@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useMemo, useRef } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
@@ -14,6 +15,12 @@ import {
   Wrench,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
+import { EMPTY_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
+import { getQuestion } from '@/lib/engine';
+import { mergeRewordedQuestion } from '@/lib/llm/questionRewording';
+import type { Answer, Item, Question } from '@/lib/schemas';
+import { useRheaStore } from '@/lib/store';
+import { verifiedQuote } from './reviewEvidence';
 import { EMPTY_STATES } from '@/lib/copy';
 import { getQuestion, getTopicsForProject } from '@/lib/engine';
 import { getDecisionProgress } from '@/lib/progress';
@@ -72,6 +79,34 @@ export function StepDecide() {
   );
   const doneTopicIds = useMemo(() => new Set(progress.doneTopicIds), [progress.doneTopicIds]);
 
+  const index = useRheaStore((s) => s.questionIndex);
+  const setIndex = useRheaStore((s) => s.setQuestionIndex);
+  const customDrafts = useRheaStore((s) => s.customDrafts);
+  const setCustomDraft = useRheaStore((s) => s.setCustomDraft);
+  const revision = useRheaStore((s) => s.revision);
+
+  const safeIndex = Math.min(index, Math.max(0, openItems.length - 1));
+  const currentItem: Item | undefined = openItems[safeIndex];
+  const questionHeadingRef = useRef<HTMLHeadingElement>(null);
+  const sourceQuote = analysis && currentItem ? verifiedQuote(analysis.text, currentItem) : undefined;
+
+  useEffect(() => {
+    const heading = questionHeadingRef.current;
+    if (!heading) return;
+    const frame = requestAnimationFrame(() => {
+      // The header wraps on narrow screens; use its actual height, not a fixed guess.
+      const header = document.querySelector('header');
+      const top = (header?.getBoundingClientRect().bottom ?? 0) + 24;
+      heading.focus({ preventScroll: true });
+      const bounds = heading.getBoundingClientRect();
+      if (bounds.top < top || bounds.bottom > window.innerHeight) {
+        // Leave room for priority and topic labels above the heading.
+        heading.style.scrollMarginTop = `${top + 64}px`;
+        heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [currentItem?.id]);
   const [index, setIndex] = useState(0);
   const [reviewTopicId, setReviewTopicId] = useState<string | null>(null);
   const [customDrafts, setCustomDrafts] = useState<Record<string, string>>({});
@@ -86,9 +121,9 @@ export function StepDecide() {
     return getQuestion(currentItem, analysis.projectType);
   }, [analysis, currentItem]);
 
-  const displayQuestion: Question | null = baseQuestion
-    ? rewordedQuestions[baseQuestion.itemId] ?? baseQuestion
-    : null;
+  const cachedQuestion = baseQuestion ? rewordedQuestions[baseQuestion.itemId] : undefined;
+  const displayQuestion = baseQuestion;
+  const projectType = analysis?.projectType;
 
   const checklistTopic = currentItem && analysis
     ? getTopicsForProject(analysis.projectType).find((topic) => topic.id === currentItem.topicId)
@@ -135,9 +170,9 @@ export function StepDecide() {
       (existingAnswer?.choice === 'custom' ? existingAnswer.value : '')
     : '';
 
-  // Non-blocking optional Claude rewording (uses engine wording immediately; swaps within 2s if available)
+  // Optional AI wording is supplemental; the original question and choices always remain authoritative.
   useEffect(() => {
-    if (!baseQuestion || rewordedQuestions[baseQuestion.itemId]) return;
+    if (!baseQuestion || !projectType || cachedQuestion || existingAnswer) return;
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2000);
@@ -145,14 +180,14 @@ export function StepDecide() {
     fetch('/api/questions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: baseQuestion }),
+      body: JSON.stringify({ projectType, topicId: baseQuestion.topicId }),
       signal: controller.signal,
     })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { question?: Question; source?: string } | null) => {
-        if (data?.question && data.source === 'claude') {
-          setRewordedQuestion(baseQuestion.itemId, data.question);
-        }
+      .then((data: unknown) => {
+        if (controller.signal.aborted) return;
+        const reworded = mergeRewordedQuestion(baseQuestion, projectType, data);
+        if (reworded) setRewordedQuestion(baseQuestion.itemId, reworded, revision);
       })
       .catch(() => {
         // Silent fallback — engine wording stays active
@@ -165,7 +200,7 @@ export function StepDecide() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [baseQuestion, rewordedQuestions, setRewordedQuestion]);
+  }, [baseQuestion, projectType, cachedQuestion, existingAnswer, revision, setRewordedQuestion]);
 
   if (!analysis) return null;
 
@@ -173,14 +208,26 @@ export function StepDecide() {
     return (
       <section className="flex h-full min-h-0 items-center justify-center overflow-y-auto p-4 text-center">
         <div className="paper-card rounded-3xl border border-forest/15 p-8">
+          <p className="font-hand text-2xl text-coral mb-2">
+            {openItems.length === 0 ? 'All clear!' : 'Question unavailable'}
+          </p>
           <p className="font-hand text-2xl text-coralText mb-2">All clear!</p>
           <h2 className="font-display text-3xl font-semibold text-forestDeep mb-3">
-            {EMPTY_STATES[2]}
+            {openItems.length === 0 ? EMPTY_STATES[2] : 'This decision remains unresolved.'}
           </h2>
+          {openItems.length > 0 && (
+            <button
+              type="button"
+              onClick={() => safeIndex + 1 < openItems.length ? setIndex(safeIndex + 1) : setCurrentStep(2)}
+              className="mr-2 mt-4 rounded-xl border border-forest/20 px-4 py-3 text-sm font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-forest"
+            >
+              {safeIndex + 1 < openItems.length ? 'Next question' : 'Back to review'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setCurrentStep(4)}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep cursor-pointer"
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <span>Open brief &amp; checklist</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -189,6 +236,11 @@ export function StepDecide() {
       </section>
     );
   }
+
+  const confirmedAnswersCount = openItems.filter((item) =>
+    answers.some((answer) => answer.itemId === item.id && answer.status === 'confirmed')
+  ).length;
+  const progressRatio = openItems.length > 0 ? confirmedAnswersCount / openItems.length : 1;
 
   function goNextOrFinish() {
     if (reviewTopicId) {
@@ -272,7 +324,7 @@ export function StepDecide() {
   }
 
   function handleRecommendForMe() {
-    if (!displayQuestion || !currentItem) return;
+    if (!displayQuestion || !currentItem || existingAnswer?.status === 'confirmed') return;
     const recOption = displayQuestion.options.find((o) => o.id === displayQuestion.recommended);
     if (!recOption) return;
 
@@ -290,6 +342,13 @@ export function StepDecide() {
   }
 
   function handleAcceptSuggestion() {
+    if (!currentItem || existingAnswer?.status !== 'suggested') return;
+    const acceptedOption = displayQuestion?.options.find((option) =>
+      option.id === displayQuestion?.recommended && option.title === existingAnswer.value
+    );
+    saveAnswer({
+      ...existingAnswer,
+      choice: acceptedOption?.id ?? 'suggested',
     if (!currentItem || !existingAnswer || !displayQuestion) return;
     const option = displayQuestion.options.find((candidate) => candidate.preview
       ? describeOption(candidate.preview) === existingAnswer.value
@@ -328,6 +387,61 @@ export function StepDecide() {
       transition={{ duration: 0.35 }}
       className="relative h-full min-h-0 w-full overflow-hidden"
     >
+      {/* Header + Three.js Decision Orb */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="font-hand text-2xl text-coralInk mb-0.5">
+            Step 3 — Question {safeIndex + 1} of {openItems.length}
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-forestDeep">
+            <SplitText text="Clear choices, honest consequences." />
+          </h1>
+          <p className="text-sm text-forestDeep/85 mt-1">{pickCopy(STEP_INTROS.decide, 0)}</p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <ThreeDecisionOrb progress={progressRatio} size={74} />
+          <div className="text-right">
+            <p className="font-mono text-xs text-forestDeep/80">Confirmed</p>
+            <p className="font-display text-xl font-semibold text-forest tabular-nums">
+              {confirmedAnswersCount} / {openItems.length}
+            </p>
+            <p className="text-xs text-forestDeep/80">{openItems.length - confirmedAnswersCount} unresolved</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Numbered progress: state is not communicated by colour alone. */}
+      <nav className="mb-6" aria-label="Question progress">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {openItems.map((item, i) => {
+            const ans = answers.find((a) => a.itemId === item.id);
+            const isCurrent = i === safeIndex;
+            const status = ans?.status ?? 'unanswered';
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setIndex(i)}
+                aria-current={isCurrent ? 'step' : undefined}
+                title={`${item.topic} (${status})`}
+                aria-label={`Jump to question ${i + 1}: ${item.topic}, ${status}`}
+                className={`inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-xl border px-2 text-xs font-medium tabular-nums transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
+                  isCurrent ? 'border-forest ring-2 ring-forest/40 bg-forest text-cream'
+                    : ans?.status === 'confirmed' ? 'bg-forest/15 border-forest/30 text-forestDeep'
+                    : ans?.status === 'suggested' ? 'bg-gold/20 border-gold text-forestDeep'
+                    : 'bg-cream border-forest/20 text-forestDeep'
+                }`}
+              >
+                {i + 1}
+                {ans?.status === 'confirmed' ? <Check className="h-3 w-3" aria-hidden="true" />
+                  : ans?.status === 'suggested' ? <span aria-hidden="true">?</span> : null}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-xs text-forestDeep/80">Check = confirmed · ? = suggestion pending · number only = unanswered</p>
+      </nav>
       <DecideWorkspace stageOpen={stageOpen} stageWidthPercent={stageWidthPercent}>
         <p className="sr-only" aria-live="polite">
           Preview stage {stageOpen ? 'open' : 'closed'}
@@ -373,26 +487,40 @@ export function StepDecide() {
         initial={prefersReduced ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
+        className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-8"
         className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-7"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs uppercase tracking-wider text-forestDeep/70">
+            <span className="font-mono text-xs uppercase tracking-wider text-forestDeep/80">
               {currentItem.topic}
             </span>
             <StatusBadge label={currentItem.label} compact />
           </div>
-          {currentItem.blocksWork && (
-            <span className="rounded-full bg-coral/15 border border-coral/35 px-2.5 py-0.5 text-[11px] font-medium text-forestDeep">
-              Blocks work most
-            </span>
-          )}
+          <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium text-forestDeep ${
+            currentItem.blocksWork ? 'bg-coral/15 border-coral/35' : 'bg-creamSoft border-forest/20'
+          }`}>
+            {currentItem.priority === 1 ? 'High priority' : currentItem.priority === 2 ? 'Medium priority' : 'Low priority'}
+            {currentItem.blocksWork ? ' · Blocks work most' : ''}
+          </span>
         </div>
 
-        <h2 className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep leading-snug mb-2">
+        <h2 ref={questionHeadingRef} tabIndex={-1} className="scroll-mt-40 font-display text-2xl sm:text-3xl font-semibold text-forestDeep leading-snug mb-2 focus-visible:outline-2 focus-visible:outline-forest">
           {displayQuestion.text}
         </h2>
 
+        {cachedQuestion && cachedQuestion.text !== displayQuestion.text && (
+          <p className="mb-3 text-sm text-forestDeep break-words">
+            <span className="font-medium">AI-assisted wording (optional): </span>
+            {cachedQuestion.text}
+          </p>
+        )}
+
+        <p className="mb-3 rounded-xl bg-creamSoft px-3 py-2 text-xs text-forestDeep break-words">
+          {sourceQuote ? <>Original wording: &ldquo;{sourceQuote.text}&rdquo;</> :
+            currentItem.label === 'missing' ? 'Not mentioned in the original request.' : 'Original source could not be verified.'}
+        </p>
+        <p className="font-hand text-xl text-coralInk mb-6">
         <p className="font-hand text-xl text-coralText mb-6">
           Why it matters: {displayQuestion.whyItMatters}
         </p>
@@ -410,13 +538,14 @@ export function StepDecide() {
                   Suggested, not yet confirmed
                 </p>
                 <p className="text-sm text-forestDeep mt-0.5">{existingAnswer.value}</p>
+                <p className="mt-1 text-xs text-forestDeep/80">Only enters the brief if you explicitly accept it.</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleAcceptSuggestion}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-3.5 py-2 text-xs font-medium text-cream hover:bg-forestDeep cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-3.5 py-2 text-xs font-medium text-cream hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Accept</span>
@@ -424,11 +553,27 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={() => clearAnswer(currentItem.topicId)}
-                className="rounded-xl border border-forest/25 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
+                className="rounded-xl border border-forest/25 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
-                Change
+                Dismiss suggestion
               </button>
             </div>
+          </div>
+        )}
+
+        {existingAnswer?.status === 'confirmed' && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-forest/25 bg-forest/5 p-4">
+            <div className="min-w-0">
+              <p className="font-mono text-xs font-semibold text-forest">Confirmed answer</p>
+              <p className="break-words text-sm text-forestDeep">{existingAnswer.value}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => clearAnswer(currentItem.topicId)}
+              className="rounded-xl border border-forest/25 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+            >
+              Clear answer
+            </button>
           </div>
         )}
 
@@ -441,6 +586,9 @@ export function StepDecide() {
               <button
                 key={opt.id}
                 type="button"
+                aria-pressed={isSelected}
+                onClick={() => handleSelectOption(opt.id)}
+                className={`text-left rounded-2xl border-2 p-5 transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
                 onClick={(event) => handleSelectOption(opt.id, event.currentTarget)}
                 onMouseEnter={(event) => {
                   openStageFromOption(event.currentTarget);
@@ -468,6 +616,7 @@ export function StepDecide() {
                     {opt.id}
                   </span>
                   {displayQuestion.recommended === opt.id && (
+                    <span className="font-mono text-[11px] text-forest">Common choice</span>
                     <span className="font-mono text-[11px] text-forestDeep">Common choice</span>
                   )}
                 </div>
@@ -476,7 +625,7 @@ export function StepDecide() {
                   {opt.title}
                 </p>
 
-                <div className="space-y-1.5 text-xs text-forestDeep/85">
+                <div className="space-y-1.5 text-xs text-forestDeep/90">
                   <div className="flex items-center gap-2 rounded-lg bg-creamSoft/80 px-2.5 py-1.5">
                     <Clock className="w-3.5 h-3.5 text-forest shrink-0" aria-hidden="true" />
                     <span>
@@ -490,7 +639,7 @@ export function StepDecide() {
                     </span>
                   </div>
                   <div className="flex items-center gap-2 rounded-lg bg-creamSoft/80 px-2.5 py-1.5">
-                    <Coins className="w-3.5 h-3.5 text-coral shrink-0" aria-hidden="true" />
+                    <Coins className="w-3.5 h-3.5 text-coralInk shrink-0" aria-hidden="true" />
                     <span>
                       <strong className="font-medium">Cost:</strong> {opt.cost}
                     </span>
@@ -515,21 +664,15 @@ export function StepDecide() {
               id="custom-answer"
               type="text"
               value={customDraft}
-              onChange={(e) => {
-                const value = e.target.value;
-                setCustomDrafts((prev) => ({
-                  ...prev,
-                  [currentItem.topicId]: value,
-                }));
-              }}
+              onChange={(e) => setCustomDraft(currentItem.topicId, e.target.value)}
               placeholder="Or type your own answer…"
-              className="flex-1 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-sm text-forestDeep placeholder:text-forestDeep/45 focus:border-forest focus:outline-none"
+              className="flex-1 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-sm text-forestDeep placeholder:text-forestDeep/60 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
             />
             <button
               type="button"
               disabled={!customDraft.trim()}
               onClick={handleSaveCustom}
-              className="rounded-xl bg-forest px-4 py-2.5 text-xs font-medium text-cream hover:bg-forestDeep disabled:opacity-45 cursor-pointer"
+              className="rounded-xl bg-forest px-4 py-2.5 text-xs font-medium text-cream hover:bg-forestDeep disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
             >
               Save custom
             </button>
@@ -540,7 +683,8 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={handleRecommendForMe}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-gold bg-gold/20 px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-gold/30 transition-colors cursor-pointer"
+                disabled={existingAnswer?.status === 'confirmed'}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-gold bg-gold/20 px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-gold/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-forestDeep" aria-hidden="true" />
                 <span>Recommend for me</span>
@@ -549,10 +693,10 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={handleDecideLater}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep/80 hover:bg-creamSoft transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep/85 hover:bg-creamSoft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Decide later</span>
+                <span>{existingAnswer ? 'Continue' : 'Decide later'}</span>
               </button>
             </div>
 
@@ -560,7 +704,7 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={() => (safeIndex > 0 ? setIndex(safeIndex - 1) : setCurrentStep(2))}
-                className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-3 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-3 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Back</span>
@@ -569,7 +713,7 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={() => setCurrentStep(4)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-forestDeep px-4 py-2 text-xs font-medium text-cream hover:bg-forest cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-forestDeep px-4 py-2 text-xs font-medium text-cream hover:bg-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <span>View brief</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
