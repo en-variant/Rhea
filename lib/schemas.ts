@@ -145,3 +145,40 @@ export interface Brief {
   sections: BriefSection[];
   checklist: string[];
 }
+
+export interface ChangeRequest {
+  id: string;
+  title: string;
+  description: string;
+  topicId?: string;
+  impact: string;
+  status: 'proposed' | 'agreed' | 'declined';
+  clientAgreed?: { name: string; at: string };
+  freelancerAgreed?: { name: string; at: string };
+  at: string;
+}
+
+export interface BoardLogEntry {
+  topicId: string;
+  from: 'confirmed' | 'half' | 'empty';
+  to: 'confirmed' | 'half' | 'empty';
+  source: 'client' | 'custom' | 'accepted-suggestion';
+  at: string;
+}
+
+export type BoardState = 'snapped' | 'half' | 'empty';
+
+export interface BoardSocket {
+  topicId: string;
+  topic: string;
+  state: BoardState;
+}
+
+export interface ShareState {
+  v: 1;
+  projectType: ProjectType;
+  text: string;
+  answers: Answer[];
+  briefEdits: Record<string, string>;
+  changeRequests: ChangeRequest[];
+}

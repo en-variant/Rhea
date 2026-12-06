@@ -46,7 +46,7 @@ export function StepPaste() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [loadingLineIdx, setLoadingLineIdx] = useState(0);
 
-  const canSubmit = text.trim().length > 0 && !isAnalyzing;
+  const canSubmit = text.trim().length > 0 && text.length <= 8000 && !isAnalyzing;
 
   function handleAnalyze() {
     if (!canSubmit) return;
@@ -132,11 +132,16 @@ export function StepPaste() {
         <textarea
           id="request-input"
           rows={6}
+          maxLength={8000}
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={EMPTY_STATES[0]}
           className="w-full rounded-2xl border border-forest/20 bg-cream p-4 text-base text-forestDeep placeholder:text-forestDeep/45 leading-relaxed focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20 resize-y"
         />
+
+        <p className={`mt-2 text-right font-mono text-[10px] ${text.length >= 8000 ? 'text-coralText' : 'text-forestDeep/55'}`}>
+          {text.length.toLocaleString()} / 8,000 characters
+        </p>
 
         {/* Sample Request Chips */}
         <div className="mt-4 flex flex-wrap items-center gap-2">

@@ -16,6 +16,15 @@ describe('option stage store', () => {
     expect(useRheaStore.getState().stage.mode).toBe('comparing');
   });
 
+  it('keeps compare mode if a delayed zoom completion arrives after two pins', () => {
+    useRheaStore.getState().openTopic('menu');
+    useRheaStore.getState().pinOption('A');
+    useRheaStore.getState().pinOption('B');
+    useRheaStore.getState().finishZoom();
+    expect(useRheaStore.getState().stage.pinned).toEqual(['A', 'B']);
+    expect(useRheaStore.getState().stage.mode).toBe('comparing');
+  });
+
   it('does not let hover change pinned options', () => {
     useRheaStore.getState().openTopic('menu');
     useRheaStore.getState().pinOption('A');

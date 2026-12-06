@@ -2,11 +2,10 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { analyze, briefToMarkdown, buildBrief, getTopicsForProject } from '@/lib/engine';
+import { analyze, briefToMarkdown, buildBrief, hasDraftEstimates } from '@/lib/engine';
 import { decodeShareState, type EncodableShareState } from '@/lib/share';
 import type { Brief } from '@/lib/schemas';
 import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
-import { ProjectEstimateSummary } from '@/components/stage/ProjectEstimateSummary';
 
 export default function SharedBriefPage() {
   const [initial] = useState<{ state: EncodableShareState | null; error: string | null }>(() => {
@@ -24,11 +23,11 @@ export default function SharedBriefPage() {
   const error = initial.error;
 
   const analysis = useMemo(() => state ? analyze(state.text, state.projectType) : null, [state]);
-  const topics = useMemo(() => state ? getTopicsForProject(state.projectType) : [], [state]);
   const brief = useMemo<Brief | null>(() => {
     if (!state || !analysis) return null;
     return buildBrief(analysis, state.answers);
   }, [analysis, state]);
+  const includesDraftEstimates = Boolean(state && hasDraftEstimates(state.projectType, state.answers));
 
   if (error) {
     return (
@@ -58,10 +57,6 @@ export default function SharedBriefPage() {
 
       <article className="paper-card rounded-2xl border border-forest/15 p-6">
         {brief.sections.map((section) => {
-          const answer = state?.answers.find((candidate) => candidate.topicId === section.topicId && candidate.status === 'confirmed');
-          const selectedOption = answer && ['A', 'B', 'C'].includes(answer.choice)
-            ? topics.find((topic) => topic.id === section.topicId)?.options.find((option) => option.id === answer.choice)
-            : undefined;
           return (
           <section key={section.topicId} className="border-b border-forest/10 py-4 last:border-b-0 break-inside-avoid">
             <h2 className="font-display text-lg font-semibold text-forestDeep">{section.topic}</h2>
@@ -69,7 +64,6 @@ export default function SharedBriefPage() {
               <>
                 <p className="mt-1 text-sm">{state?.briefEdits[section.topicId] || section.value}</p>
                 {section.quote && <p className="mt-1 font-mono text-xs text-forestDeep/65">Receipt: “{section.quote.text}”</p>}
-                {selectedOption?.hoursVerified === false && <span className="mt-2 inline-flex border border-[#D9A441] bg-[#FFF8E7] px-2 py-1 text-xs font-medium text-[#14352A]">Draft estimate</span>}
               </>
             ) : (
               <p className="mt-1 rounded-lg border border-coral/35 bg-coral/10 px-3 py-2 text-sm font-medium">To be confirmed</p>
@@ -89,17 +83,26 @@ export default function SharedBriefPage() {
           </section>
         ) : null}
 
+        {state?.changeRequests.some((request) => request.status === 'agreed') && (
+          <section className="mt-4 border-t border-forest/15 pt-4 break-inside-avoid">
+            <h2 className="font-display text-lg font-semibold text-forestDeep">Changes since agreement</h2>
+            {state.changeRequests.filter((request) => request.status === 'agreed').map((request) => (
+              <div key={request.id} className="mt-2 text-sm">
+                <strong>{request.title}</strong>: {request.description}
+              </div>
+            ))}
+          </section>
+        )}
       </article>
 
-      {analysis && state && (
-        <>
-          <ProjectEstimateSummary topics={topics} answers={state.answers} />
-          <YourSiteSoFar analysis={analysis} answers={state.answers} readOnly />
-        </>
+      {includesDraftEstimates && (
+        <p className="mt-4 text-xs text-forestDeep/70">Some estimates are drafts.</p>
       )}
 
+      {analysis && state && <YourSiteSoFar analysis={analysis} answers={state.answers} readOnly />}
+
       <p className="mt-4 text-xs text-forestDeep/60 print:hidden">This link contains the request text. Do not share it publicly.</p>
-      <textarea className="sr-only" readOnly value={briefToMarkdown(brief)} aria-label="Markdown brief" />
+      <textarea className="sr-only" readOnly value={briefToMarkdown(brief, { hasDraftEstimates: includesDraftEstimates })} aria-label="Markdown brief" />
     </main>
   );
 }

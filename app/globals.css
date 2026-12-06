@@ -160,3 +160,88 @@
   text-decoration-color: #D9A441;
   text-underline-offset: 4px;
 }
+
+.canvas-page-column.grayscale {
+  filter: grayscale(1);
+}
+
+.canvas-dashed {
+  border-style: dashed !important;
+  border-width: 2px;
+}
+
+.canvas-hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(0, 0, 0, 0.08) 0,
+    rgba(0, 0, 0, 0.08) 5px,
+    rgba(255, 255, 255, 0.9) 5px,
+    rgba(255, 255, 255, 0.9) 10px
+  ) !important;
+}
+
+.canvas-device-frame {
+  container-type: inline-size;
+  container-name: canvas;
+  overflow: hidden;
+}
+
+.canvas-nav-toggle {
+  display: none;
+}
+
+@container canvas (max-width: 520px) {
+  .canvas-nav-links {
+    display: none;
+  }
+
+  .canvas-nav-toggle {
+    display: block;
+  }
+}
+
+.canvas-preview {
+  border-style: dotted !important;
+  border-width: 2px;
+}
+
+.canvas-wavy {
+  text-decoration: underline wavy;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.canvas-editor {
+  width: clamp(380px, 42vw, 640px);
+}
+
+@media (max-width: 1023px) {
+  .canvas-editor {
+    width: 100%;
+  }
+}
+
+@media (min-width: 1024px) {
+  .canvas-with-panel {
+    padding-right: clamp(380px, 42vw, 640px);
+  }
+}
+
+.canvas-pulse {
+  animation: canvas-pulse 600ms ease-out;
+}
+
+@keyframes canvas-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(31, 77, 58, 0); }
+  50% { box-shadow: 0 0 0 6px rgba(31, 77, 58, 0.22); }
+}
+
+@media print {
+  html, body { background: white !important; }
+  button, nav, .print\:hidden { display: none !important; }
+  .canvas-device-shell { height: auto !important; width: 100% !important; overflow: visible !important; }
+  .canvas-device-frame { width: 1280px !important; max-width: 1280px; transform: none !important; }
+  .canvas-root { border: 0; background: white; }
+  .paper-card { box-shadow: none; background: white; }
+  section, article { break-inside: avoid; }
+}

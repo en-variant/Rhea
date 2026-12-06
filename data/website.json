@@ -455,7 +455,10 @@
     "patterns": [
       "\\bbudget (?:is )?(?:around |about |of |under |up to )?[\\$£€₹]?\\d+(?:,\\d{3})?[kKmM]?\\b",
       "[\\$£€₹]\\d{2,6}(?:,\\d{3})?(?:\\s?-\\s?[\\$£€₹]?\\d{2,6}(?:,\\d{3})?)?\\b",
-      "\\bup to [\\$£€₹]?\\d+(?:,\\d{3})?[kKmM]?\\b"
+      "\\bup to [\\$£€₹]?\\d+(?:,\\d{3})?[kKmM]?\\b",
+      "\\b(?:rs\\.?|inr|usd|eur)\\s*\\d+(?:,\\d{3})?(?:\\.\\d+)?\\s*(?:k|m|lakhs?)?\\b",
+      "\\b\\d+(?:,\\d{3})?(?:\\.\\d+)?\\s*(?:rupees?|dollars?|rs\\.?|inr|usd|eur|lakhs?)\\b",
+      "\\b\\d+(?:,\\d{3})?(?:\\.\\d+)?[kKmM]\\b"
     ],
     "negations": [
       "\\bno fixed budget\\b"

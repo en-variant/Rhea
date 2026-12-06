@@ -242,8 +242,20 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
       ui: { ...state.ui, deferredTopicIds: state.ui.deferredTopicIds.filter((id) => id !== topicId) },
     })),
 
-  finishZoom: () => set((state) => ({ stage: { ...state.stage, mode: 'explaining', seenZoom: true } })),
-  skipZoom: () => set((state) => ({ stage: { ...state.stage, mode: 'explaining', seenZoom: true } })),
+  finishZoom: () => set((state) => ({
+    stage: {
+      ...state.stage,
+      mode: state.stage.pinned[0] && state.stage.pinned[1] ? 'comparing' : state.stage.hoverOptionId ? 'previewing' : 'explaining',
+      seenZoom: true,
+    },
+  })),
+  skipZoom: () => set((state) => ({
+    stage: {
+      ...state.stage,
+      mode: state.stage.pinned[0] && state.stage.pinned[1] ? 'comparing' : state.stage.hoverOptionId ? 'previewing' : 'explaining',
+      seenZoom: true,
+    },
+  })),
   clear: () => set((state) => ({
     stage: { activeTopicId: null, mode: 'idle', hoverOptionId: null, pinned: [null, null], seenZoom: state.stage.seenZoom },
   })),

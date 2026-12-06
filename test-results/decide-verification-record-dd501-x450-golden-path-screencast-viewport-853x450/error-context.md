@@ -1,0 +1,209 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: decide-verification.spec.ts >> records the 853x450 golden-path screencast
+- Location: e2e/decide-verification.spec.ts:317:1
+
+# Error details
+
+```
+Test timeout of 150000ms exceeded.
+```
+
+# Page snapshot
+
+```yaml
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - generic [ref=e4]:
+        - generic [ref=e9]:
+          - text: Rhea
+          - generic [ref=e10]: receipts for every requirement
+        - navigation "Workflow steps" [ref=e11]:
+          - button "1. Paste" [ref=e13] [cursor=pointer]:
+            - generic [ref=e16]: "1."
+            - generic [ref=e17]: Paste
+          - button "2. Review" [ref=e20] [cursor=pointer]:
+            - generic [ref=e24]: "2."
+            - generic [ref=e25]: Review
+          - button "3. Decide" [ref=e28]:
+            - generic [ref=e32]: "3."
+            - generic [ref=e33]: Decide
+          - button "4. Brief" [ref=e36] [cursor=pointer]:
+            - generic [ref=e41]: "4."
+            - generic [ref=e42]: Brief
+        - generic [ref=e43]:
+          - generic [ref=e44]:
+            - generic [ref=e45]: Verification
+            - generic [ref=e46]: client
+          - button "Start a new request" [ref=e47] [cursor=pointer]
+          - button "Sign out" [ref=e51] [cursor=pointer]
+    - main [ref=e56]:
+      - generic [ref=e58]:
+        - paragraph [ref=e59]: Preview stage open
+        - generic [ref=e61]:
+          - generic "Question progress" [ref=e62]:
+            - paragraph [ref=e63]: Question 1 of 17
+          - generic "Question progress" [ref=e64]:
+            - button "Jump to question 1, Number of pages. Current" [ref=e65]:
+              - generic [ref=e67]: Current
+            - button "Jump to question 2, Who provides the text. Not answered" [ref=e68]:
+              - generic [ref=e70]: Not answered
+            - button "Jump to question 3, Who provides images and logo. Not answered" [ref=e71]:
+              - generic [ref=e73]: Not answered
+            - button "Jump to question 4, Budget range. Not answered" [ref=e74]:
+              - generic [ref=e76]: Not answered
+            - button "Jump to question 5, Timeline and deadline. Not answered" [ref=e77]:
+              - generic [ref=e79]: Not answered
+            - button "Jump to question 6, Domain and hosting. Not answered" [ref=e80]:
+              - generic [ref=e82]: Not answered
+            - button "Jump to question 7, Content editing after launch. Not answered" [ref=e83]:
+              - generic [ref=e85]: Not answered
+            - button "Jump to question 8, Online payments or shop. Not answered" [ref=e86]:
+              - generic [ref=e88]: Not answered
+            - button "Jump to question 9, Languages. Not answered" [ref=e89]:
+              - generic [ref=e91]: Not answered
+            - button "Jump to question 10, Mobile responsiveness. Not answered" [ref=e92]:
+              - generic [ref=e94]: Not answered
+            - button "Jump to question 11, Revision rounds. Not answered" [ref=e95]:
+              - generic [ref=e97]: Not answered
+            - button "Jump to question 12, Homepage introduction. Not answered" [ref=e98]:
+              - generic [ref=e100]: Not answered
+            - button "Jump to question 13, Visual style. Not answered" [ref=e101]:
+              - generic [ref=e103]: Not answered
+            - button "Jump to question 14, Blog or news section. Not answered" [ref=e104]:
+              - generic [ref=e106]: Not answered
+            - button "Jump to question 15, Search visibility (SEO). Not answered" [ref=e107]:
+              - generic [ref=e109]: Not answered
+            - button "Jump to question 16, Integrations (maps, social, analytics). Not answered" [ref=e110]:
+              - generic [ref=e112]: Not answered
+            - button "Jump to question 17, Maintenance after launch. Not answered" [ref=e113]:
+              - generic [ref=e115]: Not answered
+          - generic [ref=e116]:
+            - generic [ref=e117]:
+              - generic [ref=e118]:
+                - generic [ref=e119]: Number of pages
+                - generic [ref=e120]: Missing
+              - generic [ref=e131]: Blocks work most
+            - heading "How many pages should the website have?" [level=2] [ref=e132]
+            - paragraph [ref=e133]: "Why it matters: Every extra page needs its own layout, copy, and mobile check before launch."
+            - generic [ref=e134]:
+              - 'button "A Common choice One scrolling page Time: Draft estimate Work: A single long page with its sections arranged vertically. Cost: Not priced" [active] [ref=e135] [cursor=pointer]':
+                - generic [ref=e136]:
+                  - generic [ref=e137]: A
+                  - generic [ref=e138]: Common choice
+                - paragraph [ref=e139]: One scrolling page
+                - generic [ref=e140]:
+                  - generic [ref=e145]:
+                    - strong [ref=e146]: "Time:"
+                    - text: Draft estimate
+                  - generic [ref=e150]:
+                    - strong [ref=e151]: "Work:"
+                    - text: A single long page with its sections arranged vertically.
+                  - generic [ref=e158]:
+                    - strong [ref=e159]: "Cost:"
+                    - text: Not priced
+              - 'button "B Five pages Time: Draft estimate Work: Five distinct pages, each with a place in the navigation. Cost: Not priced" [pressed] [ref=e160] [cursor=pointer]':
+                - generic [ref=e161]: B
+                - paragraph [ref=e163]: Five pages
+                - generic [ref=e164]:
+                  - generic [ref=e169]:
+                    - strong [ref=e170]: "Time:"
+                    - text: Draft estimate
+                  - generic [ref=e174]:
+                    - strong [ref=e175]: "Work:"
+                    - text: Five distinct pages, each with a place in the navigation.
+                  - generic [ref=e182]:
+                    - strong [ref=e183]: "Cost:"
+                    - text: Not priced
+              - 'button "C Eight or more pages with sub-pages Time: Draft estimate Work: A deeper page structure with sub-pages grouped under main pages. Cost: Not priced" [ref=e184] [cursor=pointer]':
+                - generic [ref=e185]: C
+                - paragraph [ref=e187]: Eight or more pages with sub-pages
+                - generic [ref=e188]:
+                  - generic [ref=e193]:
+                    - strong [ref=e194]: "Time:"
+                    - text: Draft estimate
+                  - generic [ref=e198]:
+                    - strong [ref=e199]: "Work:"
+                    - text: A deeper page structure with sub-pages grouped under main pages.
+                  - generic [ref=e206]:
+                    - strong [ref=e207]: "Cost:"
+                    - text: Not priced
+            - paragraph [ref=e208]: Rhea does not quote prices — cost lines are relative indications only, and the final price is agreed with the freelancer.
+            - generic [ref=e209]:
+              - generic [ref=e210]:
+                - generic [ref=e211]: Write your own answer
+                - textbox "Write your own answer" [ref=e212]:
+                  - /placeholder: Or type your own answer…
+                - button "Save custom" [disabled] [ref=e213] [cursor=pointer]
+              - generic [ref=e214]:
+                - generic [ref=e215]:
+                  - button "Recommend for me" [ref=e216] [cursor=pointer]
+                  - button "Decide later" [ref=e221] [cursor=pointer]
+                - generic [ref=e225]:
+                  - button "Back" [ref=e226] [cursor=pointer]
+                  - button "View brief" [ref=e230] [cursor=pointer]
+        - region "Option stage" [ref=e234]:
+          - button "Expand preview sheet; current height 35 percent" [ref=e235]
+          - generic [ref=e237]:
+            - generic [ref=e238]:
+              - 'heading "Preview: Number of pages" [level=2] [ref=e239]'
+              - button "Close preview stage" [ref=e240]
+            - tablist "Preview panel" [ref=e244]:
+              - tab "Preview" [selected] [ref=e245]
+              - tab "Site so far" [ref=e246]
+          - tabpanel "Preview" [ref=e248]:
+            - generic "Visual option examples" [ref=e251]:
+              - paragraph [ref=e252]: Try clicking
+              - 'region "Option B: Five pages" [ref=e254]':
+                - heading "Five pages" [level=3] [ref=e255]
+                - generic [ref=e256]:
+                  - generic [ref=e257]:
+                    - generic [ref=e258]: Preview width
+                    - group "Preview width" [ref=e259]:
+                      - button "Desktop" [pressed] [ref=e260]
+                      - button "Mobile" [ref=e261]
+                  - generic [ref=e263]:
+                    - paragraph [ref=e264]: Example names
+                    - tablist "Example pages" [ref=e265]:
+                      - tab "Page 1" [selected] [ref=e266]
+                      - tab "Page 2" [ref=e267]
+                      - tab "Page 3" [ref=e268]
+                      - tab "Page 4" [ref=e269]
+                      - tab "Page 5" [ref=e270]
+                    - tabpanel "Page 1" [ref=e271]:
+                      - paragraph [ref=e272]: Example page 1
+                  - paragraph [ref=e276]: Example of this option. Look and style are decided separately.
+              - 'region "Option A: One scrolling page" [ref=e277]':
+                - heading "One scrolling page" [level=3] [ref=e278]
+                - generic [ref=e279]:
+                  - generic [ref=e280]:
+                    - generic [ref=e281]: Preview width
+                    - group "Preview width" [ref=e282]:
+                      - button "Desktop" [pressed] [ref=e283]
+                      - button "Mobile" [ref=e284]
+                  - generic [ref=e286]:
+                    - paragraph [ref=e287]: Example names
+                    - tablist "Example pages" [ref=e288]:
+                      - tab "Page 1" [selected] [ref=e289]
+                    - tabpanel "Page 1" [ref=e290]:
+                      - paragraph [ref=e291]: Example page 1
+                  - paragraph [ref=e295]: Example of this option. Look and style are decided separately.
+            - button "Freelancer rate (demo)" [ref=e297]
+          - paragraph [ref=e298]: Previewing option A
+          - status [ref=e299]: 53 fps
+  - generic [ref=e302]:
+    - generic [ref=e303]: Drag to move the badge to another corner. To move it with a keyboard, open Preferences and choose Position.
+    - generic [ref=e305]:
+      - button "Open Next.js Dev Tools" [ref=e306]
+      - generic [ref=e310]:
+        - generic [ref=e311]: Cache disabled
+        - button "Collapse badge" [ref=e313]
+  - alert [ref=e316]
+```

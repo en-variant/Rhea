@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   analyze,
+  analyzeWithTrace,
   briefToMarkdown,
   buildBrief,
   getQuestion,
+  hasDraftEstimates,
   questionsToText,
   segmentSentences,
 } from '@/lib/engine';
@@ -58,6 +60,49 @@ describe('Rhea Rules Engine', () => {
         }
       }
     }
+  });
+
+  it('marks bare budget amounts unclear with an exact quote and a diagnostic reason', () => {
+    const text = 'I need a website for my bakery at around 2000 in a week.';
+    const result = analyzeWithTrace(text, 'website');
+    const budget = result.analysis.items.find((item) => item.topicId === 'budget');
+    const budgetTrace = result.topics.find((topic) => topic.topicId === 'budget');
+
+    expect(budget?.label).toBe('unclear');
+    expect(budget?.quote?.text).toBe('2000');
+    expect(budget?.reason).toBe('You gave an amount but not the currency or what it covers.');
+    expect(budgetTrace).toMatchObject({
+      label: 'unclear',
+      reason: 'You gave an amount but not the currency or what it covers.',
+    });
+  });
+
+  it.each([
+    ['Rs 2000', 'Rs 2000'],
+    ['INR 2000', 'INR 2000'],
+    ['2000 rupees', '2000 rupees'],
+    ['2000 dollars', '2000 dollars'],
+    ['USD 2000', 'USD 2000'],
+    ['2000 EUR', '2000 EUR'],
+    ['2 lakh', '2 lakh'],
+    ['2k', '2k'],
+    ['$2000', '$2000'],
+  ])('recognizes %s as a budget with currency or unit', (amount, quote) => {
+    const result = analyze(`Budget around ${amount}.`, 'website');
+    const budget = result.items.find((item) => item.topicId === 'budget');
+
+    expect(budget?.label).toBe('confirmed');
+    expect(budget?.quote?.text).toBe(quote);
+  });
+
+  it.each([
+    ['I need a website with 5 pages.', 'pages', 'confirmed'],
+    ['I need a website by 15 March.', 'deadline', 'confirmed'],
+    ['I need a website in 30 days.', 'deadline', 'confirmed'],
+  ])('does not interpret a page count or date as a budget: %s', (text, otherTopic, otherLabel) => {
+    const result = analyze(text, 'website');
+    expect(result.items.find((item) => item.topicId === 'budget')?.label).toBe('missing');
+    expect(result.items.find((item) => item.topicId === otherTopic)?.label).toBe(otherLabel);
   });
 
   it('never marks "no blog" as a positive confirmed blog item and records the exclusion', () => {
@@ -161,6 +206,27 @@ describe('Rhea Rules Engine', () => {
     const md = briefToMarkdown(brief);
     expect(md).toContain('To be confirmed');
     expect(md).toContain('Single landing page');
+  });
+
+  it('adds only the client-facing draft-estimate footnote when requested', () => {
+    const brief = buildBrief(analyze('Build a website for my bakery.', 'website'), []);
+    const draftChoice: Answer = {
+      itemId: 'pages-1',
+      topicId: 'pages',
+      choice: 'A',
+      value: 'One scrolling page',
+      status: 'confirmed',
+      at: '2026-12-06T00:00:00.000Z',
+    };
+    const hasDraft = hasDraftEstimates('website', [draftChoice]);
+
+    expect(briefToMarkdown(brief)).not.toContain('Some estimates are drafts.');
+    expect(hasDraft).toBe(true);
+    expect(hasDraftEstimates('website', [{ ...draftChoice, status: 'suggested' }])).toBe(false);
+    const markdown = briefToMarkdown(brief, { hasDraftEstimates: hasDraft });
+    expect(markdown).toContain('Some estimates are drafts.');
+    expect(markdown).not.toContain('Draft estimate');
+    expect(markdown).not.toMatch(/Effort:\s*(?:Low|Medium|High)/);
   });
 
   it('generates questions only for non-confirmed items and formats them for email, chat, and list', () => {

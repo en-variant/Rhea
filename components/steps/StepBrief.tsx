@@ -16,10 +16,11 @@ import {
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
+import { ChangeRequestPanel } from '@/components/ChangeRequestPanel';
 import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
-import { ProjectEstimateSummary } from '@/components/stage/ProjectEstimateSummary';
+import { DeliveryCheck } from '@/components/DeliveryCheck';
 import { EMPTY_STATES, ERROR_STATES, STEP_INTROS, SUCCESS_TOASTS, pickCopy } from '@/lib/copy';
-import { briefToMarkdown, buildBrief, getQuestion, getTopicsForProject, questionsToText } from '@/lib/engine';
+import { briefToMarkdown, buildBrief, getQuestion, hasDraftEstimates as hasDraftEstimatesForAnswers, questionsToText } from '@/lib/engine';
 import type { Brief, BriefSection, Question } from '@/lib/schemas';
 import { encodeShareState } from '@/lib/share';
 import { useRheaStore } from '@/lib/store';
@@ -66,14 +67,10 @@ export function StepBrief() {
     };
   }, [baseBrief, editedBriefValues]);
 
-  const draftEstimateTopics = useMemo(() => {
-    const topics = getTopicsForProject(projectType);
-    return new Set(answers.filter((answer) => {
-      if (answer.status !== 'confirmed' || !['A', 'B', 'C'].includes(answer.choice)) return false;
-      const option = topics.find((topic) => topic.id === answer.topicId)?.options.find((candidate) => candidate.id === answer.choice);
-      return option?.hoursVerified === false;
-    }).map((answer) => answer.topicId));
-  }, [answers, projectType]);
+  const hasDraftEstimates = useMemo(
+    () => hasDraftEstimatesForAnswers(projectType, answers),
+    [answers, projectType],
+  );
   const openQuestions: Question[] = useMemo(() => {
     if (!analysis || !liveBrief) return [];
     const unresolvedTopics = new Set(
@@ -146,7 +143,7 @@ export function StepBrief() {
 
   function handleDownloadMarkdown() {
     if (!liveBrief) return;
-    const md = briefToMarkdown(liveBrief);
+    const md = briefToMarkdown(liveBrief, { hasDraftEstimates });
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -260,7 +257,7 @@ export function StepBrief() {
           </button>
           <button
             type="button"
-            onClick={() => void copyToClipboard(briefToMarkdown(liveBrief), SUCCESS_TOASTS[1])}
+            onClick={() => void copyToClipboard(briefToMarkdown(liveBrief, { hasDraftEstimates }), SUCCESS_TOASTS[1])}
             className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-forestDeep cursor-pointer"
           >
             <Copy className="w-3.5 h-3.5" aria-hidden="true" />
@@ -319,10 +316,6 @@ export function StepBrief() {
                     </span>
                   )}
 
-                  {draftEstimateTopics.has(section.topicId) && section.value !== null && (
-                    <span className="inline-flex items-center rounded-full border border-[#D9A441] bg-[#FFF8E7] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#14352A]">Draft estimate</span>
-                  )}
-
                   {isTbc && (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-coral/15 border border-coral/40 px-2.5 py-0.5 font-mono text-[11px] text-forestDeep">
                       <CircleDashed className="w-3 h-3 text-coral" aria-hidden="true" />
@@ -379,7 +372,7 @@ export function StepBrief() {
 
           {openQuestions.length > 0 && (
             <div className="mt-5 border-t border-forest/15 pt-4">
-              <p className="font-hand text-lg text-coral mb-1">
+              <p className="font-hand text-lg text-coralText mb-1">
                 {openQuestions.length} item{openQuestions.length === 1 ? '' : 's'} still open
               </p>
               <button
@@ -395,10 +388,17 @@ export function StepBrief() {
       </div>
 
       <YourSiteSoFar analysis={analysis} answers={answers} readOnly />
-      <div className="mt-4">
-        <ProjectEstimateSummary topics={getTopicsForProject(projectType)} answers={answers} />
+      {hasDraftEstimates && (
+        <p className="mt-4 text-xs text-forestDeep/70">Some estimates are drafts.</p>
+      )}
+
+      <div className="mt-6">
+        <ChangeRequestPanel />
       </div>
 
+      {process.env.NEXT_PUBLIC_ENABLE_DELIVERY === 'true' && (
+        <DeliveryCheck />
+      )}
     </motion.section>
   );
 }

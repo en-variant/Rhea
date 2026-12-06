@@ -360,5 +360,173 @@
       "content_provider": "missing",
       "budget": "missing"
     }
+  },
+  {
+    "id": "budget-amount-01",
+    "projectType": "website",
+    "text": "I need a website for my bakery at around 2000 in a week.",
+    "expected": {
+      "budget": "unclear",
+      "deadline": "confirmed"
+    }
+  },
+  {
+    "id": "budget-amount-02",
+    "projectType": "website",
+    "text": "I need a website with 5 pages.",
+    "expected": {
+      "pages": "confirmed",
+      "budget": "missing"
+    }
+  },
+  {
+    "id": "budget-amount-03",
+    "projectType": "website",
+    "text": "I need a website by 15 March.",
+    "expected": {
+      "deadline": "confirmed",
+      "budget": "missing"
+    }
+  },
+  {
+    "id": "budget-amount-04",
+    "projectType": "website",
+    "text": "I need a website in 30 days.",
+    "expected": {
+      "deadline": "confirmed",
+      "budget": "missing"
+    }
+  },
+  {
+    "id": "time-01",
+    "projectType": "website",
+    "text": "I need a website in a month.",
+    "expected": { "deadline": "confirmed" }
+  },
+  {
+    "id": "time-02",
+    "projectType": "website",
+    "text": "The site is due within 4 weeks.",
+    "expected": { "deadline": "confirmed" }
+  },
+  {
+    "id": "time-03",
+    "projectType": "website",
+    "text": "Finish in 30 days.",
+    "expected": { "deadline": "confirmed" }
+  },
+  {
+    "id": "time-04",
+    "projectType": "website",
+    "text": "Timeline: one month.",
+    "expected": { "deadline": "confirmed" }
+  },
+  {
+    "id": "time-05",
+    "projectType": "website",
+    "text": "Complete by next month.",
+    "expected": { "deadline": "confirmed" }
+  },
+  {
+    "id": "time-06",
+    "projectType": "website",
+    "text": "Finish by the end of March.",
+    "expected": { "deadline": "confirmed" }
+  },
+  {
+    "id": "time-07",
+    "projectType": "website",
+    "text": "Deliver by 15 March.",
+    "expected": { "deadline": "confirmed" }
+  },
+  {
+    "id": "time-08",
+    "projectType": "website",
+    "text": "We need a couple of weeks.",
+    "expected": { "deadline": "confirmed" }
+  },
+  {
+    "id": "time-09",
+    "projectType": "website",
+    "text": "The website should be ready by 15/03.",
+    "expected": { "deadline": "confirmed" }
+  },
+  {
+    "id": "time-10",
+    "projectType": "website",
+    "text": "We need the website soon.",
+    "expected": { "deadline": "unclear" }
+  },
+  {
+    "id": "time-11",
+    "projectType": "website",
+    "text": "Please finish quickly.",
+    "expected": { "deadline": "unclear" }
+  },
+  {
+    "id": "time-12",
+    "projectType": "website",
+    "text": "ASAP is ideal for the launch.",
+    "expected": { "deadline": "unclear" }
+  },
+  {
+    "id": "time-13",
+    "projectType": "website",
+    "text": "We need a few weeks.",
+    "expected": { "deadline": "unclear" }
+  },
+  {
+    "id": "time-14",
+    "projectType": "website",
+    "text": "A month or two would be good.",
+    "expected": { "deadline": "unclear" }
+  },
+  {
+    "id": "time-15",
+    "projectType": "website",
+    "text": "Please deliver before Diwali.",
+    "expected": { "deadline": "unclear" }
+  },
+  {
+    "id": "time-16",
+    "projectType": "website",
+    "text": "There is no rush.",
+    "expected": { "deadline": "confirmed" }
+  },
+  {
+    "id": "time-17",
+    "projectType": "website",
+    "text": "I launched last month.",
+    "expected": { "deadline": "missing" }
+  },
+  {
+    "id": "time-18",
+    "projectType": "website",
+    "text": "The launch was a month ago.",
+    "expected": { "deadline": "missing" }
+  },
+  {
+    "id": "time-19",
+    "projectType": "website",
+    "text": "We need monthly updates.",
+    "expected": { "deadline": "missing" }
+  },
+  {
+    "id": "time-20",
+    "projectType": "website",
+    "text": "This is a month-to-month retainer.",
+    "expected": { "deadline": "missing" }
+  },
+  {
+    "id": "time-21",
+    "projectType": "website",
+    "text": "I have a month of experience.",
+    "expected": { "deadline": "missing" }
+  },
+  {
+    "id": "time-22",
+    "projectType": "website",
+    "text": "Launch in a month, but quickly.",
+    "expected": { "deadline": "confirmed" }
   }
 ]
