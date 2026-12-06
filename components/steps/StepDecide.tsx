@@ -13,9 +13,6 @@ import {
   Sparkles,
   Wrench,
 } from 'lucide-react';
-import { SplitText } from '@/components/anim/SplitText';
-import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
-import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EMPTY_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
 import { getQuestion, getTopicsForProject } from '@/lib/engine';
@@ -23,6 +20,7 @@ import type { Answer, ChecklistOption, Item, OptionId, Question } from '@/lib/sc
 import { useRheaStore } from '@/lib/store';
 import { OptionStage } from '@/components/stage/OptionStage';
 import { describeOption } from '@/lib/preview/describe';
+import { DecideWorkspace } from '@/components/layout/DecideWorkspace';
 
 export function StepDecide() {
   const prefersReduced = useReducedMotion();
@@ -35,6 +33,8 @@ export function StepDecide() {
   const appendBoardLog = useRheaStore((s) => s.appendBoardLog);
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
   const stage = useRheaStore((s) => s.stage);
+  const stageOpen = useRheaStore((s) => s.ui.stageOpen);
+  const stageWidthPercent = useRheaStore((s) => s.ui.stageWidthPercent);
   const openStageTopic = useRheaStore((s) => s.openTopic);
   const clearStage = useRheaStore((s) => s.clear);
   const hoverStageOption = useRheaStore((s) => s.hoverOption);
@@ -135,9 +135,6 @@ export function StepDecide() {
       </section>
     );
   }
-
-  const confirmedAnswersCount = answers.filter((a) => a.status === 'confirmed').length;
-  const progressRatio = openItems.length > 0 ? confirmedAnswersCount / openItems.length : 1;
 
   function goNextOrFinish(topicClosed = false) {
     if (reviewTopicId) {
@@ -259,72 +256,43 @@ export function StepDecide() {
       initial={prefersReduced ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35 }}
-      className="mx-auto w-full max-w-[90rem] px-4 py-8"
+      className="relative h-full min-h-0 w-full overflow-hidden"
     >
-      {/* Header + Three.js Decision Orb */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="font-hand text-2xl text-coralText mb-0.5">
-            {reviewTopicId ? 'Reviewing a decision' : `Step 3 — Question ${safeIndex + 1} of ${openItems.length}`}
-          </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-forestDeep">
-            <SplitText text="Clear choices, honest consequences." />
-          </h1>
-          <p className="text-sm text-forestDeep/80 mt-1">{pickCopy(STEP_INTROS.decide, 0)}</p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <ThreeDecisionOrb progress={progressRatio} size={74} />
-          <div className="text-right">
-            <p className="font-mono text-xs text-forestDeep/70">Confirmed</p>
-            <p className="font-display text-xl font-semibold text-forest">
-              {confirmedAnswersCount} / {openItems.length}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Vine / Dot Progress Path */}
-      <div className="mb-6 flex flex-wrap items-center gap-1.5" aria-label="Question progress">
-        {openItems.map((item, i) => {
-          const ans = answers.find((a) => a.topicId === item.topicId);
-          const isCurrent = i === safeIndex;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setIndex(i)}
-              title={`${item.topic}${ans ? ` (${ans.status})` : ''}`}
-              aria-label={`Jump to question ${i + 1}: ${item.topic}`}
-              className={`h-3 rounded-full transition-all focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
-                isCurrent ? 'w-8 bg-forest' : 'w-3'
-              } ${
-                !isCurrent && ans?.status === 'confirmed'
-                  ? 'bg-forest/70'
-                  : !isCurrent && ans?.status === 'suggested'
-                  ? 'bg-gold'
-                  : !isCurrent
-                  ? 'bg-forest/20 hover:bg-forest/40'
-                  : ''
-              }`}
-            />
-          );
-        })}
-      </div>
-
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(420px,45vw)]">
-        <div className="min-w-0">
-      <YourSiteSoFar
-        onOpenTopic={(topicId) => {
-          const topicIndex = openItems.findIndex((item) => item.topicId === topicId);
-          if (topicIndex >= 0) {
-            setReviewTopicId(null);
-            setIndex(topicIndex);
-          } else if (answers.some((answer) => answer.topicId === topicId && answer.status === 'confirmed')) {
-            setReviewTopicId(topicId);
-          }
-        }}
-      />
+      <DecideWorkspace stageOpen={stageOpen} stageWidthPercent={stageWidthPercent}>
+        <div className="decide-question-panel absolute inset-0 min-h-0 overflow-y-auto overscroll-contain">
+          <div className="mx-auto w-full max-w-[720px] px-4 py-4 sm:px-6">
+            <div className="mb-4 flex items-center justify-between gap-4" aria-label="Question progress">
+              <p className="font-mono text-xs text-forestDeep/75">
+                Step 3 · Question {safeIndex + 1} of {openItems.length}
+              </p>
+              <p className="text-xs text-forestDeep/70">{pickCopy(STEP_INTROS.decide, 0)}</p>
+            </div>
+            <div className="mb-4 flex flex-wrap items-center gap-1.5" aria-label="Question progress">
+              {openItems.map((item, i) => {
+                const ans = answers.find((a) => a.topicId === item.topicId);
+                const isCurrent = i === safeIndex;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setIndex(i)}
+                    title={`${item.topic}${ans ? ` (${ans.status})` : ''}`}
+                    aria-label={`Jump to question ${i + 1}: ${item.topic}`}
+                    className={`h-3 rounded-full focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
+                      isCurrent ? 'w-8 bg-forest' : 'w-3'
+                    } ${
+                      !isCurrent && ans?.status === 'confirmed'
+                        ? 'bg-forest/70'
+                        : !isCurrent && ans?.status === 'suggested'
+                        ? 'bg-gold'
+                        : !isCurrent
+                        ? 'bg-forest/20 hover:bg-forest/40'
+                        : ''
+                    }`}
+                  />
+                );
+              })}
+            </div>
 
       {/* Active Question Card */}
       <motion.div
@@ -332,7 +300,7 @@ export function StepDecide() {
         initial={prefersReduced ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
-        className="paper-card rounded-3xl border border-forest/15 p-6 sm:p-8"
+        className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-7"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
@@ -528,14 +496,15 @@ export function StepDecide() {
         </div>
       </motion.div>
         </div>
-        {checklistTopic && (
-          <OptionStage
-            topic={checklistTopic}
+      </div>
+      {checklistTopic && (
+        <OptionStage
+          topic={checklistTopic}
             onChooseOption={handleChooseOption}
             onAcceptSuggestion={handleAcceptSuggestion}
           />
         )}
-      </div>
+      </DecideWorkspace>
     </motion.section>
   );
 }
