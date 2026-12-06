@@ -16,6 +16,7 @@ import {
 import { StatusBadge } from '@/components/StatusBadge';
 import { EMPTY_STATES } from '@/lib/copy';
 import { getQuestion, getTopicsForProject } from '@/lib/engine';
+import { getDecisionProgress } from '@/lib/progress';
 import type { Answer, ChecklistOption, Item, OptionId, Question } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
 import { OptionStage } from '@/components/stage/OptionStage';
@@ -65,6 +66,11 @@ export function StepDecide() {
       return item ? [item] : [];
     });
   }, [analysis, initialTopicIds, sessionTopicIds]);
+  const progress = useMemo(
+    () => getDecisionProgress(sessionTopicIds.length ? sessionTopicIds : initialTopicIds, answers, deferredTopicIds),
+    [answers, deferredTopicIds, initialTopicIds, sessionTopicIds],
+  );
+  const doneTopicIds = useMemo(() => new Set(progress.doneTopicIds), [progress.doneTopicIds]);
 
   const [index, setIndex] = useState(0);
   const [reviewTopicId, setReviewTopicId] = useState<string | null>(null);
@@ -330,7 +336,7 @@ export function StepDecide() {
           <div className="mx-auto w-full max-w-[720px] px-4 py-4 sm:px-6">
             <div className="mb-3" aria-label="Question progress">
               <p className="font-mono text-xs text-forestDeep/75" aria-live="polite">
-                Question {safeIndex + 1} of {openItems.length}
+                Question {safeIndex + 1} of {progress.total}
               </p>
             </div>
             <div className="mb-4 flex flex-wrap items-center gap-1.5" aria-label="Question progress">
@@ -338,7 +344,7 @@ export function StepDecide() {
                 const ans = answers.find((a) => a.topicId === item.topicId);
                 const isCurrent = i === safeIndex;
                 const isDeferred = deferredTopicIds.includes(item.topicId);
-                const isDone = ans?.status === 'confirmed' || isDeferred;
+                const isDone = doneTopicIds.has(item.topicId);
                 const status = isCurrent ? 'Current' : isDeferred ? 'Deferred' : ans?.status === 'confirmed' ? 'Answered' : 'Not answered';
                 return (
                   <button
