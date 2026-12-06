@@ -25,6 +25,10 @@ ANTHROPIC_MODEL=claude-haiku-5-5
 AUTH_SECRET=replace-with-a-random-secret
 ```
 
+## Background media
+
+Paste, Review, and Brief headers use the reusable background layer; other screens retain the static paper texture. The supplied `public/media/bg-poster.svg` is original Rhea artwork with no external source. No video is included yet. Add only a video with permission to distribute it, document its source and license here and in [`docs/AI_USE_LOG.md`](docs/AI_USE_LOG.md), then set `NEXT_PUBLIC_BG_VIDEO=true` at build time. See [`docs/background.md`](docs/background.md) for asset specifications and encoding commands.
+
 ## Deploy to Vercel
 
 1. Push the repository to GitHub and import it into Vercel.

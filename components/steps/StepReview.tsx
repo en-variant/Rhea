@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
+import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { CountUp } from '@/components/anim/CountUp';
 import { CursorTooltip } from '@/components/anim/CursorTooltip';
 import { HighlightSweep } from '@/components/anim/HighlightSweep';
@@ -90,35 +91,38 @@ export function StepReview() {
     >
       <CursorTooltip item={tooltipItem} x={cursorPos.x} y={cursorPos.y} />
 
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="font-hand text-2xl text-coral mb-0.5">Step 2 — Review with receipts</p>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-forestDeep">
-            <SplitText text="What your request proves." />
-          </h1>
-          <p className="text-sm text-forestDeep/80 mt-1">{pickCopy(STEP_INTROS.review, 0)}</p>
-        </div>
+      <div className="background-media-scope mb-6 rounded-2xl p-4">
+        <BackgroundMedia />
+        <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="font-hand text-2xl text-coralText mb-0.5">Step 2 — Review with receipts</p>
+            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-forestDeep">
+              <SplitText text="What your request proves." />
+            </h1>
+            <p className="text-sm text-forestDeep/80 mt-1">{pickCopy(STEP_INTROS.review, 0)}</p>
+          </div>
 
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setCurrentStep(1)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Edit request</span>
-          </button>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setCurrentStep(1)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Edit request</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setCurrentStep(openCount > 0 ? 3 : 4)}
-            className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-coral/90 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
-          >
-            <span>
-              {openCount > 0 ? 'Ask me the right questions' : 'Build confirmed brief'}
-            </span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              onClick={() => setCurrentStep(openCount > 0 ? 3 : 4)}
+              className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-coral/90 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+            >
+              <span>
+                {openCount > 0 ? 'Ask me the right questions' : 'Build confirmed brief'}
+              </span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
 

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Globe, Loader2, Palette, Sparkles } from 'lucide-react';
+import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import { EMPTY_STATES, LOADING_LINES, STEP_INTROS, pickCopy } from '@/lib/copy';
 import type { ProjectType } from '@/lib/schemas';
@@ -69,14 +70,17 @@ export function StepPaste() {
       transition={{ duration: 0.35 }}
       className="mx-auto w-full max-w-4xl px-4 py-8 sm:py-12"
     >
-      <div className="mb-7">
-        <p className="font-hand text-2xl text-coral mb-1">Step 1 — Paste the raw request</p>
-        <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-tight text-forestDeep mb-3">
-          <SplitText text="Receipts for every requirement." />
-        </h1>
-        <p className="text-base text-forestDeep/80 max-w-2xl leading-relaxed">
-          {pickCopy(STEP_INTROS.paste, 0)}
-        </p>
+      <div className="background-media-scope mb-7 rounded-3xl px-4 py-4 sm:px-6 sm:py-5">
+        <BackgroundMedia />
+        <div className="relative z-10">
+          <p className="font-hand text-2xl text-coralText mb-1">Step 1 — Paste the raw request</p>
+          <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-tight text-forestDeep mb-3">
+            <SplitText text="Receipts for every requirement." />
+          </h1>
+          <p className="text-base text-forestDeep/80 max-w-2xl leading-relaxed">
+            {pickCopy(STEP_INTROS.paste, 0)}
+          </p>
+        </div>
       </div>
 
       <div className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-8">

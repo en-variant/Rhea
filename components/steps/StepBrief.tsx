@@ -13,6 +13,7 @@ import {
   ListOrdered,
   Quote as QuoteIcon,
 } from 'lucide-react';
+import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
 import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
@@ -176,28 +177,31 @@ export function StepBrief() {
         </div>
       )}
 
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="font-hand text-2xl text-coral mb-0.5">Step 4 — Editable Brief &amp; Checklist</p>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-forestDeep">
-            <SplitText text="Built strictly from confirmed facts." />
-          </h1>
-          <p className="text-sm text-forestDeep/80 mt-1">{pickCopy(STEP_INTROS.brief, 0)}</p>
-        </div>
+      <div className="background-media-scope mb-6 rounded-2xl p-4">
+        <BackgroundMedia />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="font-hand text-2xl text-coralText mb-0.5">Step 4 — Editable Brief &amp; Checklist</p>
+            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-forestDeep">
+              <SplitText text="Built strictly from confirmed facts." />
+            </h1>
+            <p className="text-sm text-forestDeep/80 mt-1">{pickCopy(STEP_INTROS.brief, 0)}</p>
+          </div>
 
-        <div className="flex items-center gap-3">
-          <ThreeDecisionOrb
-            progress={totalSectionsCount > 0 ? confirmedSectionsCount / totalSectionsCount : 1}
-            size={68}
-          />
-          <button
-            type="button"
-            onClick={() => setCurrentStep(2)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Back to review</span>
-          </button>
+          <div className="flex items-center gap-3">
+            <ThreeDecisionOrb
+              progress={totalSectionsCount > 0 ? confirmedSectionsCount / totalSectionsCount : 1}
+              size={68}
+            />
+            <button
+              type="button"
+              onClick={() => setCurrentStep(2)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Back to review</span>
+            </button>
+          </div>
         </div>
       </div>
 
