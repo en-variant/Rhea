@@ -47,10 +47,11 @@ export function StepDecide() {
   const closeDecideStage = useRheaStore((s) => s.closeDecideStage);
   const openStageTopic = useRheaStore((s) => s.openTopic);
   const clearStage = useRheaStore((s) => s.clear);
-  const hoverStageOption = useRheaStore((s) => s.hoverOption);
-  const pinStageOption = useRheaStore((s) => s.pinOption);
+  const previewDecideOption = useRheaStore((s) => s.previewDecideOption);
+  const lockDecideOption = useRheaStore((s) => s.lockDecideOption);
+  const toggleDecideOptionLock = useRheaStore((s) => s.toggleDecideOptionLock);
+  const compareDecideOptions = useRheaStore((s) => s.compareDecideOptions);
   const stageOpenerRef = useRef<HTMLElement | null>(null);
-  const suppressOptionFocusRef = useRef(false);
 
   const initialTopicIds = useMemo(() => {
     if (!analysis) return [];
@@ -98,23 +99,25 @@ export function StepDecide() {
   const closeStage = useCallback(() => {
     closeDecideStage();
     const opener = stageOpenerRef.current;
-    if (opener && document.activeElement !== opener) {
-      suppressOptionFocusRef.current = true;
-      opener.focus();
-    } else {
-      suppressOptionFocusRef.current = false;
-    }
+    if (opener?.isConnected && document.activeElement !== opener) opener.focus();
   }, [closeDecideStage]);
 
   useEffect(() => {
     startDecisionSession(initialTopicIds);
   }, [initialTopicIds, startDecisionSession]);
 
+  const currentTopicId = currentItem?.topicId;
   useEffect(() => {
-    if (!currentItem) return;
-    openStageTopic(currentItem.topicId);
-    if (window.matchMedia('(min-width: 1100px)').matches && !stageDismissed) openDecideStage();
-  }, [currentItem, openDecideStage, openStageTopic, stageDismissed]);
+    if (!currentTopicId) return;
+    openStageTopic(currentTopicId);
+    stageOpenerRef.current = null;
+  }, [currentTopicId, openStageTopic]);
+
+  useEffect(() => {
+    if (currentTopicId && window.matchMedia('(min-width: 1100px)').matches && !stageDismissed) {
+      openDecideStage();
+    }
+  }, [currentTopicId, openDecideStage, stageDismissed]);
 
   useEffect(() => {
     if (!stageOpen) return;
@@ -205,9 +208,8 @@ export function StepDecide() {
     }
   }
 
-  function openStageFromOption(opener?: HTMLElement) {
-    if (opener) stageOpenerRef.current = opener;
-    openDecideStage();
+  function previewOptionFromCard(optionId: OptionId, opener: HTMLElement) {
+    if (previewDecideOption(optionId)) stageOpenerRef.current = opener;
   }
 
   function openStatusTopic(topicId: string) {
@@ -223,8 +225,7 @@ export function StepDecide() {
 
   function handleSelectOption(optId: OptionId, opener: HTMLElement) {
     stageOpenerRef.current = opener;
-    openDecideStage();
-    pinStageOption(optId);
+    toggleDecideOptionLock(optId);
   }
 
   function handleSaveCustom() {
@@ -286,8 +287,7 @@ export function StepDecide() {
       at: new Date().toISOString(),
     });
     openStageTopic(currentItem.topicId);
-    openDecideStage();
-    pinStageOption(recOption.id);
+    lockDecideOption(recOption.id);
   }
 
   function handleAcceptSuggestion() {
@@ -443,20 +443,8 @@ export function StepDecide() {
                 key={opt.id}
                 type="button"
                 onClick={(event) => handleSelectOption(opt.id, event.currentTarget)}
-                onMouseEnter={(event) => {
-                  openStageFromOption(event.currentTarget);
-                  hoverStageOption(opt.id);
-                }}
-                onMouseLeave={() => hoverStageOption(null)}
-                onFocus={(event) => {
-                  if (suppressOptionFocusRef.current) {
-                    suppressOptionFocusRef.current = false;
-                    return;
-                  }
-                  openStageFromOption(event.currentTarget);
-                  hoverStageOption(opt.id);
-                }}
-                onBlur={() => hoverStageOption(null)}
+                onMouseEnter={(event) => previewOptionFromCard(opt.id, event.currentTarget)}
+                onFocus={(event) => previewOptionFromCard(opt.id, event.currentTarget)}
                 aria-pressed={stage.pinned.includes(opt.id)}
                 className={`text-left rounded-2xl border-2 p-5 focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
                   isSelected
@@ -588,6 +576,7 @@ export function StepDecide() {
           onClose={closeStage}
           onOpenTopic={openStatusTopic}
           onChooseOption={handleChooseOption}
+          onCompare={displayQuestion.options.length === 2 ? () => compareDecideOptions(displayQuestion.options[0].id, displayQuestion.options[1].id) : undefined}
             onAcceptSuggestion={handleAcceptSuggestion}
           />
         )}

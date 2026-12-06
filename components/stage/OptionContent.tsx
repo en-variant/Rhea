@@ -7,6 +7,7 @@ import { Camera } from './Camera';
 import { previewRegistry } from './registry';
 import { ProcessStrip } from './examples/ProcessStrip';
 import { TradeoffBars } from './examples/TradeoffBars';
+import { TopicIllustration } from './examples/TopicIllustration';
 
 interface OptionContentProps {
   topic: ChecklistTopic;
@@ -23,6 +24,7 @@ export function OptionContent({ topic, options, seenZoom, onZoomComplete }: Opti
     return (
       <div onPointerDownCapture={markInteracted} onKeyDownCapture={markInteracted}>
         <InteractionHint visible={!hasInteracted} reducedMotion={reducedMotion} />
+        <div className="mb-3 space-y-3">{options.map(option => <TopicIllustration key={option.id} topic={topic} option={option} />)}</div>
         <ProcessStrip topic={topic} options={options} />
       </div>
     );
@@ -31,6 +33,7 @@ export function OptionContent({ topic, options, seenZoom, onZoomComplete }: Opti
     return (
       <div onPointerDownCapture={markInteracted} onKeyDownCapture={markInteracted}>
         <InteractionHint visible={!hasInteracted} reducedMotion={reducedMotion} />
+        <div className="mb-3 space-y-3">{options.map(option => <TopicIllustration key={option.id} topic={topic} option={option} />)}</div>
         <TradeoffBars options={options} />
       </div>
     );
@@ -41,6 +44,7 @@ export function OptionContent({ topic, options, seenZoom, onZoomComplete }: Opti
     const Example = previewRegistry[preview.component];
     return (
       <div onPointerDownCapture={markInteracted} onKeyDownCapture={markInteracted}>
+        <h3 className="mb-2 text-sm font-semibold text-neutral-900">Option {option.id}: {option.title}</h3>
         <InteractionHint visible={!hasInteracted} reducedMotion={reducedMotion} />
         <Camera
           key={`${topic.id}-${option.id}`}
@@ -49,7 +53,7 @@ export function OptionContent({ topic, options, seenZoom, onZoomComplete }: Opti
           onComplete={onZoomComplete}
           explainer={topic.whatIsThis}
         >
-          <Example props={preview.props} compact optionId={option.id} forCamera />
+          <Example props={preview.props} compact optionId={option.id} />
         </Camera>
       </div>
     );

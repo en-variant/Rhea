@@ -12,15 +12,24 @@ describe('preview camera math', () => {
     expect(transform.y + (region.y + region.height / 2) * transform.scale).toBeCloseTo(viewport.height / 2);
   });
 
-  it('clamps zoom between 1x and 4x', () => {
+  it('fits oversized regions and clamps maximum zoom to 4x', () => {
     expect(cameraTransform(
       { x: 0, y: 0, width: 360, height: 320 },
       { x: 0, y: 0, width: 600, height: 200 },
-    ).scale).toBe(1);
+    ).scale).toBeCloseTo(0.528);
     expect(cameraTransform(
       { x: 0, y: 0, width: 1440, height: 900 },
       { x: 0, y: 0, width: 100, height: 80 },
     ).scale).toBe(4);
+  });
+
+  it.each([
+    [{ x: 0, y: 0, width: 240, height: 300 }, { x: 20, y: 100, width: 360, height: 650 }],
+    [{ x: 0, y: 0, width: 600, height: 240 }, { x: 10, y: 40, width: 160, height: 400 }],
+  ])('keeps the zoom target inside both viewport axes', (viewport, region) => {
+    const zoom = cameraTransform(viewport, region);
+    expect(zoom.scale * region.width).toBeLessThanOrEqual(viewport.width);
+    expect(zoom.scale * region.height).toBeLessThanOrEqual(viewport.height);
   });
 
   it('fits the whole page within the viewport for the overview', () => {

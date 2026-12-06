@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronDown, Menu, Search, X } from 'lucide-react';
 import type { OptionPreview } from '@/lib/schemas';
 import type { PreviewProps } from './types';
+import { Picture } from './PreviewVisuals';
 
 function numberProp(props: OptionPreview['props'], key: string, fallback: number): number {
   const value = props[key];
@@ -16,6 +17,7 @@ function stringProp(props: OptionPreview['props'], key: string, fallback: string
 }
 
 export function Nav({ props, brandWords, compact, optionId, forCamera }: PreviewProps) {
+  const instanceId = useId();
   const variant = stringProp(props, 'variant', 'simple');
   const itemCount = numberProp(props, 'items', 5);
   const subItemCount = numberProp(props, 'subItems', 4);
@@ -70,7 +72,7 @@ export function Nav({ props, brandWords, compact, optionId, forCamera }: Preview
       key={name}
       href="#example"
       data-nav-item="true"
-      className={`${className} ${activeName === name ? 'border-b-2 border-[#1F4D3A]' : 'border-b-2 border-transparent'} focus-visible:outline-2 focus-visible:outline-[#1F4D3A]`}
+      className={`${className} ${activeName === name ? 'border-b-2 border-[#333333]' : 'border-b-2 border-transparent'} focus-visible:outline-2 focus-visible:outline-[#333333]`}
       onClick={(event) => {
         event.preventDefault();
         setActiveName(name);
@@ -112,6 +114,34 @@ export function Nav({ props, brandWords, compact, optionId, forCamera }: Preview
 
   const isDropdown = variant === 'dropdown';
   const isMega = variant === 'mega';
+  const dropdownLinks = (dropdownOpen && (
+    <div
+      id={`${instanceId}-nav-dropdown-links`}
+      className={`rounded-lg border border-neutral-300 bg-white p-1 shadow-md ${mobile ? 'mt-1' : 'absolute left-0 top-full z-10 min-w-36'}`}
+      aria-label={`${dropdownOn} example links`}
+    >
+      {Array.from({ length: subItemCount }, (_, index) => (
+        <a
+          key={index}
+          ref={index === 0 ? dropdownFirstLinkRef : undefined}
+          href="#example"
+          onClick={(event) => {
+            event.preventDefault();
+            setActiveName(`Subpage ${index + 1}`);
+            setInteracted(true);
+            setDropdownOpen(false);
+            if (mobile) {
+              setMobileOpen(false);
+              menuButtonRef.current?.focus();
+            } else {
+              dropdownButtonRef.current?.focus();
+            }
+          }}
+          className="block rounded px-3 py-2 text-xs text-neutral-900 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-[#333333]"
+        >Example subpage {index + 1}</a>
+      ))}
+    </div>
+  ));
   const menuClasses = mobile
     ? 'flex flex-col items-stretch gap-1 border-t border-neutral-300 pt-2'
     : 'flex flex-wrap items-center justify-end gap-3';
@@ -130,9 +160,11 @@ export function Nav({ props, brandWords, compact, optionId, forCamera }: Preview
                 onClick={() => {
                   setMobileSwitch(label === 'Mobile');
                   setMobileOpen(false);
+                  setDropdownOpen(false);
+                  setMegaOpen(false);
                   setInteracted(true);
                 }}
-                className={`border px-2 py-1 focus-visible:outline-2 focus-visible:outline-[#1F4D3A] ${mobileSwitch === (label === 'Mobile') ? 'border-[#1F4D3A] bg-[#EEF4EF]' : 'border-neutral-300 bg-white'}`}
+                className={`border px-2 py-1 focus-visible:outline-2 focus-visible:outline-[#333333] ${mobileSwitch === (label === 'Mobile') ? 'border-[#333333] bg-[#e5e5e5]' : 'border-neutral-300 bg-white'}`}
               >
                 {label}
               </button>
@@ -142,7 +174,7 @@ export function Nav({ props, brandWords, compact, optionId, forCamera }: Preview
       )}
       <div
         ref={containerRef}
-        className="@container/nav-example relative max-w-full border border-neutral-300 bg-[#f7f5ef] p-3"
+        className="@container/nav-example relative max-w-full rounded-xl border border-neutral-300 bg-[#f5f5f5] p-3 shadow-sm"
         style={{ width: mobileSwitch ? '390px' : '100%' }}
         onKeyDown={handleKeyDown}
         onFocusCapture={() => setInteracted(true)}
@@ -154,18 +186,20 @@ export function Nav({ props, brandWords, compact, optionId, forCamera }: Preview
               {names.map((name, index) => {
                 if (isDropdown && name === dropdownOn) {
                   return (
-                    <button
-                      key={name}
-                      ref={dropdownButtonRef}
-                      type="button"
-                      data-nav-item="true"
-                      aria-expanded={dropdownOpen}
-                      aria-controls="nav-dropdown-links"
-                      onClick={toggleDropdown}
-                      className="inline-flex items-center gap-1 border-b-2 border-transparent px-1 py-2 text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]"
-                    >
-                      {name}<ChevronDown className="h-3 w-3" aria-hidden="true" />
-                    </button>
+                    <div key={name} className="relative">
+                      <button
+                        ref={dropdownButtonRef}
+                        type="button"
+                        data-nav-item="true"
+                        aria-expanded={dropdownOpen}
+                        aria-controls={`${instanceId}-nav-dropdown-links`}
+                        onClick={toggleDropdown}
+                        className="inline-flex items-center gap-1 border-b-2 border-transparent px-1 py-2 text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#333333]"
+                      >
+                        {name}<ChevronDown className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                      {dropdownLinks}
+                    </div>
                   );
                 }
                 if (isMega && index === 0) {
@@ -176,9 +210,9 @@ export function Nav({ props, brandWords, compact, optionId, forCamera }: Preview
                       href="#example"
                       data-nav-item="true"
                       aria-expanded={megaOpen}
-                      aria-controls="nav-mega-panel"
+                      aria-controls={`${instanceId}-nav-mega-panel`}
                       onClick={(event) => { event.preventDefault(); setMegaOpen((open) => !open); setInteracted(true); }}
-                      className="border-b-2 border-transparent px-1 py-2 text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]"
+                      className="border-b-2 border-transparent px-1 py-2 text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#333333]"
                     >{name}</a>
                   );
                 }
@@ -191,9 +225,9 @@ export function Nav({ props, brandWords, compact, optionId, forCamera }: Preview
               type="button"
               aria-label={mobileOpen ? 'Close navigation links' : 'Open navigation links'}
               aria-expanded={mobileOpen}
-              aria-controls="nav-mobile-links"
-              onClick={() => { setMobileOpen((open) => !open); setInteracted(true); }}
-              className="border border-neutral-400 bg-white p-2 text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]"
+              aria-controls={`${instanceId}-nav-mobile-links`}
+              onClick={() => { setMobileOpen((open) => !open); setDropdownOpen(false); setMegaOpen(false); setInteracted(true); }}
+              className="border border-neutral-400 bg-white p-2 text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#333333]"
             >
               {mobileOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
             </button>
@@ -201,37 +235,26 @@ export function Nav({ props, brandWords, compact, optionId, forCamera }: Preview
         </header>
 
         {mobile && mobileOpen && (
-          <nav id="nav-mobile-links" aria-label={optionId ? `Option ${optionId} example mobile navigation` : 'Example mobile navigation'} className={menuClasses}>
+          <nav id={`${instanceId}-nav-mobile-links`} aria-label={optionId ? `Option ${optionId} example mobile navigation` : 'Example mobile navigation'} className={menuClasses}>
             {names.map((name, index) => {
               if (isDropdown && name === dropdownOn) return (
-                <button key={name} ref={dropdownButtonRef} type="button" data-nav-item="true" aria-expanded={dropdownOpen} aria-controls="nav-dropdown-links" onClick={toggleDropdown} className="flex items-center justify-between px-2 py-2 text-left text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]">
-                  {name}<ChevronDown className="h-3 w-3" aria-hidden="true" />
-                </button>
+                <div key={name}>
+                  <button ref={dropdownButtonRef} type="button" data-nav-item="true" aria-expanded={dropdownOpen} aria-controls={`${instanceId}-nav-dropdown-links`} onClick={toggleDropdown} className="flex w-full items-center justify-between px-2 py-2 text-left text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#333333]">
+                    {name}<ChevronDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                  {dropdownLinks}
+                </div>
               );
               if (isMega && index === 0) return (
-                <button key={name} ref={megaMobileButtonRef} type="button" data-nav-item="true" aria-expanded={megaOpen} aria-controls="nav-mega-panel" onClick={() => { setMegaOpen((open) => !open); setInteracted(true); }} className="px-2 py-2 text-left text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]">{name}</button>
+                <button key={name} ref={megaMobileButtonRef} type="button" data-nav-item="true" aria-expanded={megaOpen} aria-controls={`${instanceId}-nav-mega-panel`} onClick={() => { setMegaOpen((open) => !open); setInteracted(true); }} className="px-2 py-2 text-left text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#333333]">{name}</button>
               );
               return inertLink(name, 'px-2 py-2 text-xs text-neutral-900');
             })}
           </nav>
         )}
 
-        {isDropdown && dropdownOpen && (
-          <div id="nav-dropdown-links" className="ml-auto mt-2 w-fit border border-neutral-300 bg-white p-2" aria-label={`${dropdownOn} example links`}>
-            {Array.from({ length: subItemCount }, (_, index) => (
-              <a
-                key={index}
-                ref={index === 0 ? dropdownFirstLinkRef : undefined}
-                href="#example"
-                onClick={(event) => { event.preventDefault(); setActiveName(`Subpage ${index + 1}`); setInteracted(true); }}
-                className="block px-3 py-2 text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]"
-              >Example subpage {index + 1}</a>
-            ))}
-          </div>
-        )}
-
-        {isMega && megaOpen && (
-          <section id="nav-mega-panel" aria-label="Example mega menu panel" className="mt-2 border border-neutral-300 bg-white p-3">
+        {isMega && megaOpen && (!mobile || mobileOpen) && (
+          <section id={`${instanceId}-nav-mega-panel`} aria-label="Example mega menu panel" className="mt-2 rounded-lg border border-neutral-300 bg-white p-3">
             {hasSearch && (
               <label className="mb-3 flex items-center gap-2 border border-neutral-300 px-2 py-1">
                 <Search className="h-4 w-4 text-neutral-700" aria-hidden="true" />
@@ -240,17 +263,14 @@ export function Nav({ props, brandWords, compact, optionId, forCamera }: Preview
               </label>
             )}
             <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${mobile ? 1 : columnCount}, minmax(0, 1fr))` }}>
-              {names.map((name) => inertLink(name, 'px-1 py-2 text-xs text-neutral-900'))}
+              {names.filter((name) => name.toLowerCase().includes(searchValue.trim().toLowerCase())).map((name) => inertLink(name, 'px-1 py-2 text-xs text-neutral-900'))}
             </div>
           </section>
         )}
 
-        {!(isDropdown && dropdownOpen) && !(isMega && megaOpen) && (
-          <div className="mt-3 min-h-14 border border-dashed border-neutral-300 bg-white p-3 text-xs text-neutral-700">
-            <span className="inline-block h-2 w-2 rounded-full bg-[#1F4D3A] motion-safe:animate-pulse" aria-hidden="true" />
-            <span className="ml-2">{activeName ? `Active example link: ${activeName}` : 'Example content area'}</span>
-          </div>
-        )}
+        <div className="mt-3 grid min-h-40 grid-cols-2 items-center gap-3 rounded-lg border border-neutral-200 bg-white p-3 text-xs text-neutral-700">
+          <div><p className="mb-2 text-lg font-semibold text-neutral-900">Explore the website.</p><span>{activeName ? `Active example link: ${activeName}` : 'Example content area'}</span></div><Picture className="h-24" />
+        </div>
         {!interacted && <p className="mt-2 text-[11px] text-neutral-700">Try clicking a link or menu control.</p>}
       </div>
       <p className="text-xs text-neutral-700">Example of this option. Look and style are decided separately.</p>

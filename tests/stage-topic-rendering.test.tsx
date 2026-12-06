@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import website from '@/data/website.json';
 import branding from '@/data/branding.json';
@@ -49,6 +49,20 @@ describe('stage rendering data', () => {
     expect(document.body.textContent).not.toMatch(/[$€£₹]\s?\d/);
   });
 
+  it.each(topics.filter((topic) => topic.kind === 'tradeoff').map((topic) => [topic.topic, topic] as const))(
+    'shows exact independent time, work and cost wording for %s', (_label, topic) => {
+      render(<TradeoffBars options={topic.options} />);
+      for (const option of topic.options) {
+        const card = within(screen.getByRole('article', { name: `Option ${option.id}: ${option.title}` }));
+        expect(card.getByRole('img', { name: /^Overall effort:/ })).toBeInTheDocument();
+        expect(card.getAllByRole('img')).toHaveLength(1);
+        for (const [label, value] of [['Time', option.time], ['Work', option.work], ['Cost', option.cost]]) {
+          expect(card.getByText(label, { selector: 'dt' }).parentElement).toHaveTextContent(value);
+        }
+      }
+    },
+  );
+
   it('uses the camera for a visual option and keeps the intro controls available', () => {
     const topic = topics.find((item) => item.id === 'pages')!;
     const { container } = render(
@@ -59,4 +73,21 @@ describe('stage rendering data', () => {
     expect(screen.getByText('Typical layout, for orientation. This is not your site.')).toBeInTheDocument();
     expect(container.querySelectorAll('[data-region]')).toHaveLength(5);
   });
+
+  it('unlocks the full live form surface after the camera introduction', async () => {
+    const topic = topics.find((item) => item.id === 'contact_form')!;
+    const { container } = render(
+      <OptionContent topic={topic} options={[topic.options[1]]} seenZoom={false} onZoomComplete={() => undefined} />,
+    );
+    const live = container.querySelector<HTMLElement>('[aria-label="Live option example"]')!;
+    expect(live).toHaveAttribute('inert');
+    fireEvent.click(screen.getByRole('button', { name: 'Skip intro' }));
+    expect(live).not.toHaveAttribute('inert');
+    expect(live).toHaveClass('inset-0', 'overflow-y-auto');
+    // The preview registry loads this component with next/dynamic.
+    expect(await within(live).findByLabelText(/^Budget range/, {}, { timeout: 3000 })).toBeInTheDocument();
+    fireEvent.click(within(live).getByRole('button', { name: 'Send' }));
+    expect(within(live).getByText('Name is required.')).toBeInTheDocument();
+  });
+
 });

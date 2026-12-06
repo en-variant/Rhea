@@ -31,20 +31,20 @@ export function ProcessStrip({ topic, options }: ProcessStripProps) {
         const OwnerIcon = owner.Icon;
         const additions = option.process?.adds ?? [];
         return (
-          <div key={option.id} className="space-y-2 border border-neutral-300 bg-white p-3" aria-label={`Option ${option.id}: ${option.title}`}>
+          <div key={option.id} className="@container space-y-2 rounded-xl border border-neutral-300 bg-white p-3" aria-label={`Option ${option.id}: ${option.title}`}>
             <h3 className="text-sm font-semibold text-neutral-900">{option.title}</h3>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2 @sm:grid-cols-3 @xl:grid-cols-6">
               {steps.map(({ name, Icon, explanation }) => {
                 const added = additions.includes(name);
                 const details = `${option.work}. ${topic.whatIsThis}`;
                 const tooltipId = `${topic.id}-${option.id}-${name}-explanation`;
                 return (
                   <div key={name} className="group relative min-w-0" tabIndex={0} aria-describedby={tooltipId}>
-                    <div className={`flex min-h-[92px] flex-col items-center justify-center gap-1 border px-1 py-2 text-center ${added ? 'border-[#1F4D3A] bg-[#E8F0E9]' : 'border-neutral-300 bg-[#f7f5ef]'}`}>
-                      <Icon className="h-4 w-4 text-[#14352A]" aria-hidden="true" />
+                    <div className={`flex min-h-[92px] flex-col items-center justify-center gap-1 border px-1 py-2 text-center ${added ? 'border-[#333333] bg-[#e5e5e5]' : 'border-neutral-300 bg-[#f5f5f5]'}`}>
+                      <Icon className="h-4 w-4 text-[#262626]" aria-hidden="true" />
                       <span className="text-[11px] font-medium text-neutral-900">{name}</span>
                       {added ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#14352A]"><Check className="h-3 w-3" aria-hidden="true" /> + Adds time</span>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#262626]"><Check className="h-3 w-3" aria-hidden="true" /> + Adds time</span>
                       ) : <span className="text-[10px] text-neutral-700">Included</span>}
                       <span className="inline-flex items-center gap-1 text-[9px] text-neutral-700">
                         <OwnerIcon className="h-3 w-3" aria-hidden="true" />

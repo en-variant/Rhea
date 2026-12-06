@@ -48,6 +48,32 @@ describe('navigation option example', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('keeps the sample page present and closes the dropdown after selecting a subpage', () => {
+    render(<Nav props={{ ...baseProps, variant: 'dropdown', dropdownOn: 'Services', subItems: 4 }} compact />);
+    const trigger = screen.getByRole('button', { name: /Services/ });
+    fireEvent.click(trigger);
+    expect(screen.getByText('Explore the website.')).toBeVisible();
+    const subpage = screen.getByRole('link', { name: 'Example subpage 2' });
+    expect(trigger.parentElement).toContainElement(subpage);
+    fireEvent.click(subpage);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('Active example link: Subpage 2')).toBeVisible();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('does not leave submenu links behind when the mobile menu closes', () => {
+    render(<Nav props={{ ...baseProps, variant: 'dropdown', dropdownOn: 'Services', subItems: 4 }} compact />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mobile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation links' }));
+    fireEvent.click(screen.getByRole('button', { name: /Services/ }));
+    expect(screen.getByRole('link', { name: 'Example subpage 1' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close navigation links' }));
+    expect(screen.queryByRole('link', { name: 'Example subpage 1' })).not.toBeInTheDocument();
+    expect(screen.getByText('Explore the website.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation links' }));
+    expect(screen.getByRole('button', { name: /Services/ })).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('closes dropdown when the user clicks outside', () => {
     render(<><Nav props={{ ...baseProps, variant: 'dropdown', dropdownOn: 'Services' }} compact /><button>Outside preview</button></>);
     fireEvent.click(screen.getByRole('button', { name: /Services/ }));
