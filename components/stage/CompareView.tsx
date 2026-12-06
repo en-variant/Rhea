@@ -1,5 +1,6 @@
 'use client';
 
+import { motion, useReducedMotion } from 'framer-motion';
 import type { ChecklistOption, OptionId } from '@/lib/schemas';
 import { differenceHours, formatHours } from '@/lib/cost';
 import { CostPanel } from './CostPanel';
@@ -12,6 +13,7 @@ interface CompareViewProps {
 }
 
 export function CompareView({ options, onUnpin, onChoose }: CompareViewProps) {
+  const reducedMotion = useReducedMotion() ?? false;
   const [first, second] = options;
   const difference = differenceHours(first.typicalHours, second.typicalHours);
   let differenceCopy = 'Typical hours are not available for both options.';
@@ -30,8 +32,17 @@ export function CompareView({ options, onUnpin, onChoose }: CompareViewProps) {
   return (
     <div className="space-y-3" aria-label="Option comparison">
       <div className="grid grid-cols-1 gap-3 min-[1280px]:grid-cols-2">
-        {options.map((option) => (
-          <section key={option.id} className="min-w-0 border border-neutral-300 bg-white p-3" aria-label={`Option ${option.id} comparison`}>
+        {options.map((option, index) => (
+          <motion.section
+            key={option.id}
+            layout
+            layoutId={`stage-option-${option.id}`}
+            initial={{ opacity: 0, x: reducedMotion ? 0 : index === 0 ? -16 : 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.25 }}
+            className="min-w-0 border border-neutral-300 bg-white p-3"
+            aria-label={`Option ${option.id} comparison`}
+          >
             <div className="mb-3 flex items-center justify-between gap-2">
               <h3 className="font-medium text-neutral-900">Option {option.id}</h3>
               <button type="button" onClick={() => onUnpin(option.id)} className="border border-neutral-400 px-2 py-1 text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]">Unpin</button>
@@ -39,7 +50,7 @@ export function CompareView({ options, onUnpin, onChoose }: CompareViewProps) {
             <OptionExample option={option} />
             <CostPanel option={option} />
             <button type="button" onClick={() => onChoose(option)} className="mt-3 border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Choose this</button>
-          </section>
+          </motion.section>
         ))}
       </div>
       <p className="border-t border-neutral-300 pt-3 text-sm text-neutral-900" aria-live="polite">{differenceCopy}</p>

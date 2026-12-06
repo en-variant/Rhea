@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, CircleDashed, Eye, Lightbulb, X } from 'lucide-react';
 import type { ChecklistOption, ChecklistTopic, OptionId } from '@/lib/schemas';
 import { describeOption } from '@/lib/preview/describe';
@@ -11,6 +11,7 @@ import { OptionContent } from './OptionContent';
 import { previewRegistry } from './registry';
 import { CompareView } from './CompareView';
 import { RateControl } from './CostPanel';
+import { DevFPSCounter } from '@/components/anim/DevFPSCounter';
 
 interface OptionStageProps {
   topic: ChecklistTopic;
@@ -117,6 +118,10 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
     : topic.kind === 'visual'
       ? topic.options.filter((option) => option.id === (suggestedOption?.id ?? topic.options[0]?.id))
       : topic.options;
+  const contentKey = stage.mode === 'comparing' && pinned.length === 2
+    ? `compare-${pinned.join('-')}`
+    : visibleOptions.map((option) => option.id).join('-') || 'empty';
+  const initialX = reducedMotion ? 0 : visibleOptions[0]?.id === 'A' ? -16 : 16;
   const announcement = stage.mode === 'comparing' && pinned.length === 2
     ? `Comparing option ${pinned[0]} and option ${pinned[1]}`
     : stage.hoverOptionId
@@ -232,13 +237,23 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
                     <button type="button" onClick={onAcceptSuggestion} className="border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Accept</button>
                   </div>
                 ))}
-                {stage.mode === 'comparing' && pinned.length === 2 && topic.kind === 'visual' ? (
-            <CompareView
-              options={[options[0], options[1]]}
-              onUnpin={unpinOption}
-              onChoose={onChooseOption ? (option) => onChooseOption(option) : () => undefined}
-            />
-                ) : <OptionContent topic={topic} options={options} seenZoom={stage.seenZoom} onZoomComplete={finishZoom} />}
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={contentKey}
+                    initial={{ opacity: 0, x: initialX }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -initialX }}
+                    transition={{ duration: reducedMotion ? 0 : 0.25 }}
+                  >
+                    {stage.mode === 'comparing' && pinned.length === 2 && topic.kind === 'visual' ? (
+                      <CompareView
+                        options={[options[0], options[1]]}
+                        onUnpin={unpinOption}
+                        onChoose={onChooseOption ? (option) => onChooseOption(option) : () => undefined}
+                      />
+                    ) : <OptionContent topic={topic} options={options} seenZoom={stage.seenZoom} onZoomComplete={finishZoom} />}
+                  </motion.div>
+                </AnimatePresence>
                 {options.map((option) => pinned.length === 1 && pinned[0] === option.id && !stage.hoverOptionId && suggestedOption?.id !== option.id && (
                   <button key={`choose-${option.id}`} type="button" onClick={() => onChooseOption?.(option)} className="border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">
                     Choose this
@@ -316,6 +331,7 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
         />
       )}
       <p className="sr-only" aria-live="polite">{announcement}</p>
+      {open && <DevFPSCounter />}
       </motion.aside>
     </>
   );
