@@ -71,7 +71,7 @@ export default function HomePage() {
             onReset={resetFlow}
             onLogout={() => void handleLogout()}
           />
-          <main className="relative z-10 flex-1">
+          <main className="relative z-10 flex-1 overflow-x-hidden">
             {currentStep === 1 && <StepPaste />}
             {currentStep === 2 && <StepReview />}
             {currentStep === 3 && <StepDecide />}

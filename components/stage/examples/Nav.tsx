@@ -15,7 +15,7 @@ function stringProp(props: OptionPreview['props'], key: string, fallback: string
   return typeof value === 'string' ? value : fallback;
 }
 
-export function Nav({ props, brandWords, compact }: PreviewProps) {
+export function Nav({ props, brandWords, compact, optionId }: PreviewProps) {
   const variant = stringProp(props, 'variant', 'simple');
   const itemCount = numberProp(props, 'items', 5);
   const subItemCount = numberProp(props, 'subItems', 4);
@@ -82,20 +82,21 @@ export function Nav({ props, brandWords, compact }: PreviewProps) {
     </a>
   );
 
-  function closeTransient() {
-    setMobileOpen(false);
-    setDropdownOpen(false);
-    setMegaOpen(false);
-  }
-
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key === 'Escape') {
-      if (mobileOpen || dropdownOpen || megaOpen) {
+      if (dropdownOpen || megaOpen || mobileOpen) {
         event.preventDefault();
-        closeTransient();
-        if (dropdownOpen) dropdownButtonRef.current?.focus();
-        else if (megaOpen) (mobile ? megaMobileButtonRef.current : megaButtonRef.current)?.focus();
-        else menuButtonRef.current?.focus();
+        event.stopPropagation();
+        if (dropdownOpen) {
+          setDropdownOpen(false);
+          dropdownButtonRef.current?.focus();
+        } else if (megaOpen) {
+          setMegaOpen(false);
+          (mobile ? megaMobileButtonRef.current : megaButtonRef.current)?.focus();
+        } else {
+          setMobileOpen(false);
+          menuButtonRef.current?.focus();
+        }
       }
     }
     if (event.key === 'ArrowDown' && dropdownOpen) {
@@ -147,7 +148,7 @@ export function Nav({ props, brandWords, compact }: PreviewProps) {
         <header className="flex min-h-12 items-center justify-between gap-3">
           <span className="shrink-0 border border-neutral-300 bg-white px-2 py-1 text-xs text-neutral-700">{brandWords?.siteName ?? 'Example'}</span>
           {!mobile ? (
-            <nav aria-label="Example navigation" className={menuClasses}>
+            <nav aria-label={optionId ? `Option ${optionId} example navigation` : 'Example navigation'} className={menuClasses}>
               {names.map((name, index) => {
                 if (isDropdown && name === dropdownOn) {
                   return (
@@ -198,7 +199,7 @@ export function Nav({ props, brandWords, compact }: PreviewProps) {
         </header>
 
         {mobile && mobileOpen && (
-          <nav id="nav-mobile-links" aria-label="Example mobile navigation" className={menuClasses}>
+          <nav id="nav-mobile-links" aria-label={optionId ? `Option ${optionId} example mobile navigation` : 'Example mobile navigation'} className={menuClasses}>
             {names.map((name, index) => {
               if (isDropdown && name === dropdownOn) return (
                 <button key={name} ref={dropdownButtonRef} type="button" data-nav-item="true" aria-expanded={dropdownOpen} aria-controls="nav-dropdown-links" onClick={toggleDropdown} className="flex items-center justify-between px-2 py-2 text-left text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]">
