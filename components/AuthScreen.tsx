@@ -18,9 +18,15 @@ import { AUTH_NOTES, ERROR_STATES, pickCopy } from '@/lib/copy';
 
 interface AuthScreenProps {
   onSuccess: (user: AuthUser) => void;
+  embedded?: boolean;
+  showWorkspaceSelection?: boolean;
 }
 
-export function AuthScreen({ onSuccess }: AuthScreenProps) {
+export function AuthScreen({
+  onSuccess,
+  embedded = false,
+  showWorkspaceSelection = true,
+}: AuthScreenProps) {
   const prefersReduced = useReducedMotion();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
@@ -68,7 +74,7 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
   }
 
   return (
-    <section className="relative z-10 mx-auto flex w-full max-w-4xl flex-1 items-center justify-center px-4 py-10">
+    <section className={embedded ? 'relative z-10 mx-auto w-full max-w-4xl px-3 py-10 sm:px-6' : 'relative z-10 mx-auto flex w-full max-w-4xl flex-1 items-center justify-center px-4 py-10'}>
       <motion.div
         initial={prefersReduced ? false : { opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
@@ -157,7 +163,7 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
             )}
           </div>
 
-          <div className="mb-5">
+          {showWorkspaceSelection && <div className="mb-5">
             <span className="block text-xs font-medium text-forestDeep mb-1.5">
               Choose your workspace
             </span>
@@ -195,7 +201,7 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
                 <span>Client</span>
               </button>
             </div>
-          </div>
+          </div>}
 
           {role === 'freelancer' ? (
             <div
@@ -204,7 +210,7 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
               className="rounded-2xl border border-forest/15 bg-cream px-4 py-6 text-center sm:px-6"
             >
               <h3 className="font-display text-2xl font-semibold text-forestDeep">
-                Landing Soon
+                Launching Soon
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-forestDeep/80">
                 Freelancer sign-in and account creation are not available yet.

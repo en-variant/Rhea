@@ -43,10 +43,10 @@ describe('AuthScreen workspace availability', () => {
     expect(screen.queryByRole('button', { name: /Freelancer Demo/ })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Freelancer / Team' }));
-    expect(screen.getByRole('heading', { name: 'Landing Soon' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Launching Soon' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Email address')).not.toBeInTheDocument();
 
-    expect(screen.getByRole('heading', { name: 'Landing Soon' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Launching Soon' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Your name')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Register' })).not.toBeInTheDocument();
 
