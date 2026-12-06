@@ -10,6 +10,7 @@ describe('website option preview data', () => {
     for (const topic of topics) {
       expect(topic.whatIsThis.trim()).not.toBe('');
       for (const option of topic.options) {
+        if (!option.typicalHours) throw new Error(`Missing hour range for ${topic.id}/${option.id}`);
         expect(option.typicalHours[0]).toBeGreaterThan(0);
         expect(option.typicalHours[0]).toBeLessThanOrEqual(option.typicalHours[1]);
         expect(option.hoursVerified).toBe(false);

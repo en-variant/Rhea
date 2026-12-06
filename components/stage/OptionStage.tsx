@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, CircleDashed, Eye, Lightbulb, X } from 'lucide-react';
-import type { ChecklistOption, ChecklistTopic, OptionId, RegionId } from '@/lib/schemas';
+import type { ChecklistOption, ChecklistTopic, OptionId } from '@/lib/schemas';
 import { describeOption } from '@/lib/preview/describe';
 import { useRheaStore } from '@/lib/store';
 import { deriveSpec } from '@/lib/preview/deriveSpec';
-import { MiniMap } from './MiniMap';
+import { OptionContent } from './OptionContent';
 import { previewRegistry } from './registry';
 import { CompareView } from './CompareView';
 import { RateControl } from './CostPanel';
@@ -35,7 +35,6 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
       : option.title === suggestedAnswer.value)
     : undefined;
   const finishZoom = useRheaStore((state) => state.finishZoom);
-  const skipZoom = useRheaStore((state) => state.skipZoom);
   const unpinOption = useRheaStore((state) => state.unpinOption);
   const reducedMotion = useReducedMotion() ?? false;
   const stageRef = useRef<HTMLElement>(null);
@@ -47,7 +46,6 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
   const [tab, setTab] = useState<'preview' | 'site'>('preview');
   const pointerStartX = useRef(0);
   const pointerStartWidth = useRef(45);
-  const region = (topic.region ?? 'none') as RegionId | 'none';
   const spec = useMemo(() => analysis ? deriveSpec(analysis, answers) : null, [analysis, answers]);
   const blocks = useMemo(() => spec?.pages.flatMap((page) => page.blocks) ?? [], [spec]);
   const legacyOpen = !ui.sessionTopicIds.length && stage.activeTopicId === topic.id;
@@ -100,8 +98,8 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
   }, [open, smallScreen, viewportHeight]);
 
   useEffect(() => {
-    if (stage.activeTopicId && (region === 'none' || reducedMotion)) finishZoom();
-  }, [finishZoom, reducedMotion, region, stage.activeTopicId]);
+    if (topic.kind !== 'visual') finishZoom();
+  }, [finishZoom, topic.kind, topic.id]);
 
   const pinned = stage.pinned.filter((id): id is OptionId => id !== null);
   const selected = stage.mode === 'comparing' && pinned.length === 2
@@ -111,6 +109,14 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
       : stage.hoverOptionId
         ? [stage.hoverOptionId]
         : pinned.slice(0, 1);
+  const visibleOptions = selected.length
+    ? selected.flatMap((id) => {
+      const option = topic.options.find((item) => item.id === id);
+      return option ? [option] : [];
+    })
+    : topic.kind === 'visual'
+      ? topic.options.filter((option) => option.id === (suggestedOption?.id ?? topic.options[0]?.id))
+      : topic.options;
   const announcement = stage.mode === 'comparing' && pinned.length === 2
     ? `Comparing option ${pinned[0]} and option ${pinned[1]}`
     : stage.hoverOptionId
@@ -216,51 +222,33 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
         <div id="preview-panel" role="tabpanel" aria-labelledby="preview-tab" hidden={tab !== 'preview'}>
-          {region !== 'none' && <MiniMap region={region} seenZoom={stage.seenZoom} onComplete={finishZoom} />}
-          {stage.mode === 'zooming' && region !== 'none' && (
-            <button type="button" onClick={skipZoom} className="mt-2 border border-[#1F4D3A] px-3 py-2 text-xs font-medium text-[#14352A] focus-visible:outline-2 focus-visible:outline-[#14352A]">
-              Skip intro
-            </button>
-          )}
-          <motion.div
-            initial={reducedMotion ? false : { opacity: 0 }}
-            animate={{ opacity: stage.mode === 'zooming' ? 0 : 1 }}
-            transition={reducedMotion ? { duration: 0 } : { duration: 0.25 }}
-            className="mt-4"
-          >
-            <p className="border-l-2 border-neutral-400 bg-white p-3 text-sm text-neutral-800">{topic.whatIsThis || 'This part of the site will be decided with you.'}</p>
-            <div className="mt-3 min-h-36 border border-dashed border-neutral-400 bg-white p-4" aria-label="Option example area">
-          {stage.mode === 'comparing' && pinned.length === 2 && topic.options.find((item) => item.id === pinned[0]) && topic.options.find((item) => item.id === pinned[1]) ? (
+          {visibleOptions.length ? (() => {
+            const options = visibleOptions;
+            return (
+              <div className="space-y-3">
+                {options.map((option) => suggestedOption?.id === option.id && (
+                  <div key={`suggested-${option.id}`} className="flex flex-wrap items-center justify-between gap-2 border border-[#D9A441] bg-[#FFF8E7] p-3 text-sm text-[#14352A]">
+                    <span>Suggested, not yet confirmed</span>
+                    <button type="button" onClick={onAcceptSuggestion} className="border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Accept</button>
+                  </div>
+                ))}
+                {stage.mode === 'comparing' && pinned.length === 2 && topic.kind === 'visual' ? (
             <CompareView
-              options={[topic.options.find((item) => item.id === pinned[0])!, topic.options.find((item) => item.id === pinned[1])!]}
+              options={[options[0], options[1]]}
               onUnpin={unpinOption}
               onChoose={onChooseOption ? (option) => onChooseOption(option) : () => undefined}
             />
-          ) : selected.length ? (
-            <div className={selected.length > 1 ? 'grid gap-3 sm:grid-cols-2' : 'grid gap-3'}>
-              {selected.map((optionId) => {
-                const option = topic.options.find((item) => item.id === optionId);
-                const isSuggested = suggestedOption?.id === optionId;
-                const canChoose = pinned.length === 1 && pinned[0] === optionId && !stage.hoverOptionId;
-                return (
-                  <div key={optionId} className="min-w-0">
-                    {isSuggested && (
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border border-[#D9A441] bg-[#FFF8E7] p-3 text-sm text-[#14352A]">
-                        <span>Suggested, not yet confirmed</span>
-                        <button type="button" onClick={onAcceptSuggestion} className="border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Accept</button>
-                      </div>
-                    )}
-                    <OptionExample option={option} />
-                    {canChoose && option && !isSuggested && (
-                      <button type="button" onClick={() => onChooseOption?.(option)} className="mt-3 border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Choose this</button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ) : <p className="text-sm text-neutral-700">Choose an option to preview an example.</p>}
-            </div>
-          </motion.div>
+                ) : <OptionContent topic={topic} options={options} seenZoom={stage.seenZoom} onZoomComplete={finishZoom} />}
+                {options.map((option) => pinned.length === 1 && pinned[0] === option.id && !stage.hoverOptionId && suggestedOption?.id !== option.id && (
+                  <button key={`choose-${option.id}`} type="button" onClick={() => onChooseOption?.(option)} className="border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">
+                    Choose this
+                  </button>
+                ))}
+              </div>
+            );
+          })() : (
+            <p className="text-sm text-neutral-700">Hover or focus an option to explore its example.</p>
+          )}
           <RateControl />
         </div>
         <div id="site-status-panel" role="tabpanel" aria-labelledby="site-status-tab" hidden={tab !== 'site'}>
@@ -338,24 +326,18 @@ export function OptionExample({ option }: { option: ChecklistOption | undefined 
   const preview = option.preview;
   const Example = preview ? previewRegistry[preview.component] : null;
   const effortLabels = ['low', 'medium', 'high'] as const;
-  const [minimum, maximum] = option.typicalHours ?? [0, 0];
   return (
-    <section className="min-w-0 space-y-3" aria-label={
-      preview ? `Example for Option ${option.id}: ${describeOption(preview)}` : `Example for Option ${option.id}`
-    }>
-      {preview && Example ? <Example props={preview.props} compact /> : (
-        <div className="flex min-h-24 flex-col justify-between border border-neutral-300 bg-[#f7f5ef] p-3 text-sm text-neutral-800">
-          <span>Example for Option {option.id}</span>
-          <span className="flex items-center gap-1 text-xs"><CircleDashed className="h-3 w-3" aria-hidden="true" /> Example only</span>
-        </div>
+    <section className="min-w-0 space-y-3" aria-label={`Option ${option.id}: ${option.title}`}>
+      {preview && Example ? <Example props={preview.props} compact optionId={option.id} /> : (
+        <p className="border border-neutral-300 bg-[#f7f5ef] p-3 text-sm text-neutral-800">{option.work}</p>
       )}
       {preview && <p className="text-sm text-neutral-800">{describeOption(preview)}</p>}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-800">
-        <span className="inline-flex items-center gap-2" aria-label={`Effort: ${effortLabels[option.effort - 1] ?? 'not set'}`}>
+        <span className="inline-flex items-center gap-2" aria-label={`Effort: ${effortLabels[option.effort - 1]}`}>
           <span className="flex gap-1" aria-hidden="true">{[1, 2, 3].map((dot) => <span key={dot} className={`h-2 w-2 rounded-full ${dot <= option.effort ? 'bg-[#14352A]' : 'border border-neutral-500'}`} />)}</span>
-          Effort: {effortLabels[option.effort - 1] ?? 'not set'}
+          Effort: {effortLabels[option.effort - 1]}
         </span>
-        {option.typicalHours && <span>Typical {minimum} to {maximum} hours</span>}
+        {option.typicalHours && <span>Typical {option.typicalHours[0]} to {option.typicalHours[1]} hours</span>}
         {option.hoursVerified === false && <span className="border border-[#D9A441] bg-[#FFF8E7] px-2 py-1 font-medium text-[#14352A]">Draft estimate</span>}
       </div>
     </section>

@@ -23,7 +23,7 @@
         "id": "A",
         "title": "One scrolling page",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "A single long page with its sections arranged vertically.",
         "cost": "Not priced",
         "preview": {
           "component": "pageTabs",
@@ -43,7 +43,7 @@
         "id": "B",
         "title": "Five pages",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "Five distinct pages, each with a place in the navigation.",
         "cost": "Not priced",
         "preview": {
           "component": "pageTabs",
@@ -63,7 +63,7 @@
         "id": "C",
         "title": "Eight or more pages with sub-pages",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "A deeper page structure with sub-pages grouped under main pages.",
         "cost": "Not priced",
         "preview": {
           "component": "pageTabs",
@@ -81,9 +81,10 @@
       }
     ],
     "recommended": "A",
-    "verified": true,
-    "region": "header",
-    "whatIsThis": "This is how the website content is divided into pages."
+    "verified": false,
+    "region": "content",
+    "whatIsThis": "This is how the website content is divided into pages.",
+    "kind": "visual"
   },
   {
     "id": "menu",
@@ -108,7 +109,7 @@
         "id": "A",
         "title": "Simple navigation",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "Five straightforward links in a compact navigation row.",
         "cost": "Not priced",
         "preview": {
           "component": "nav",
@@ -129,7 +130,7 @@
         "id": "B",
         "title": "Navigation with a dropdown",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "A navigation menu with a dropdown under Services.",
         "cost": "Not priced",
         "preview": {
           "component": "nav",
@@ -151,7 +152,7 @@
         "id": "C",
         "title": "Mega menu",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "A wider menu grouping links into columns with search.",
         "cost": "Not priced",
         "preview": {
           "component": "nav",
@@ -171,9 +172,10 @@
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "header",
-    "whatIsThis": "This is the set of links that helps visitors move around your website."
+    "whatIsThis": "This is the set of links that helps visitors move around your website.",
+    "kind": "visual"
   },
   {
     "id": "contact_form",
@@ -202,7 +204,7 @@
         "id": "A",
         "title": "Basic contact form",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "A short form collecting a name, email, and message.",
         "cost": "Not priced",
         "preview": {
           "component": "form",
@@ -226,7 +228,7 @@
         "id": "B",
         "title": "Detailed contact form",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "A longer form with service and budget fields plus validation.",
         "cost": "Not priced",
         "preview": {
           "component": "form",
@@ -252,9 +254,10 @@
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "form",
-    "whatIsThis": "This is the form visitors use to send you a message."
+    "whatIsThis": "This is the form visitors use to send you a message.",
+    "kind": "visual"
   },
   {
     "id": "deadline",
@@ -304,9 +307,10 @@
       }
     ],
     "recommended": "B",
-    "verified": true,
+    "verified": false,
     "region": "none",
-    "whatIsThis": "This covers timeline and deadline for the website project."
+    "whatIsThis": "This covers timeline and deadline for the website project.",
+    "kind": "tradeoff"
   },
   {
     "id": "content_provider",
@@ -339,7 +343,14 @@
           1,
           3
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Content"
+          ],
+          "owner": "client",
+          "waitsOn": "client"
+        }
       },
       {
         "id": "B",
@@ -352,13 +363,22 @@
           3,
           6
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Content",
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": "client"
+        }
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "none",
-    "whatIsThis": "This covers who provides the text for the website project."
+    "whatIsThis": "This covers who provides the text for the website project.",
+    "kind": "process"
   },
   {
     "id": "media_provider",
@@ -391,7 +411,14 @@
           1,
           3
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Content"
+          ],
+          "owner": "client",
+          "waitsOn": "client"
+        }
       },
       {
         "id": "B",
@@ -404,13 +431,22 @@
           3,
           6
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Content",
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": "client"
+        }
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "none",
-    "whatIsThis": "This covers who provides images and logo for the website project."
+    "whatIsThis": "This covers who provides images and logo for the website project.",
+    "kind": "process"
   },
   {
     "id": "budget",
@@ -455,9 +491,10 @@
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "none",
-    "whatIsThis": "This covers budget range for the website project."
+    "whatIsThis": "This covers budget range for the website project.",
+    "kind": "tradeoff"
   },
   {
     "id": "visual_style",
@@ -491,7 +528,14 @@
           1,
           3
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Design"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
@@ -504,13 +548,21 @@
           3,
           6
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Design"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "none",
-    "whatIsThis": "This covers visual style for the website project."
+    "whatIsThis": "This covers visual style for the website project.",
+    "kind": "tradeoff"
   },
   {
     "id": "domain_hosting",
@@ -542,7 +594,15 @@
           1,
           3
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Build",
+            "Launch"
+          ],
+          "owner": "client",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
@@ -555,13 +615,22 @@
           3,
           6
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Build",
+            "Launch"
+          ],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "none",
-    "whatIsThis": "This covers domain and hosting for the website project."
+    "whatIsThis": "This covers domain and hosting for the website project.",
+    "kind": "process"
   },
   {
     "id": "cms_editing",
@@ -596,7 +665,12 @@
           1,
           3
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
@@ -609,13 +683,22 @@
           3,
           6
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Build",
+            "Review"
+          ],
+          "owner": "client",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "none",
-    "whatIsThis": "This covers content editing after launch for the website project."
+    "whatIsThis": "This covers content editing after launch for the website project.",
+    "kind": "process"
   },
   {
     "id": "payments_shop",
@@ -647,7 +730,7 @@
         "id": "A",
         "title": "No shop",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "A product catalogue where visitors can request details.",
         "cost": "Not priced",
         "preview": {
           "component": "shop",
@@ -667,7 +750,7 @@
         "id": "B",
         "title": "Catalogue without payments",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "A product catalogue with a demo checkout flow.",
         "cost": "Not priced",
         "preview": {
           "component": "shop",
@@ -688,7 +771,7 @@
         "id": "C",
         "title": "Full cart and checkout",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "Full cart and checkout",
         "cost": "Not priced",
         "preview": {
           "component": "shop",
@@ -707,9 +790,10 @@
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "content",
-    "whatIsThis": "This is the product catalogue and any buying or checkout flow."
+    "whatIsThis": "This is the product catalogue and any buying or checkout flow.",
+    "kind": "visual"
   },
   {
     "id": "languages",
@@ -741,7 +825,15 @@
           1,
           3
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Content",
+            "Build"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
@@ -754,13 +846,23 @@
           3,
           6
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Content",
+            "Build",
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "none",
-    "whatIsThis": "This covers languages for the website project."
+    "whatIsThis": "This covers languages for the website project.",
+    "kind": "process"
   },
   {
     "id": "mobile_responsive",
@@ -791,7 +893,12 @@
           1,
           3
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
@@ -804,13 +911,23 @@
           3,
           6
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Design",
+            "Build",
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "none",
-    "whatIsThis": "This covers mobile responsiveness for the website project."
+    "whatIsThis": "This covers mobile responsiveness for the website project.",
+    "kind": "process"
   },
   {
     "id": "revisions",
@@ -838,7 +955,14 @@
           1,
           3
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
@@ -851,13 +975,22 @@
           3,
           6
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Review",
+            "Design"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "none",
-    "whatIsThis": "This covers revision rounds for the website project."
+    "whatIsThis": "This covers revision rounds for the website project.",
+    "kind": "process"
   },
   {
     "id": "blog",
@@ -883,7 +1016,7 @@
         "id": "A",
         "title": "No blog",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "A simple list of posts with clear reading links.",
         "cost": "Not priced",
         "preview": {
           "component": "blog",
@@ -902,7 +1035,7 @@
         "id": "B",
         "title": "Simple list of posts",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "Posts grouped by category with filtering controls.",
         "cost": "Not priced",
         "preview": {
           "component": "blog",
@@ -922,7 +1055,7 @@
         "id": "C",
         "title": "Categories and search",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "Categories and search",
         "cost": "Not priced",
         "preview": {
           "component": "blog",
@@ -942,9 +1075,10 @@
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "content",
-    "whatIsThis": "This is an area for publishing and browsing articles."
+    "whatIsThis": "This is an area for publishing and browsing articles.",
+    "kind": "visual"
   },
   {
     "id": "seo",
@@ -976,7 +1110,12 @@
           1,
           3
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
@@ -989,13 +1128,22 @@
           3,
           6
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Build",
+            "Launch"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "none",
-    "whatIsThis": "This covers search visibility (seo) for the website project."
+    "whatIsThis": "This covers search visibility (seo) for the website project.",
+    "kind": "process"
   },
   {
     "id": "integrations",
@@ -1030,7 +1178,12 @@
           1,
           3
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
@@ -1043,13 +1196,22 @@
           3,
           6
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Build",
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "none",
-    "whatIsThis": "This covers integrations (maps, social, analytics) for the website project."
+    "whatIsThis": "This covers integrations (maps, social, analytics) for the website project.",
+    "kind": "process"
   },
   {
     "id": "maintenance",
@@ -1081,7 +1243,12 @@
           1,
           3
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
@@ -1094,13 +1261,22 @@
           3,
           6
         ],
-        "hoursVerified": false
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Launch",
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true,
+    "verified": false,
     "region": "none",
-    "whatIsThis": "This covers maintenance after launch for the website project."
+    "whatIsThis": "This covers maintenance after launch for the website project.",
+    "kind": "process"
   },
   {
     "id": "hero",
@@ -1121,7 +1297,7 @@
         "id": "A",
         "title": "Text and button",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "A text-led introduction with a clear action button.",
         "cost": "Not priced",
         "preview": {
           "component": "hero",
@@ -1141,7 +1317,7 @@
         "id": "B",
         "title": "Image with headline and button",
         "time": "Draft estimate",
-        "work": "Example only",
+        "work": "An introduction paired with a large image area and action button.",
         "cost": "Not priced",
         "preview": {
           "component": "hero",
@@ -1159,6 +1335,7 @@
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "kind": "visual"
   }
 ]

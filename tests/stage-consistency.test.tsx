@@ -19,7 +19,7 @@ describe('rendered examples match checklist props', () => {
     const summary = describeOption(preview);
     const { container } = render(<OptionExample option={option} />);
     expect(await screen.findByText(summary)).toBeInTheDocument();
-    const example = container.querySelector('[aria-label^="Example for Option"]');
+    const example = container.querySelector('[aria-label^="Option "]');
     expect(example).not.toBeNull();
 
     switch (preview.component) {

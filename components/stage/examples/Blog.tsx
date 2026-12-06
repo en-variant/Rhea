@@ -10,7 +10,7 @@ const samplePosts = [
   { id: 3, category: 'Example category 3' },
 ];
 
-export function Blog({ props, compact }: PreviewProps) {
+export function Blog({ props, compact, forCamera }: PreviewProps) {
   const variant = typeof props.variant === 'string' ? props.variant : 'list';
   const [activePost, setActivePost] = useState<number | null>(null);
   const [category, setCategory] = useState('All examples');
@@ -23,13 +23,13 @@ export function Blog({ props, compact }: PreviewProps) {
   }), [category, count, search]);
 
   if (variant === 'none') return (
-    <ExampleShell compact={compact}>
+    <ExampleShell compact={compact} forCamera={forCamera}>
       <div className="border border-dashed border-neutral-400 bg-white p-5 text-sm text-neutral-800">No blog</div>
     </ExampleShell>
   );
 
   return (
-    <ExampleShell compact={compact}>
+    <ExampleShell compact={compact} forCamera={forCamera}>
       {activePost !== null ? (
         <article className="space-y-3 border border-neutral-300 bg-white p-4" aria-label={`Example post ${activePost}`}>
           <button type="button" onClick={() => setActivePost(null)} className="border border-neutral-400 px-2 py-1 text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]">Back to examples</button>

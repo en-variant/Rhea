@@ -15,7 +15,7 @@ function stringProp(props: OptionPreview['props'], key: string, fallback: string
   return typeof value === 'string' ? value : fallback;
 }
 
-export function Nav({ props, brandWords, compact, optionId }: PreviewProps) {
+export function Nav({ props, brandWords, compact, optionId, forCamera }: PreviewProps) {
   const variant = stringProp(props, 'variant', 'simple');
   const itemCount = numberProp(props, 'items', 5);
   const subItemCount = numberProp(props, 'subItems', 4);
@@ -118,26 +118,28 @@ export function Nav({ props, brandWords, compact, optionId }: PreviewProps) {
 
   return (
     <div ref={rootRef} className="space-y-2">
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="text-neutral-700">Preview width</span>
-        <div className="flex gap-1" role="group" aria-label="Preview width">
-          {(['Desktop', 'Mobile'] as const).map((label) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={label === 'Mobile' ? mobileSwitch : !mobileSwitch}
-              onClick={() => {
-                setMobileSwitch(label === 'Mobile');
-                setMobileOpen(false);
-                setInteracted(true);
-              }}
-              className={`border px-2 py-1 focus-visible:outline-2 focus-visible:outline-[#1F4D3A] ${mobileSwitch === (label === 'Mobile') ? 'border-[#1F4D3A] bg-[#EEF4EF]' : 'border-neutral-300 bg-white'}`}
-            >
-              {label}
-            </button>
-          ))}
+      {!forCamera && (
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="text-neutral-700">Preview width</span>
+          <div className="flex gap-1" role="group" aria-label="Preview width">
+            {(['Desktop', 'Mobile'] as const).map((label) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={label === 'Mobile' ? mobileSwitch : !mobileSwitch}
+                onClick={() => {
+                  setMobileSwitch(label === 'Mobile');
+                  setMobileOpen(false);
+                  setInteracted(true);
+                }}
+                className={`border px-2 py-1 focus-visible:outline-2 focus-visible:outline-[#1F4D3A] ${mobileSwitch === (label === 'Mobile') ? 'border-[#1F4D3A] bg-[#EEF4EF]' : 'border-neutral-300 bg-white'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       <div
         ref={containerRef}
         className="@container/nav-example relative max-w-full border border-neutral-300 bg-[#f7f5ef] p-3"

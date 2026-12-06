@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import type { PreviewProps } from './types';
 import { ExampleShell } from './ExampleShell';
 
-export function PageTabs({ props, brandWords, compact }: PreviewProps) {
+export function PageTabs({ props, brandWords, compact, forCamera }: PreviewProps) {
   const countValue = typeof props.count === 'number' ? props.count : 1;
   const count = Math.max(1, Math.min(20, Math.floor(countValue)));
   const names = useMemo(() => Array.from({ length: count }, (_, index) => {
@@ -16,7 +16,7 @@ export function PageTabs({ props, brandWords, compact }: PreviewProps) {
   const subpages = props.variant === 'subpages';
 
   return (
-    <ExampleShell compact={compact}>
+    <ExampleShell compact={compact} forCamera={forCamera}>
       <div>
         <p className="mb-2 text-xs text-neutral-700">{customName ? 'Names from your quoted request' : 'Example names'}</p>
         {subpages && (

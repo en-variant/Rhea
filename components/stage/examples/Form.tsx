@@ -14,7 +14,7 @@ function validate(field: string, value: string): string {
   return '';
 }
 
-export function Form({ props, compact }: PreviewProps) {
+export function Form({ props, compact, forCamera }: PreviewProps) {
   const fields = Array.isArray(props.fields) ? props.fields.filter((field): field is string => typeof field === 'string') : [];
   const [values, setValues] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -43,7 +43,7 @@ export function Form({ props, compact }: PreviewProps) {
   }
 
   return (
-    <ExampleShell compact={compact}>
+    <ExampleShell compact={compact} forCamera={forCamera}>
       <form noValidate onSubmit={submit} className="space-y-3" aria-label={`${String(props.variant ?? 'Example')} contact form example`}>
         {fields.map((field) => {
           const label = labels[field] ?? field;

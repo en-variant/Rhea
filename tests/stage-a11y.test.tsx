@@ -8,7 +8,7 @@ import { useRheaStore, type OptionStageState } from '@/lib/store';
 import { OptionStage } from '@/components/stage/OptionStage';
 
 const topic: ChecklistTopic = {
-  id: 'menu', topic: 'Navigation menu', whatIsThis: 'This is the set of links that helps people move around.', region: 'header', priority: 1,
+  id: 'menu', topic: 'Navigation menu', whatIsThis: 'This is the set of links that helps people move around.', region: 'header', kind: 'visual', priority: 1,
   patterns: [], negations: [], question: 'Which menu?', whyItMatters: 'It helps visitors move around.',
   options: [
     { id: 'A', title: 'Simple', time: 'Draft estimate', work: 'Example only', cost: 'Not priced', effort: 1, typicalHours: [1, 3], hoursVerified: false, preview: { component: 'nav', props: { variant: 'simple', items: 5, dropdown: false } } },

@@ -42,10 +42,17 @@ export interface ChecklistOption {
   work: string;
   cost: string;
   preview?: OptionPreview;
+  process?: {
+    adds?: string[];
+    owner?: 'client' | 'freelancer' | 'both';
+    waitsOn?: 'client' | 'freelancer' | null;
+  };
   effort: 1 | 2 | 3;
   typicalHours: [number, number];
   hoursVerified: boolean;
 }
+
+export type ChecklistKind = 'visual' | 'process' | 'tradeoff';
 
 export interface ChecklistTopic {
   id: string;
@@ -58,6 +65,7 @@ export interface ChecklistTopic {
   question: string;
   whyItMatters: string;
   options: ChecklistOption[];
+  kind: ChecklistKind;
   recommended: OptionId;
   verified: boolean; // Vishal flips to true after review
 }
@@ -76,6 +84,11 @@ export const ChecklistOptionSchema = z.object({
   work: z.string(),
   cost: z.string(),
   preview: OptionPreviewSchema.optional(),
+  process: z.object({
+    adds: z.array(z.enum(['Brief', 'Content', 'Design', 'Build', 'Review', 'Launch'])).optional(),
+    owner: z.enum(['client', 'freelancer', 'both']).optional(),
+    waitsOn: z.enum(['client', 'freelancer']).nullable().optional(),
+  }).optional(),
   effort: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   typicalHours: z.tuple([z.number().positive(), z.number().positive()]).refine(([min, max]) => min <= max),
   hoursVerified: z.boolean(),
@@ -91,6 +104,7 @@ export const ChecklistTopicSchema = z.object({
   question: z.string(),
   whyItMatters: z.string(),
   options: z.array(ChecklistOptionSchema).min(1),
+  kind: z.enum(['visual', 'process', 'tradeoff']),
   recommended: z.enum(['A', 'B', 'C']),
   verified: z.boolean(),
 }).superRefine((topic, context) => {
