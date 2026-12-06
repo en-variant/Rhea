@@ -149,7 +149,11 @@ test('records an open, resize, close, and reopen walkthrough', async ({ browser 
     test.setTimeout(60_000);
     const context = await browser.newContext({
       viewport: { width: 1280, height: 720 },
-      recordVideo: { dir: testInfo.outputPath('decide-layout-video') },
+      deviceScaleFactor: 1.5,
+      recordVideo: {
+        dir: testInfo.outputPath('decide-layout-video'),
+        size: { width: 1920, height: 1080 },
+      },
     });
     const page = await context.newPage();
     await openDecide(page);
