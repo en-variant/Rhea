@@ -6,6 +6,7 @@
   --color-cream: #F7F1E3;
   --color-creamSoft: #EFE6D0;
   --color-coral: #FF6F59;
+  --color-coralText: #B8432F;
   --color-gold: #D9A441;
 
   --font-display: var(--font-fraunces), Georgia, serif;
@@ -20,6 +21,33 @@
     background-color: #F7F1E3;
     color: #14352A;
     font-family: var(--font-sans);
+  }
+}
+
+.decide-workspace {
+  --stage-w: 45%;
+}
+
+.decide-question-panel {
+  scrollbar-gutter: stable;
+}
+
+.decide-stage-panel[data-stage-open="false"] {
+  pointer-events: none;
+}
+
+.decide-stage-resize {
+  background: transparent;
+}
+
+.decide-stage-resize:hover,
+.decide-stage-resize:focus-visible {
+  background: rgba(20, 53, 42, 0.12);
+}
+
+@media (min-width: 1100px) {
+  .decide-stage-open .decide-question-panel {
+    padding-right: var(--stage-w);
   }
 }
 

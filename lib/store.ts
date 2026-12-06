@@ -26,6 +26,14 @@ export interface OptionStageState {
   seenZoom: boolean;
 }
 
+export interface DecideUiState {
+  stageWidthPercent: number;
+  stageOpen: boolean;
+  stageDismissed: boolean;
+  sessionTopicIds: string[];
+  deferredTopicIds: string[];
+}
+
 interface RheaState {
   user: AuthUser | null;
   authChecked: boolean;
@@ -42,6 +50,7 @@ interface RheaState {
   activeTopicId: string | null;
   previewOption: { topicId: string; optionId: OptionId } | null;
   stage: OptionStageState;
+  ui: DecideUiState;
   rate: FreelancerRate | null;
 
   setUser: (user: AuthUser | null) => void;
@@ -65,6 +74,12 @@ interface RheaState {
   hoverOption: (optionId: OptionId | null) => void;
   pinOption: (optionId: OptionId) => void;
   unpinOption: (optionId: OptionId) => void;
+  setStageWidthPercent: (percent: number) => void;
+  openDecideStage: () => void;
+  closeDecideStage: () => void;
+  startDecisionSession: (topicIds: string[]) => void;
+  deferDecisionTopic: (topicId: string) => void;
+  resolveDeferredDecisionTopic: (topicId: string) => void;
   finishZoom: () => void;
   skipZoom: () => void;
   clear: () => void;
@@ -89,6 +104,7 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
   activeTopicId: null,
   previewOption: null,
   stage: { activeTopicId: null, mode: 'idle', hoverOptionId: null, pinned: [null, null], seenZoom: false },
+  ui: { stageWidthPercent: 45, stageOpen: false, stageDismissed: false, sessionTopicIds: [], deferredTopicIds: [] },
   rate: null,
 
   setUser: (user) => set({ user }),
@@ -108,6 +124,7 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
       activeTopicId: null,
       previewOption: null,
       currentStep: 2,
+      ui: { ...get().ui, stageOpen: false, stageDismissed: false, sessionTopicIds: [], deferredTopicIds: [] },
     });
     return analysis;
   },
@@ -190,6 +207,41 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     return { stage: { ...state.stage, pinned, mode: pinned[0] && pinned[1] ? 'comparing' : 'explaining' } };
   }),
 
+  setStageWidthPercent: (percent) =>
+    set((state) => ({
+      ui: { ...state.ui, stageWidthPercent: Number.isFinite(percent) ? Math.min(60, Math.max(28, percent)) : 45 },
+    })),
+
+  openDecideStage: () =>
+    set((state) => ({
+      ui: { ...state.ui, stageOpen: true },
+    })),
+
+  closeDecideStage: () =>
+    set((state) => ({
+      ui: { ...state.ui, stageOpen: false, stageDismissed: true },
+    })),
+
+  startDecisionSession: (sessionTopicIds) =>
+    set((state) => state.ui.sessionTopicIds.length
+      ? state
+      : { ui: { ...state.ui, sessionTopicIds, deferredTopicIds: [] } }),
+
+  deferDecisionTopic: (topicId) =>
+    set((state) => ({
+      ui: {
+        ...state.ui,
+        deferredTopicIds: state.ui.deferredTopicIds.includes(topicId)
+          ? state.ui.deferredTopicIds
+          : [...state.ui.deferredTopicIds, topicId],
+      },
+    })),
+
+  resolveDeferredDecisionTopic: (topicId) =>
+    set((state) => ({
+      ui: { ...state.ui, deferredTopicIds: state.ui.deferredTopicIds.filter((id) => id !== topicId) },
+    })),
+
   finishZoom: () => set((state) => ({ stage: { ...state.stage, mode: 'explaining', seenZoom: true } })),
   skipZoom: () => set((state) => ({ stage: { ...state.stage, mode: 'explaining', seenZoom: true } })),
   clear: () => set((state) => ({
@@ -203,7 +255,7 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
   clearRate: () => set({ rate: null }),
 
   resetFlow: () =>
-    set({
+    set((state) => ({
       text: '',
       analysis: null,
       answers: [],
@@ -216,7 +268,8 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
       activeTopicId: null,
       previewOption: null,
       stage: { activeTopicId: null, mode: 'idle', hoverOptionId: null, pinned: [null, null], seenZoom: false },
-    }),
+      ui: { ...state.ui, stageOpen: false, stageDismissed: false, sessionTopicIds: [], deferredTopicIds: [] },
+    })),
 }), {
   name: 'rhea-workflow-v1',
   version: 1,
@@ -228,7 +281,21 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     currentStep: state.currentStep,
     changeRequests: state.changeRequests,
     boardLog: state.boardLog,
+    ui: {
+      stageWidthPercent: state.ui.stageWidthPercent,
+      stageDismissed: state.ui.stageDismissed,
+      sessionTopicIds: state.ui.sessionTopicIds,
+      deferredTopicIds: state.ui.deferredTopicIds,
+    },
   }),
+  merge: (persistedState, currentState) => {
+    const persisted = persistedState as Partial<RheaState>;
+    return {
+      ...currentState,
+      ...persisted,
+      ui: { ...currentState.ui, ...persisted.ui, stageOpen: false },
+    };
+  },
   onRehydrateStorage: () => (state) => {
     if (state?.text) {
       state.analysis = analyze(state.text, state.projectType);
