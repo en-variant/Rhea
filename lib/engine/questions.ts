@@ -17,7 +17,7 @@ export function getQuestion(item: Item, projectType: ProjectType): Question | nu
     topicId: topic.id,
     text: topic.question,
     whyItMatters: topic.whyItMatters,
-    options: topic.options,
-    recommended: topic.recommended,
+    options: topic.options.slice(0, 2),
+    recommended: topic.recommended === 'C' ? 'A' : topic.recommended,
   };
 }

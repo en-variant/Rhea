@@ -50,7 +50,9 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
   const spec = useMemo(() => analysis ? deriveSpec(analysis, answers) : null, [analysis, answers]);
   const blocks = useMemo(() => spec?.pages.flatMap((page) => page.blocks) ?? [], [spec]);
   const legacyOpen = !ui.sessionTopicIds.length && stage.activeTopicId === topic.id;
-  const open = ui.stageOpen || legacyOpen;
+  // The legacy topic state can remain populated after dismissing the stage.
+  // Respect the explicit dismissal until another action opens it again.
+  const open = ui.stageOpen || (legacyOpen && !ui.stageDismissed);
   const width = ui.stageWidthPercent;
   const maxWidth = 60;
 

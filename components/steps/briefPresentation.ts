@@ -59,6 +59,11 @@ export function presentBrief(
   });
   const base = buildBrief({ ...analysis, items: safeItems }, safeAnswers);
   const sections = base.sections.map((section): PresentedSection => {
+    const sourceItem = itemsByTopic.get(section.topicId);
+    const verifiedOriginal = sourceItem?.label === 'confirmed'
+      ? verifiedQuote(analysis.text, sourceItem)?.text
+      : undefined;
+    if (verifiedOriginal && section.source === 'client-quote') section.value = verifiedOriginal;
     const hasOverride = Object.prototype.hasOwnProperty.call(editedValues, section.topicId);
     const editorValue = hasOverride ? editedValues[section.topicId] : section.value ?? TO_BE_CONFIRMED;
     const hasDraft = hasOverride && normalized(editorValue) !== normalized(section.value);
