@@ -27,11 +27,18 @@ export async function POST(request: Request) {
     }
 
     const { email, name, role } = parsed.data;
+    if (role === 'freelancer') {
+      return NextResponse.json(
+        { error: 'Landing Soon. Freelancer sign-in and sign-up are not available yet.' },
+        { status: 403 }
+      );
+    }
+
     const normalizedEmail = email.toLowerCase();
     const user: AuthUser = {
       email: normalizedEmail,
       name: deriveDisplayName(normalizedEmail, name),
-      role: role ?? (normalizedEmail.includes('client') ? 'client' : 'freelancer'),
+      role: role ?? 'client',
     };
 
     const token = createSessionToken(user);

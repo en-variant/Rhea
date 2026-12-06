@@ -75,6 +75,33 @@
     0 10px 28px -12px rgba(20, 53, 42, 0.14);
 }
 
+.signout-dialog::backdrop {
+  background: rgba(20, 53, 42, 0.58);
+  backdrop-filter: blur(3px);
+  animation: signout-backdrop-in 180ms ease-out;
+}
+
+.signout-dialog[open] .signout-dialog__panel {
+  animation: signout-dialog-in 180ms ease-out;
+}
+
+@keyframes signout-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes signout-dialog-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signout-dialog::backdrop,
+  .signout-dialog[open] .signout-dialog__panel {
+    animation: none;
+  }
+}
+
 .background-media-scope {
   position: relative;
   isolation: isolate;

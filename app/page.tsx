@@ -46,7 +46,10 @@ export default function HomePage() {
   }, [setUser, setAuthChecked]);
 
   async function handleLogout() {
-    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+    const response = await fetch('/api/auth/logout', { method: 'POST' });
+    if (!response.ok) {
+      throw new Error('Sign out request failed.');
+    }
     setUser(null);
     resetFlow();
   }
@@ -72,7 +75,7 @@ export default function HomePage() {
             canReset={analysis !== null || text.length > 0 || projectType !== 'website'}
             onSelectStep={setCurrentStep}
             onReset={resetFlow}
-            onLogout={() => void handleLogout()}
+            onLogout={handleLogout}
           />
           <main className={currentStep === 3 ? 'relative z-10 min-h-0 overflow-hidden' : 'relative z-10 flex-1 overflow-x-hidden'}>
             {currentStep === 1 && <StepPaste />}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { BookOpen, LogOut, RotateCcw } from 'lucide-react';
 import { ProgressPath } from '@/components/steps/ProgressPath';
 import type { AuthUser } from '@/lib/auth';
@@ -12,7 +13,7 @@ interface AppHeaderProps {
   canReset: boolean;
   onSelectStep: (step: WorkflowStep) => void;
   onReset: () => void;
-  onLogout: () => void;
+  onLogout: () => Promise<void>;
 }
 
 export function AppHeader({
@@ -24,6 +25,35 @@ export function AppHeader({
   onReset,
   onLogout,
 }: AppHeaderProps) {
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (logoutDialogOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!logoutDialogOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [logoutDialogOpen]);
+
+  async function confirmLogout() {
+    setLogoutError(null);
+    setLoggingOut(true);
+    try {
+      await onLogout();
+      setLogoutDialogOpen(false);
+    } catch {
+      setLogoutError('Could not sign out. Please try again.');
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
   return (
     <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl flex-wrap md:flex-nowrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:py-3">
@@ -72,7 +102,10 @@ export function AppHeader({
 
           <button
             type="button"
-            onClick={onLogout}
+            onClick={() => {
+              setLogoutError(null);
+              setLogoutDialogOpen(true);
+            }}
             className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:border-coral hover:text-coralInk transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
@@ -80,6 +113,58 @@ export function AppHeader({
           </button>
         </div>
       </div>
+
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="signout-title"
+        aria-describedby="signout-description"
+        aria-busy={loggingOut}
+        className="signout-dialog m-auto w-[calc(100%-2rem)] max-w-md border-0 bg-transparent p-0 text-forestDeep"
+        onCancel={(event) => {
+          event.preventDefault();
+          if (!loggingOut) setLogoutDialogOpen(false);
+        }}
+      >
+        <div className="signout-dialog__panel paper-card rounded-3xl border border-forest/15 bg-creamSoft p-6 shadow-2xl sm:p-8">
+          <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl bg-coral/15 text-coralInk">
+            <LogOut className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <h2
+            id="signout-title"
+            className="font-display text-2xl font-semibold tracking-tight text-forestDeep"
+          >
+            Are you sure you want to sign out?
+          </h2>
+          <p id="signout-description" className="mt-2 text-sm leading-relaxed text-forestDeep/80">
+            You can sign back in to continue working in your Rhea notebook.
+          </p>
+          {logoutError && (
+            <p role="alert" className="mt-4 rounded-xl border border-coral/40 bg-coral/15 px-3.5 py-2 text-sm text-forestDeep">
+              {logoutError}
+            </p>
+          )}
+          <div className="mt-7 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              autoFocus
+              disabled={loggingOut}
+              onClick={() => setLogoutDialogOpen(false)}
+              className="rounded-xl border border-forest/20 bg-cream px-4 py-2.5 text-sm font-medium text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={loggingOut}
+              onClick={() => void confirmLogout()}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-coralInk px-4 py-2.5 text-sm font-medium text-cream transition-colors hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              {loggingOut ? 'Signing out…' : 'Sign out'}
+            </button>
+          </div>
+        </div>
+      </dialog>
     </header>
   );
 }
