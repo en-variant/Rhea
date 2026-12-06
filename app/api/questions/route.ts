@@ -23,6 +23,38 @@ function reserveModelCall() {
   if (modelCalls >= MAX_MODEL_CALLS) return false;
   modelCalls += 1;
   return true;
+import { redact } from '@/lib/llm/redact';
+import { ChecklistOptionSchema } from '@/lib/schemas';
+import type { Question } from '@/lib/schemas';
+
+
+
+const QuestionSchema = z.object({
+  itemId: z.string().min(1),
+  topicId: z.string().min(1),
+  text: z.string().min(1),
+  whyItMatters: z.string().min(1),
+  options: z.array(ChecklistOptionSchema).min(1),
+  recommended: z.enum(['A', 'B', 'C']),
+});
+
+const RequestBodySchema = z.object({
+  question: QuestionSchema,
+});
+
+const RewordedPayloadSchema = z.object({
+  text: z.string().min(5).max(300),
+  optionATitle: z.string().min(3).max(200),
+  optionBTitle: z.string().min(3).max(200),
+});
+
+function redactQuestion(question: Question): Question {
+  return {
+    ...question,
+    text: redact(question.text),
+    whyItMatters: redact(question.whyItMatters),
+    options: question.options.map((option) => ({ ...option, title: redact(option.title) })),
+  };
 }
 
 async function readSmallBody(request: Request): Promise<unknown> {
@@ -101,6 +133,35 @@ export async function POST(request: NextRequest) {
     const result = ModelOutputSchema.safeParse(JSON.parse(raw));
     if (!result.success || !validRewordedText(result.data.text)) return fallback();
     return respond(result.data.text, 'claude');
+      .map((block) => block.text)
+      .join('')
+      .trim();
+
+    const cleanedJson = rawText
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/```$/i, '')
+      .trim();
+
+    const reworded = RewordedPayloadSchema.safeParse(JSON.parse(cleanedJson));
+    if (!reworded.success) {
+      return NextResponse.json({ question: safeQuestion, source: 'fallback' });
+    }
+
+    const updatedQuestion: Question = {
+      ...safeQuestion,
+      text: redact(reworded.data.text),
+      options: safeQuestion.options.map((option) => ({
+        ...option,
+        title: option.id === 'A'
+          ? redact(reworded.data.optionATitle)
+          : option.id === 'B'
+            ? redact(reworded.data.optionBTitle)
+            : option.title,
+      })),
+    };
+
+    return NextResponse.json({ question: updatedQuestion, source: 'claude' });
   } catch {
     return fallback();
   } finally {

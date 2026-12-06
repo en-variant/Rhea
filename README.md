@@ -14,6 +14,10 @@ Rhea is a direct medium between a client and a freelancer built by Team Zenin (C
 ```bash
 npm install
 npm test
+npm run eval
+npm run typecheck
+npm run lint
+npm run verify
 npm run dev
 ```
 
@@ -24,6 +28,29 @@ ANTHROPIC_API_KEY=sk-ant-...
 ANTHROPIC_MODEL=claude-haiku-5-5
 AUTH_SECRET=replace-with-a-random-secret
 ```
+
+## Remaining Work Implemented
+
+- Zustand persistence for text, project type, answers, brief edits, change requests, and decision log.
+- Hash-based share links with read-only brief routes, plus JSON export/import fallback.
+- Decision socket board with list fallback and append-only decision timeline.
+- Recorded change requests with hand-written impact and two-party typed-name timestamps.
+- Feature-flagged single-HTML delivery check with sandboxed iframe and deterministic structure checks.
+- Evaluation gate: `npm run eval` reports `30 requests | 152/152 checks matched | wronglyConfirmed=0`.
+
+## Known Limitations
+
+- Rules engine coverage is English and optimized for website/branding checklists.
+- The redaction helper is pattern-based and does not detect names or addresses.
+- Delivery checking is structural, not a quality or runtime-function check; backend-dependent pages may not fully render.
+- Agreements are recorded names and timestamps, not authenticated two-party signatures or live sync.
+- Share-link hashes contain the request text and must not be shared publicly.
+
+Enable the single-HTML delivery checker with `NEXT_PUBLIC_ENABLE_DELIVERY=true`.
+
+## Background media
+
+Paste, Review, and Brief headers use the reusable background layer; other screens retain the static paper texture. The supplied `public/media/bg-poster.svg` is original Rhea artwork with no external source. No video is included yet. Add only a video with permission to distribute it, document its source and license here and in [`docs/AI_USE_LOG.md`](docs/AI_USE_LOG.md), then set `NEXT_PUBLIC_BG_VIDEO=true` at build time. See [`docs/background.md`](docs/background.md) for asset specifications and encoding commands.
 
 ## Deploy to Vercel
 

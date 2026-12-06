@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
@@ -13,8 +14,6 @@ import {
   Sparkles,
   Wrench,
 } from 'lucide-react';
-import { SplitText } from '@/components/anim/SplitText';
-import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EMPTY_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
 import { getQuestion } from '@/lib/engine';
@@ -22,6 +21,14 @@ import { mergeRewordedQuestion } from '@/lib/llm/questionRewording';
 import type { Answer, Item, Question } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
 import { verifiedQuote } from './reviewEvidence';
+import { EMPTY_STATES } from '@/lib/copy';
+import { getQuestion, getTopicsForProject } from '@/lib/engine';
+import { getDecisionProgress } from '@/lib/progress';
+import type { Answer, ChecklistOption, Item, OptionId, Question } from '@/lib/schemas';
+import { useRheaStore } from '@/lib/store';
+import { OptionStage } from '@/components/stage/OptionStage';
+import { describeOption } from '@/lib/preview/describe';
+import { DecideWorkspace } from '@/components/layout/DecideWorkspace';
 
 export function StepDecide() {
   const prefersReduced = useReducedMotion();
@@ -31,12 +38,46 @@ export function StepDecide() {
   const saveAnswer = useRheaStore((s) => s.saveAnswer);
   const clearAnswer = useRheaStore((s) => s.clearAnswer);
   const setRewordedQuestion = useRheaStore((s) => s.setRewordedQuestion);
+  const appendBoardLog = useRheaStore((s) => s.appendBoardLog);
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
+  const stage = useRheaStore((s) => s.stage);
+  const stageOpen = useRheaStore((s) => s.ui.stageOpen);
+  const stageDismissed = useRheaStore((s) => s.ui.stageDismissed);
+  const stageWidthPercent = useRheaStore((s) => s.ui.stageWidthPercent);
+  const sessionTopicIds = useRheaStore((s) => s.ui.sessionTopicIds);
+  const deferredTopicIds = useRheaStore((s) => s.ui.deferredTopicIds);
+  const startDecisionSession = useRheaStore((s) => s.startDecisionSession);
+  const deferDecisionTopic = useRheaStore((s) => s.deferDecisionTopic);
+  const resolveDeferredDecisionTopic = useRheaStore((s) => s.resolveDeferredDecisionTopic);
+  const openDecideStage = useRheaStore((s) => s.openDecideStage);
+  const closeDecideStage = useRheaStore((s) => s.closeDecideStage);
+  const openStageTopic = useRheaStore((s) => s.openTopic);
+  const clearStage = useRheaStore((s) => s.clear);
+  const hoverStageOption = useRheaStore((s) => s.hoverOption);
+  const pinStageOption = useRheaStore((s) => s.pinOption);
+  const stageOpenerRef = useRef<HTMLElement | null>(null);
+  const suppressOptionFocusRef = useRef(false);
 
+  const initialTopicIds = useMemo(() => {
+    if (!analysis) return [];
+    const confirmedTopics = new Set(answers.filter((answer) => answer.status === 'confirmed').map((answer) => answer.topicId));
+    return analysis.items
+      .filter((item) => item.label !== 'confirmed' && !confirmedTopics.has(item.topicId))
+      .map((item) => item.topicId);
+  }, [analysis, answers]);
   const openItems = useMemo(() => {
     if (!analysis) return [];
-    return analysis.items.filter((item) => item.label !== 'confirmed');
-  }, [analysis]);
+    const topicIds = sessionTopicIds.length ? sessionTopicIds : initialTopicIds;
+    return topicIds.flatMap((topicId) => {
+      const item = analysis.items.find((candidate) => candidate.topicId === topicId);
+      return item ? [item] : [];
+    });
+  }, [analysis, initialTopicIds, sessionTopicIds]);
+  const progress = useMemo(
+    () => getDecisionProgress(sessionTopicIds.length ? sessionTopicIds : initialTopicIds, answers, deferredTopicIds),
+    [answers, deferredTopicIds, initialTopicIds, sessionTopicIds],
+  );
+  const doneTopicIds = useMemo(() => new Set(progress.doneTopicIds), [progress.doneTopicIds]);
 
   const index = useRheaStore((s) => s.questionIndex);
   const setIndex = useRheaStore((s) => s.setQuestionIndex);
@@ -66,6 +107,14 @@ export function StepDecide() {
     });
     return () => cancelAnimationFrame(frame);
   }, [currentItem?.id]);
+  const [index, setIndex] = useState(0);
+  const [reviewTopicId, setReviewTopicId] = useState<string | null>(null);
+  const [customDrafts, setCustomDrafts] = useState<Record<string, string>>({});
+
+  const safeIndex = Math.min(index, Math.max(0, openItems.length - 1));
+  const currentItem: Item | undefined = reviewTopicId
+    ? analysis?.items.find((item) => item.topicId === reviewTopicId)
+    : openItems[safeIndex];
 
   const baseQuestion: Question | null = useMemo(() => {
     if (!analysis || !currentItem) return null;
@@ -75,6 +124,42 @@ export function StepDecide() {
   const cachedQuestion = baseQuestion ? rewordedQuestions[baseQuestion.itemId] : undefined;
   const displayQuestion = baseQuestion;
   const projectType = analysis?.projectType;
+
+  const checklistTopic = currentItem && analysis
+    ? getTopicsForProject(analysis.projectType).find((topic) => topic.id === currentItem.topicId)
+    : undefined;
+
+  const closeStage = useCallback(() => {
+    closeDecideStage();
+    const opener = stageOpenerRef.current;
+    if (opener && document.activeElement !== opener) {
+      suppressOptionFocusRef.current = true;
+      opener.focus();
+    } else {
+      suppressOptionFocusRef.current = false;
+    }
+  }, [closeDecideStage]);
+
+  useEffect(() => {
+    startDecisionSession(initialTopicIds);
+  }, [initialTopicIds, startDecisionSession]);
+
+  useEffect(() => {
+    if (!currentItem) return;
+    openStageTopic(currentItem.topicId);
+    if (window.matchMedia('(min-width: 1100px)').matches && !stageDismissed) openDecideStage();
+  }, [currentItem, openDecideStage, openStageTopic, stageDismissed]);
+
+  useEffect(() => {
+    if (!stageOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      closeStage();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [closeStage, stageOpen]);
 
   const existingAnswer = currentItem
     ? answers.find((a) => a.topicId === currentItem.topicId)
@@ -121,11 +206,12 @@ export function StepDecide() {
 
   if (openItems.length === 0 || !currentItem || !displayQuestion) {
     return (
-      <section className="mx-auto w-full max-w-3xl px-4 py-12 text-center">
+      <section className="flex h-full min-h-0 items-center justify-center overflow-y-auto p-4 text-center">
         <div className="paper-card rounded-3xl border border-forest/15 p-8">
           <p className="font-hand text-2xl text-coral mb-2">
             {openItems.length === 0 ? 'All clear!' : 'Question unavailable'}
           </p>
+          <p className="font-hand text-2xl text-coralText mb-2">All clear!</p>
           <h2 className="font-display text-3xl font-semibold text-forestDeep mb-3">
             {openItems.length === 0 ? EMPTY_STATES[2] : 'This decision remains unresolved.'}
           </h2>
@@ -157,39 +243,82 @@ export function StepDecide() {
   const progressRatio = openItems.length > 0 ? confirmedAnswersCount / openItems.length : 1;
 
   function goNextOrFinish() {
-    if (safeIndex < openItems.length - 1) {
-      setIndex(safeIndex + 1);
+    if (reviewTopicId) {
+      setReviewTopicId(null);
+      return;
+    }
+    const nextIndex = safeIndex + 1;
+    if (nextIndex < openItems.length) {
+      setIndex(nextIndex);
     } else {
+      clearStage();
       setCurrentStep(4);
     }
   }
 
-  function handleSelectOption(optId: 'A' | 'B') {
-    if (!displayQuestion || !currentItem) return;
-    const option = displayQuestion.options.find((o) => o.id === optId);
-    if (!option) return;
+  function openStageFromOption(opener?: HTMLElement) {
+    if (opener) stageOpenerRef.current = opener;
+    openDecideStage();
+  }
 
-    const answer: Answer = {
-      itemId: currentItem.id,
-      topicId: currentItem.topicId,
-      choice: optId,
-      value: option.title,
-      status: 'confirmed',
-      at: new Date().toISOString(),
-    };
-    saveAnswer(answer);
-    goNextOrFinish();
+  function openStatusTopic(topicId: string) {
+    const topicIndex = openItems.findIndex((item) => item.topicId === topicId);
+    if (topicIndex >= 0) {
+      setReviewTopicId(null);
+      setIndex(topicIndex);
+    } else if (analysis?.items.some((item) => item.topicId === topicId)) {
+      setReviewTopicId(topicId);
+    }
+    openStageTopic(topicId);
+  }
+
+  function handleSelectOption(optId: OptionId, opener: HTMLElement) {
+    stageOpenerRef.current = opener;
+    openDecideStage();
+    pinStageOption(optId);
   }
 
   function handleSaveCustom() {
     if (!currentItem || !customDraft.trim()) return;
-    saveAnswer({
+    const answer: Answer = {
       itemId: currentItem.id,
       topicId: currentItem.topicId,
       choice: 'custom',
       value: customDraft.trim(),
       status: 'confirmed',
       at: new Date().toISOString(),
+    };
+    saveAnswer(answer);
+    resolveDeferredDecisionTopic(currentItem.topicId);
+    appendBoardLog({
+      topicId: currentItem.topicId,
+      from: existingAnswer?.status === 'confirmed' ? 'confirmed' : existingAnswer?.status === 'suggested' || currentItem.label === 'unclear' ? 'half' : 'empty',
+      to: 'confirmed',
+      source: 'custom',
+      at: answer.at,
+    });
+    goNextOrFinish();
+  }
+
+  function handleChooseOption(option: ChecklistOption) {
+    if (!currentItem) return;
+    const value = option.preview ? describeOption(option.preview) : option.title;
+    const answer: Answer = {
+      itemId: currentItem.id,
+      topicId: currentItem.topicId,
+      choice: option.id,
+      value,
+      status: 'confirmed',
+      at: new Date().toISOString(),
+    };
+    saveAnswer(answer);
+    resolveDeferredDecisionTopic(currentItem.topicId);
+    appendBoardLog({
+      topicId: currentItem.topicId,
+      from: existingAnswer?.status === 'confirmed' ? 'confirmed' : existingAnswer?.status === 'suggested' || currentItem.label === 'unclear' ? 'half' : 'empty',
+      to: 'confirmed',
+      source: 'client',
+      at: answer.at,
     });
     goNextOrFinish();
   }
@@ -203,10 +332,13 @@ export function StepDecide() {
       itemId: currentItem.id,
       topicId: currentItem.topicId,
       choice: 'suggested',
-      value: recOption.title,
+      value: recOption.preview ? describeOption(recOption.preview) : recOption.title,
       status: 'suggested',
       at: new Date().toISOString(),
     });
+    openStageTopic(currentItem.topicId);
+    openDecideStage();
+    pinStageOption(recOption.id);
   }
 
   function handleAcceptSuggestion() {
@@ -217,14 +349,34 @@ export function StepDecide() {
     saveAnswer({
       ...existingAnswer,
       choice: acceptedOption?.id ?? 'suggested',
+    if (!currentItem || !existingAnswer || !displayQuestion) return;
+    const option = displayQuestion.options.find((candidate) => candidate.preview
+      ? describeOption(candidate.preview) === existingAnswer.value
+      : candidate.title === existingAnswer.value) ?? displayQuestion.options.find((candidate) => candidate.id === displayQuestion.recommended);
+    if (!option) return;
+    const answer: Answer = {
+      ...existingAnswer,
+      choice: option.id,
+      value: option.preview ? describeOption(option.preview) : option.title,
       status: 'confirmed',
       at: new Date().toISOString(),
+    };
+    saveAnswer(answer);
+    resolveDeferredDecisionTopic(currentItem.topicId);
+    appendBoardLog({
+      topicId: currentItem.topicId,
+      from: 'half',
+      to: 'confirmed',
+      source: 'accepted-suggestion',
+      at: answer.at,
     });
     goNextOrFinish();
   }
 
   function handleDecideLater() {
     if (!currentItem) return;
+    clearAnswer(currentItem.topicId);
+    deferDecisionTopic(currentItem.topicId);
     goNextOrFinish();
   }
 
@@ -233,7 +385,7 @@ export function StepDecide() {
       initial={prefersReduced ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35 }}
-      className="mx-auto w-full max-w-4xl px-4 py-8"
+      className="relative h-full min-h-0 w-full overflow-hidden"
     >
       {/* Header + Three.js Decision Orb */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -290,6 +442,44 @@ export function StepDecide() {
         </div>
         <p className="mt-2 text-xs text-forestDeep/80">Check = confirmed · ? = suggestion pending · number only = unanswered</p>
       </nav>
+      <DecideWorkspace stageOpen={stageOpen} stageWidthPercent={stageWidthPercent}>
+        <p className="sr-only" aria-live="polite">
+          Preview stage {stageOpen ? 'open' : 'closed'}
+        </p>
+        <div className="decide-question-panel absolute inset-0 min-h-0 overflow-y-auto overscroll-contain">
+          <div className="mx-auto w-full max-w-[720px] px-4 py-4 sm:px-6">
+            <div className="mb-3" aria-label="Question progress">
+              <p className="font-mono text-xs text-forestDeep/75" aria-live="polite">
+                Question {safeIndex + 1} of {progress.total}
+              </p>
+            </div>
+            <div className="mb-4 flex flex-wrap items-center gap-1.5" aria-label="Question progress">
+              {openItems.map((item, i) => {
+                const ans = answers.find((a) => a.topicId === item.topicId);
+                const isCurrent = i === safeIndex;
+                const isDeferred = deferredTopicIds.includes(item.topicId);
+                const isDone = doneTopicIds.has(item.topicId);
+                const status = isCurrent ? 'Current' : isDeferred ? 'Deferred' : ans?.status === 'confirmed' ? 'Answered' : 'Not answered';
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setIndex(i)}
+                    title={`${status}: ${item.topic}`}
+                    aria-label={`Jump to question ${i + 1}, ${item.topic}. ${status}`}
+                    className="group flex h-6 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-forest"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-3 rounded-full ${
+                        isCurrent ? 'w-7 border-2 border-forest bg-cream' : isDone ? 'w-3 bg-forest' : 'w-3 border border-forest/45 bg-transparent'
+                      }`}
+                    />
+                    <span className="sr-only">{status}</span>
+                  </button>
+                );
+              })}
+            </div>
 
       {/* Active Question Card */}
       <motion.div
@@ -298,6 +488,7 @@ export function StepDecide() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
         className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-8"
+        className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-7"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
@@ -330,6 +521,7 @@ export function StepDecide() {
             currentItem.label === 'missing' ? 'Not mentioned in the original request.' : 'Original source could not be verified.'}
         </p>
         <p className="font-hand text-xl text-coralInk mb-6">
+        <p className="font-hand text-xl text-coralText mb-6">
           Why it matters: {displayQuestion.whyItMatters}
         </p>
 
@@ -397,6 +589,23 @@ export function StepDecide() {
                 aria-pressed={isSelected}
                 onClick={() => handleSelectOption(opt.id)}
                 className={`text-left rounded-2xl border-2 p-5 transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
+                onClick={(event) => handleSelectOption(opt.id, event.currentTarget)}
+                onMouseEnter={(event) => {
+                  openStageFromOption(event.currentTarget);
+                  hoverStageOption(opt.id);
+                }}
+                onMouseLeave={() => hoverStageOption(null)}
+                onFocus={(event) => {
+                  if (suppressOptionFocusRef.current) {
+                    suppressOptionFocusRef.current = false;
+                    return;
+                  }
+                  openStageFromOption(event.currentTarget);
+                  hoverStageOption(opt.id);
+                }}
+                onBlur={() => hoverStageOption(null)}
+                aria-pressed={stage.pinned.includes(opt.id)}
+                className={`text-left rounded-2xl border-2 p-5 focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
                   isSelected
                     ? 'border-forest bg-forest/10 shadow-md'
                     : 'border-forest/15 bg-cream hover:border-forest hover:shadow-sm'
@@ -408,6 +617,7 @@ export function StepDecide() {
                   </span>
                   {displayQuestion.recommended === opt.id && (
                     <span className="font-mono text-[11px] text-forest">Common choice</span>
+                    <span className="font-mono text-[11px] text-forestDeep">Common choice</span>
                   )}
                 </div>
 
@@ -512,6 +722,19 @@ export function StepDecide() {
           </div>
         </div>
       </motion.div>
+        </div>
+      </div>
+      {checklistTopic && (
+        <OptionStage
+          key={checklistTopic.id}
+          topic={checklistTopic}
+          onClose={closeStage}
+          onOpenTopic={openStatusTopic}
+          onChooseOption={handleChooseOption}
+            onAcceptSuggestion={handleAcceptSuggestion}
+          />
+        )}
+      </DecideWorkspace>
     </motion.section>
   );
 }

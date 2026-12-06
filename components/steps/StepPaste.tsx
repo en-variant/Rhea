@@ -3,6 +3,8 @@
 import { useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Globe, Palette, Sparkles } from 'lucide-react';
+import { ArrowRight, Globe, Loader2, Palette, Sparkles } from 'lucide-react';
+import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import { EMPTY_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
 import type { ProjectType } from '@/lib/schemas';
@@ -57,6 +59,7 @@ export function StepPaste() {
   }
 
   const canSubmit = text.trim().length > 0;
+  const canSubmit = text.trim().length > 0 && text.length <= 8000 && !isAnalyzing;
 
   function handleAnalyze() {
     const state = useRheaStore.getState();
@@ -84,6 +87,17 @@ export function StepPaste() {
         <p className="text-base text-forestDeep/85 max-w-2xl leading-relaxed">
           {pickCopy(STEP_INTROS.paste, 0)}
         </p>
+      <div className="background-media-scope mb-7 rounded-3xl px-4 py-4 sm:px-6 sm:py-5">
+        <BackgroundMedia />
+        <div className="relative z-10">
+          <p className="font-hand text-2xl text-coralText mb-1">Step 1 — Paste the raw request</p>
+          <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-tight text-forestDeep mb-3">
+            <SplitText text="Receipts for every requirement." />
+          </h1>
+          <p className="text-base text-forestDeep/80 max-w-2xl leading-relaxed">
+            {pickCopy(STEP_INTROS.paste, 0)}
+          </p>
+        </div>
       </div>
 
       <p className="mb-4 text-xs text-forestDeep/85">
@@ -150,11 +164,16 @@ export function StepPaste() {
         <textarea
           id="request-input"
           rows={6}
+          maxLength={8000}
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={EMPTY_STATES[0]}
           className="w-full rounded-2xl border border-forest/20 bg-cream p-4 text-base text-forestDeep placeholder:text-forestDeep/60 leading-relaxed focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20 resize-y"
         />
+
+        <p className={`mt-2 text-right font-mono text-[10px] ${text.length >= 8000 ? 'text-coralText' : 'text-forestDeep/55'}`}>
+          {text.length.toLocaleString()} / 8,000 characters
+        </p>
 
         {/* Sample Request Chips */}
         <div className="mt-4 flex flex-wrap items-center gap-2">

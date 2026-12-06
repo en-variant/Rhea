@@ -25,18 +25,38 @@
         "title": "One primary logo plus a small square icon mark",
         "time": "Focused design scope",
         "work": "Main lockup and simplified avatar mark",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "Full suite (primary, stacked, horizontal, icon, monochrome)",
         "time": "Adds layout and export time",
         "work": "Multiple responsive lockups tested at all sizes",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Design",
+            "Review"
+          ],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "kind": "process",
+    "region": "none",
+    "whatIsThis": "A full logo suite works across wide headers, square profile icons, and small stamps."
   },
   {
     "id": "file_formats",
@@ -63,18 +83,38 @@
         "title": "Web and print pack (SVG, transparent PNG, and PDF)",
         "time": "Standard export step",
         "work": "Clean vector and web-ready exports",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "Full source kit (AI, EPS, SVG, PNG, PDF, brand sheet)",
         "time": "Adds packaging and prep time",
         "work": "Layered editable source files and spec sheet",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Build",
+            "Launch"
+          ],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "kind": "process",
+    "region": "none",
+    "whatIsThis": "Printers and web developers need scalable vector files, not just a flat PNG image."
   },
   {
     "id": "colour_palette",
@@ -102,18 +142,38 @@
         "title": "Use colours I already like (with hex codes refined)",
         "time": "Faster direction alignment",
         "work": "Tune contrast and secondary shades",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "both",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "Create a fresh colour palette (primary, accent, neutrals)",
         "time": "Adds palette exploration",
         "work": "Moodboards, RGB and CMYK colour specs",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Design",
+            "Review"
+          ],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "B",
-    "verified": true
+    "verified": false,
+    "kind": "process",
+    "region": "none",
+    "whatIsThis": "Colour choices affect print costs, contrast accessibility, and how the brand feels."
   },
   {
     "id": "style_direction",
@@ -142,18 +202,25 @@
         "title": "Clean wordmark or geometric symbol (timeless and versatile)",
         "time": "Predictable concept phase",
         "work": "Custom lettering and crisp vector shapes",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "hoursVerified": false
       },
       {
         "id": "B",
         "title": "Custom illustrated emblem or detailed badge",
         "time": "Adds illustration time",
         "work": "Detailed sketching and vector refinement",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "hoursVerified": false
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "kind": "tradeoff",
+    "region": "none",
+    "whatIsThis": "Choosing between a wordmark, symbol, or illustration avoids wasted concept rounds."
   },
   {
     "id": "name_tagline",
@@ -179,18 +246,38 @@
         "title": "Final business name only (no tagline inside the logo)",
         "time": "No naming delay",
         "work": "Cleaner lockup that scales down well",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "client",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "Include a short tagline beneath or beside the name",
         "time": "Standard design step",
         "work": "Balance secondary type for legibility",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 2,
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Brief",
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "kind": "process",
+    "region": "none",
+    "whatIsThis": "Changing the spelling or adding a tagline later changes the balance of the whole logo."
   },
   {
     "id": "deadline",
@@ -215,18 +302,25 @@
         "title": "Within 5 to 7 days (fast turnaround)",
         "time": "About 1 week",
         "work": "Focused concept sprint",
-        "cost": "Usually higher, rush work"
+        "cost": "Usually higher, rush work",
+        "effort": 1,
+        "hoursVerified": false
       },
       {
         "id": "B",
         "title": "Within 2 to 3 weeks (standard pace)",
         "time": "About 2 to 3 weeks",
         "work": "Exploration, concepts, and calm revisions",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 2,
+        "hoursVerified": false
       }
     ],
     "recommended": "B",
-    "verified": true
+    "verified": false,
+    "kind": "tradeoff",
+    "region": "none",
+    "whatIsThis": "Good brand concepts need time for sketching, testing at small sizes, and refinement."
   },
   {
     "id": "budget",
@@ -234,7 +328,10 @@
     "priority": 1,
     "patterns": [
       "\\bbudget (?:is )?(?:around |about |of |under |up to )?[\\$£€₹]?\\d+(?:,\\d{3})?[kKmM]?\\b",
-      "[\\$£€₹]\\d{2,6}(?:,\\d{3})?(?:\\s?-\\s?[\\$£€₹]?\\d{2,6}(?:,\\d{3})?)?\\b"
+      "[\\$£€₹]\\d{2,6}(?:,\\d{3})?(?:\\s?-\\s?[\\$£€₹]?\\d{2,6}(?:,\\d{3})?)?\\b",
+      "\\b(?:rs\\.?|inr|usd|eur)\\s*\\d+(?:,\\d{3})?(?:\\.\\d+)?\\s*(?:k|m|lakhs?)?\\b",
+      "\\b\\d+(?:,\\d{3})?(?:\\.\\d+)?\\s*(?:rupees?|dollars?|rs\\.?|inr|usd|eur|lakhs?)\\b",
+      "\\b\\d+(?:,\\d{3})?(?:\\.\\d+)?[kKmM]\\b"
     ],
     "negations": [
       "\\bno fixed budget\\b"
@@ -247,18 +344,25 @@
         "title": "Logo essentials (two concepts and core files)",
         "time": "Shorter timeline",
         "work": "Logo design and final exports",
-        "cost": "Usually lower"
+        "cost": "Usually lower",
+        "effort": 1,
+        "hoursVerified": false
       },
       {
         "id": "B",
         "title": "Full mini brand identity (logo, colours, fonts, mini guide)",
         "time": "Longer design phase",
         "work": "Complete visual system and usage rules",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "hoursVerified": false
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "kind": "tradeoff",
+    "region": "none",
+    "whatIsThis": "Budget determines how many concepts, deliverables, and guideline pages can be included."
   },
   {
     "id": "usage_medium",
@@ -285,18 +389,38 @@
         "title": "Mainly digital (website, social profiles, pitch decks)",
         "time": "Standard prep",
         "work": "RGB colour setup and screen sizing",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "client",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "Both digital and physical print (packaging, signage, cards)",
         "time": "Adds print-readiness checks",
         "work": "CMYK versions, fine-line checks, print specs",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Build",
+            "Review"
+          ],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "kind": "process",
+    "region": "none",
+    "whatIsThis": "Print items like packaging or embroidery need simpler shapes and CMYK colour testing."
   },
   {
     "id": "existing_assets",
@@ -319,18 +443,38 @@
         "title": "Starting from scratch (no existing logo to keep)",
         "time": "Full creative exploration",
         "work": "Fresh concepts based on your brief",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "client",
+          "waitsOn": "client"
+        }
       },
       {
         "id": "B",
         "title": "Refresh or vectorise an existing logo or sketch",
         "time": "Can speed up direction",
         "work": "Clean up and modernise your current mark",
-        "cost": "Depends on the freelancer"
+        "cost": "Depends on the freelancer",
+        "effort": 2,
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Brief",
+            "Design"
+          ],
+          "owner": "both",
+          "waitsOn": "client"
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "kind": "process",
+    "region": "none",
+    "whatIsThis": "Refining a rough sketch or legacy logo takes a different approach than inventing from zero."
   },
   {
     "id": "revisions",
@@ -352,17 +496,39 @@
         "title": "Two revision rounds on the chosen concept",
         "time": "Predictable turnaround",
         "work": "Refine spacing, curves, and colour tweaks",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "Up to four revision rounds across concepts",
         "time": "Extends timeline",
         "work": "Extra concept adjustments and variations",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Review",
+            "Design"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "kind": "process",
+    "region": "none",
+    "whatIsThis": "Clear revision limits keep concept refinement focused and on schedule."
   }
 ]

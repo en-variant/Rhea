@@ -1,5 +1,10 @@
-export { analyze, getTopicsForProject } from './analyze';
+export { analyze, analyzeWithTrace, getTopicsForProject } from './analyze';
+export type { AnalysisTrace, AnalyzeOptions, AnalysisWithValues, TopicTrace } from './analyze';
+export { parseQuantity, parseQuantities } from './quantity';
+export type { QuantityMatch } from './quantity';
+export { parseTimeframe, parseTimeframeDetailed } from './time';
+export type { RejectedTimeCandidate, Timeframe, TimeframeParseResult, TimeframeKind } from './time';
 export { getQuestion } from './questions';
-export { buildBrief, briefToMarkdown } from './brief';
+export { buildBrief, briefToMarkdown, hasDraftEstimates } from './brief';
 export { questionsToText } from './text';
 export { segmentSentences, type SentenceSegment } from './segment';

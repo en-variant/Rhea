@@ -21,21 +21,70 @@
     "options": [
       {
         "id": "A",
-        "title": "Single landing page (all key info on one scrolling page)",
-        "time": "Shorter timeline",
-        "work": "One layout with clear sections",
-        "cost": "Usually lower"
+        "title": "One scrolling page",
+        "time": "Draft estimate",
+        "work": "A single long page with its sections arranged vertically.",
+        "cost": "Not priced",
+        "preview": {
+          "component": "pageTabs",
+          "props": {
+            "count": 1,
+            "variant": "single"
+          }
+        },
+        "effort": 1,
+        "typicalHours": [
+          2,
+          4
+        ],
+        "hoursVerified": false
       },
       {
         "id": "B",
-        "title": "Up to 5 core pages (Home, About, Services, Work, Contact)",
-        "time": "Moderate timeline",
-        "work": "Separate layouts and navigation links",
-        "cost": "About standard"
+        "title": "Five pages",
+        "time": "Draft estimate",
+        "work": "Five distinct pages, each with a place in the navigation.",
+        "cost": "Not priced",
+        "preview": {
+          "component": "pageTabs",
+          "props": {
+            "count": 5,
+            "variant": "standard"
+          }
+        },
+        "effort": 2,
+        "typicalHours": [
+          5,
+          10
+        ],
+        "hoursVerified": false
+      },
+      {
+        "id": "C",
+        "title": "Eight or more pages with sub-pages",
+        "time": "Draft estimate",
+        "work": "A deeper page structure with sub-pages grouped under main pages.",
+        "cost": "Not priced",
+        "preview": {
+          "component": "pageTabs",
+          "props": {
+            "count": 8,
+            "variant": "subpages"
+          }
+        },
+        "effort": 3,
+        "typicalHours": [
+          10,
+          20
+        ],
+        "hoursVerified": false
       }
     ],
-    "recommended": "B",
-    "verified": true
+    "recommended": "A",
+    "verified": false,
+    "region": "content",
+    "whatIsThis": "This is how the website content is divided into pages.",
+    "kind": "visual"
   },
   {
     "id": "menu",
@@ -58,21 +107,75 @@
     "options": [
       {
         "id": "A",
-        "title": "Simple top bar with 3 to 5 links",
-        "time": "Quick to set up",
-        "work": "Clean header and mobile menu toggle",
-        "cost": "About standard"
+        "title": "Simple navigation",
+        "time": "Draft estimate",
+        "work": "Five straightforward links in a compact navigation row.",
+        "cost": "Not priced",
+        "preview": {
+          "component": "nav",
+          "props": {
+            "variant": "simple",
+            "items": 5,
+            "dropdown": false
+          }
+        },
+        "effort": 1,
+        "typicalHours": [
+          1,
+          3
+        ],
+        "hoursVerified": false
       },
       {
         "id": "B",
-        "title": "Multi-level menu with dropdown categories",
-        "time": "Adds extra build time",
-        "work": "Nested menus and keyboard accessibility checks",
-        "cost": "Usually higher"
+        "title": "Navigation with a dropdown",
+        "time": "Draft estimate",
+        "work": "A navigation menu with a dropdown under Services.",
+        "cost": "Not priced",
+        "preview": {
+          "component": "nav",
+          "props": {
+            "variant": "dropdown",
+            "items": 5,
+            "dropdownOn": "Services",
+            "subItems": 4
+          }
+        },
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false
+      },
+      {
+        "id": "C",
+        "title": "Mega menu",
+        "time": "Draft estimate",
+        "work": "A wider menu grouping links into columns with search.",
+        "cost": "Not priced",
+        "preview": {
+          "component": "nav",
+          "props": {
+            "variant": "mega",
+            "items": 6,
+            "columns": 3,
+            "search": true
+          }
+        },
+        "effort": 3,
+        "typicalHours": [
+          8,
+          16
+        ],
+        "hoursVerified": false
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "header",
+    "whatIsThis": "This is the set of links that helps visitors move around your website.",
+    "kind": "visual"
   },
   {
     "id": "contact_form",
@@ -99,21 +202,62 @@
     "options": [
       {
         "id": "A",
-        "title": "Standard contact form (name, email, message sent to your inbox)",
-        "time": "Quick to build",
-        "work": "Form fields, validation, and email delivery",
-        "cost": "About standard"
+        "title": "Basic contact form",
+        "time": "Draft estimate",
+        "work": "A short form collecting a name, email, and message.",
+        "cost": "Not priced",
+        "preview": {
+          "component": "form",
+          "props": {
+            "variant": "basic",
+            "fields": [
+              "name",
+              "email",
+              "message"
+            ]
+          }
+        },
+        "effort": 1,
+        "typicalHours": [
+          2,
+          4
+        ],
+        "hoursVerified": false
       },
       {
         "id": "B",
-        "title": "Detailed intake form with service picker or file upload",
-        "time": "Adds build and testing time",
-        "work": "Custom fields, conditional logic, and upload handling",
-        "cost": "Usually higher"
+        "title": "Detailed contact form",
+        "time": "Draft estimate",
+        "work": "A longer form with service and budget fields plus validation.",
+        "cost": "Not priced",
+        "preview": {
+          "component": "form",
+          "props": {
+            "variant": "detailed",
+            "fields": [
+              "name",
+              "email",
+              "phone",
+              "service",
+              "budgetRange",
+              "message"
+            ],
+            "validation": true
+          }
+        },
+        "effort": 3,
+        "typicalHours": [
+          5,
+          9
+        ],
+        "hoursVerified": false
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "form",
+    "whatIsThis": "This is the form visitors use to send you a message.",
+    "kind": "visual"
   },
   {
     "id": "deadline",
@@ -140,18 +284,33 @@
         "title": "Within one week (fast turnaround)",
         "time": "About 5 to 7 days",
         "work": "Focused scope using proven layout patterns",
-        "cost": "Usually higher, rush work"
+        "cost": "Usually higher, rush work",
+        "effort": 1,
+        "typicalHours": [
+          1,
+          3
+        ],
+        "hoursVerified": false
       },
       {
         "id": "B",
         "title": "Within three to four weeks (standard pace)",
         "time": "About 3 to 4 weeks",
         "work": "Room for custom styling and full review rounds",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false
       }
     ],
     "recommended": "B",
-    "verified": true
+    "verified": false,
+    "region": "none",
+    "whatIsThis": "This covers timeline and deadline for the website project.",
+    "kind": "tradeoff"
   },
   {
     "id": "content_provider",
@@ -178,18 +337,48 @@
         "title": "I will send all page text before design starts",
         "time": "Keeps build moving smoothly",
         "work": "Freelancer places and formats your copy",
-        "cost": "Usually lower"
+        "cost": "Usually lower",
+        "effort": 1,
+        "typicalHours": [
+          1,
+          3
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Content"
+          ],
+          "owner": "client",
+          "waitsOn": "client"
+        }
       },
       {
         "id": "B",
         "title": "The freelancer should draft or polish the copy",
         "time": "Adds writing and approval time",
         "work": "Copywriting and editing added to scope",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Content",
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": "client"
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "none",
+    "whatIsThis": "This covers who provides the text for the website project.",
+    "kind": "process"
   },
   {
     "id": "media_provider",
@@ -216,18 +405,48 @@
         "title": "I already have my logo and photos ready to share",
         "time": "No asset sourcing delay",
         "work": "Optimise and place your existing files",
-        "cost": "Usually lower"
+        "cost": "Usually lower",
+        "effort": 1,
+        "typicalHours": [
+          1,
+          3
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Content"
+          ],
+          "owner": "client",
+          "waitsOn": "client"
+        }
       },
       {
         "id": "B",
         "title": "Use curated stock photos (and simple text logo if needed)",
         "time": "Adds curation time",
         "work": "Search, licence check, and image cropping",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Content",
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": "client"
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "none",
+    "whatIsThis": "This covers who provides images and logo for the website project.",
+    "kind": "process"
   },
   {
     "id": "budget",
@@ -236,7 +455,10 @@
     "patterns": [
       "\\bbudget (?:is )?(?:around |about |of |under |up to )?[\\$£€₹]?\\d+(?:,\\d{3})?[kKmM]?\\b",
       "[\\$£€₹]\\d{2,6}(?:,\\d{3})?(?:\\s?-\\s?[\\$£€₹]?\\d{2,6}(?:,\\d{3})?)?\\b",
-      "\\bup to [\\$£€₹]?\\d+(?:,\\d{3})?[kKmM]?\\b"
+      "\\bup to [\\$£€₹]?\\d+(?:,\\d{3})?[kKmM]?\\b",
+      "\\b(?:rs\\.?|inr|usd|eur)\\s*\\d+(?:,\\d{3})?(?:\\.\\d+)?\\s*(?:k|m|lakhs?)?\\b",
+      "\\b\\d+(?:,\\d{3})?(?:\\.\\d+)?\\s*(?:rupees?|dollars?|rs\\.?|inr|usd|eur|lakhs?)\\b",
+      "\\b\\d+(?:,\\d{3})?(?:\\.\\d+)?[kKmM]\\b"
     ],
     "negations": [
       "\\bno fixed budget\\b"
@@ -249,18 +471,33 @@
         "title": "Lean starter build focused on essentials only",
         "time": "Faster to scope",
         "work": "Essential features, minimal custom components",
-        "cost": "Usually lower"
+        "cost": "Usually lower",
+        "effort": 1,
+        "typicalHours": [
+          1,
+          3
+        ],
+        "hoursVerified": false
       },
       {
         "id": "B",
         "title": "Full custom build with tailored design and polish",
         "time": "Allows thorough craft",
         "work": "Custom design system, interactions, and QA",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "none",
+    "whatIsThis": "This covers budget range for the website project.",
+    "kind": "tradeoff"
   },
   {
     "id": "visual_style",
@@ -288,18 +525,47 @@
         "title": "Clean and minimal (plenty of whitespace, crisp typography)",
         "time": "Predictable design phase",
         "work": "Focused palette and clear hierarchy",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "typicalHours": [
+          1,
+          3
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Design"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "Bold and expressive (strong colours, custom graphics, motion)",
         "time": "Adds design exploration time",
         "work": "Bespoke styling and motion details",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Design"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "none",
+    "whatIsThis": "This covers visual style for the website project.",
+    "kind": "tradeoff"
   },
   {
     "id": "domain_hosting",
@@ -325,18 +591,49 @@
         "title": "I already own the domain and just need it connected",
         "time": "Quick launch step",
         "work": "DNS update and SSL verification",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "typicalHours": [
+          1,
+          3
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Build",
+            "Launch"
+          ],
+          "owner": "client",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "I need help buying the domain and setting up hosting",
         "time": "Adds setup coordination",
         "work": "Account setup, domain registration, and deploy",
-        "cost": "Depends on the freelancer"
+        "cost": "Depends on the freelancer",
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Build",
+            "Launch"
+          ],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "none",
+    "whatIsThis": "This covers domain and hosting for the website project.",
+    "kind": "process"
   },
   {
     "id": "cms_editing",
@@ -365,18 +662,46 @@
         "title": "Static site (ask the freelancer when rare edits are needed)",
         "time": "Faster to build",
         "work": "No admin dashboard to build or secure",
-        "cost": "Usually lower"
+        "cost": "Usually lower",
+        "effort": 1,
+        "typicalHours": [
+          1,
+          3
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "Editable CMS so I can update pages and photos myself",
         "time": "Adds CMS setup time",
         "work": "Content schema, admin login, and training note",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Build",
+            "Review"
+          ],
+          "owner": "client",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "none",
+    "whatIsThis": "This covers content editing after launch for the website project.",
+    "kind": "process"
   },
   {
     "id": "payments_shop",
@@ -406,21 +731,72 @@
     "options": [
       {
         "id": "A",
-        "title": "Informational site only (no online checkout)",
-        "time": "Shorter timeline",
-        "work": "No payment gateway or cart logic",
-        "cost": "Usually lower"
+        "title": "No shop",
+        "time": "Draft estimate",
+        "work": "A product catalogue where visitors can request details.",
+        "cost": "Not priced",
+        "preview": {
+          "component": "shop",
+          "props": {
+            "variant": "none",
+            "products": 0
+          }
+        },
+        "effort": 1,
+        "typicalHours": [
+          0.5,
+          1
+        ],
+        "hoursVerified": false
       },
       {
         "id": "B",
-        "title": "Include online shop or payment checkout",
-        "time": "Adds significant build and testing time",
-        "work": "Product setup, cart, payment gateway, receipts",
-        "cost": "Usually higher"
+        "title": "Catalogue without payments",
+        "time": "Draft estimate",
+        "work": "A product catalogue with a demo checkout flow.",
+        "cost": "Not priced",
+        "preview": {
+          "component": "shop",
+          "props": {
+            "variant": "catalogue",
+            "products": 4,
+            "payments": false
+          }
+        },
+        "effort": 2,
+        "typicalHours": [
+          4,
+          8
+        ],
+        "hoursVerified": false
+      },
+      {
+        "id": "C",
+        "title": "Full cart and checkout",
+        "time": "Draft estimate",
+        "work": "Full cart and checkout",
+        "cost": "Not priced",
+        "preview": {
+          "component": "shop",
+          "props": {
+            "variant": "checkout",
+            "products": 4,
+            "payments": true
+          }
+        },
+        "effort": 3,
+        "typicalHours": [
+          10,
+          20
+        ],
+        "hoursVerified": false
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "content",
+    "whatIsThis": "This is the product catalogue and any buying or checkout flow.",
+    "kind": "visual"
   },
   {
     "id": "languages",
@@ -446,18 +822,50 @@
         "title": "Single language only",
         "time": "Standard timeline",
         "work": "One set of pages and copy",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "typicalHours": [
+          1,
+          3
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Content",
+            "Build"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "Two or more languages with a switcher",
         "time": "Adds routing and translation layout work",
         "work": "Language toggle, translated pages, URL structure",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Content",
+            "Build",
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "none",
+    "whatIsThis": "This covers languages for the website project.",
+    "kind": "process"
   },
   {
     "id": "mobile_responsive",
@@ -482,18 +890,47 @@
         "title": "Full mobile, tablet, and desktop layouts",
         "time": "Built into standard workflow",
         "work": "Responsive breakpoints and phone testing",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "typicalHours": [
+          1,
+          3
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "Desktop-first only (internal or desktop tool)",
         "time": "Slightly faster QA",
         "work": "Single-screen sizing focus",
-        "cost": "Usually lower"
+        "cost": "Usually lower",
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Design",
+            "Build",
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "none",
+    "whatIsThis": "This covers mobile responsiveness for the website project.",
+    "kind": "process"
   },
   {
     "id": "revisions",
@@ -515,18 +952,48 @@
         "title": "Two structured revision rounds after initial draft",
         "time": "Keeps launch predictable",
         "work": "Batched feedback at design and build stages",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "typicalHours": [
+          1,
+          3
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "Flexible extra review rounds as we iterate",
         "time": "Extends delivery schedule",
         "work": "Additional design and adjustment cycles",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Review",
+            "Design"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "none",
+    "whatIsThis": "This covers revision rounds for the website project.",
+    "kind": "process"
   },
   {
     "id": "blog",
@@ -550,21 +1017,71 @@
     "options": [
       {
         "id": "A",
-        "title": "No blog needed for now",
-        "time": "Saves build time",
-        "work": "Keep focus on core pages",
-        "cost": "Usually lower"
+        "title": "No blog",
+        "time": "Draft estimate",
+        "work": "A simple list of posts with clear reading links.",
+        "cost": "Not priced",
+        "preview": {
+          "component": "blog",
+          "props": {
+            "variant": "none"
+          }
+        },
+        "effort": 1,
+        "typicalHours": [
+          0.5,
+          1
+        ],
+        "hoursVerified": false
       },
       {
         "id": "B",
-        "title": "Include a blog with post list and article template",
-        "time": "Adds template and listing work",
-        "work": "Article layout, categories, and publishing setup",
-        "cost": "Usually higher"
+        "title": "Simple list of posts",
+        "time": "Draft estimate",
+        "work": "Posts grouped by category with filtering controls.",
+        "cost": "Not priced",
+        "preview": {
+          "component": "blog",
+          "props": {
+            "variant": "list",
+            "posts": 3
+          }
+        },
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false
+      },
+      {
+        "id": "C",
+        "title": "Categories and search",
+        "time": "Draft estimate",
+        "work": "Categories and search",
+        "cost": "Not priced",
+        "preview": {
+          "component": "blog",
+          "props": {
+            "variant": "categories",
+            "posts": 3,
+            "categories": 3,
+            "search": true
+          }
+        },
+        "effort": 3,
+        "typicalHours": [
+          5,
+          9
+        ],
+        "hoursVerified": false
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "content",
+    "whatIsThis": "This is an area for publishing and browsing articles.",
+    "kind": "visual"
   },
   {
     "id": "seo",
@@ -590,18 +1107,46 @@
         "title": "Foundational setup (clean headings, meta titles, sitemap)",
         "time": "Quick technical checklist",
         "work": "Page metadata and clean HTML structure",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "typicalHours": [
+          1,
+          3
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "Full keyword research and SEO copy optimisation",
         "time": "Adds research and writing time",
         "work": "Keyword mapping, schema markup, content edits",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Build",
+            "Launch"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "none",
+    "whatIsThis": "This covers search visibility (seo) for the website project.",
+    "kind": "process"
   },
   {
     "id": "integrations",
@@ -630,18 +1175,46 @@
         "title": "Simple links only (social icons and basic analytics)",
         "time": "Minimal setup",
         "work": "Links and lightweight tracking snippet",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "typicalHours": [
+          1,
+          3
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "Embedded tools (booking calendar, live map, newsletter sync)",
         "time": "Adds integration and QA time",
         "work": "API keys, embed styling, and form sync",
-        "cost": "Usually higher"
+        "cost": "Usually higher",
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Build",
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "none",
+    "whatIsThis": "This covers integrations (maps, social, analytics) for the website project.",
+    "kind": "process"
   },
   {
     "id": "maintenance",
@@ -667,17 +1240,105 @@
         "title": "Clean handover with a short bug-fix window after launch",
         "time": "Clear project end date",
         "work": "Documentation and launch check",
-        "cost": "About standard"
+        "cost": "About standard",
+        "effort": 1,
+        "typicalHours": [
+          1,
+          3
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [],
+          "owner": "freelancer",
+          "waitsOn": null
+        }
       },
       {
         "id": "B",
         "title": "Ongoing monthly updates, backups, and support",
         "time": "Ongoing commitment",
         "work": "Regular checks, updates, and small edits",
-        "cost": "Depends on the freelancer"
+        "cost": "Depends on the freelancer",
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false,
+        "process": {
+          "adds": [
+            "Launch",
+            "Review"
+          ],
+          "owner": "both",
+          "waitsOn": null
+        }
       }
     ],
     "recommended": "A",
-    "verified": true
+    "verified": false,
+    "region": "none",
+    "whatIsThis": "This covers maintenance after launch for the website project.",
+    "kind": "process"
+  },
+  {
+    "id": "hero",
+    "topic": "Homepage introduction",
+    "whatIsThis": "This is the first section that introduces the website and its main action.",
+    "region": "hero",
+    "priority": 2,
+    "patterns": [
+      "\\bhero section\\b",
+      "\\bhomepage banner\\b",
+      "\\bheadline and (?:a )?button\\b"
+    ],
+    "negations": [],
+    "question": "What should the first section of the website show?",
+    "whyItMatters": "The first section gives visitors a clear starting point.",
+    "options": [
+      {
+        "id": "A",
+        "title": "Text and button",
+        "time": "Draft estimate",
+        "work": "A text-led introduction with a clear action button.",
+        "cost": "Not priced",
+        "preview": {
+          "component": "hero",
+          "props": {
+            "variant": "simple",
+            "image": false
+          }
+        },
+        "effort": 1,
+        "typicalHours": [
+          2,
+          4
+        ],
+        "hoursVerified": false
+      },
+      {
+        "id": "B",
+        "title": "Image with headline and button",
+        "time": "Draft estimate",
+        "work": "An introduction paired with a large image area and action button.",
+        "cost": "Not priced",
+        "preview": {
+          "component": "hero",
+          "props": {
+            "variant": "image",
+            "image": true
+          }
+        },
+        "effort": 2,
+        "typicalHours": [
+          3,
+          6
+        ],
+        "hoursVerified": false
+      }
+    ],
+    "recommended": "A",
+    "verified": false,
+    "kind": "visual"
   }
 ]

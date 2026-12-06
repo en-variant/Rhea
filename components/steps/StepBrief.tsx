@@ -13,12 +13,21 @@ import {
   ListOrdered,
   Quote as QuoteIcon,
 } from 'lucide-react';
+import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
 import { ERROR_STATES, STEP_INTROS, SUCCESS_TOASTS, pickCopy } from '@/lib/copy';
 import { presentBrief, presentedBriefToMarkdown, presentedQuestionsToText, priorityLabel } from './briefPresentation';
 import { questionIndexForItem } from './reviewEvidence';
 import { hasCurrentAnalysis, useRheaStore } from '@/lib/store';
+import { ChangeRequestPanel } from '@/components/ChangeRequestPanel';
+import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
+import { DeliveryCheck } from '@/components/DeliveryCheck';
+import { EMPTY_STATES, ERROR_STATES, STEP_INTROS, SUCCESS_TOASTS, pickCopy } from '@/lib/copy';
+import { briefToMarkdown, buildBrief, getQuestion, hasDraftEstimates as hasDraftEstimatesForAnswers, questionsToText } from '@/lib/engine';
+import type { Brief, BriefSection, Question } from '@/lib/schemas';
+import { encodeShareState } from '@/lib/share';
+import { useRheaStore } from '@/lib/store';
 
 export function StepBrief() {
   const prefersReduced = useReducedMotion();
@@ -30,6 +39,10 @@ export function StepBrief() {
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
   const clearEditedBriefValue = useRheaStore((s) => s.clearEditedBriefValue);
   const setQuestionIndex = useRheaStore((s) => s.setQuestionIndex);
+  const text = useRheaStore((s) => s.text);
+  const projectType = useRheaStore((s) => s.projectType);
+  const changeRequests = useRheaStore((s) => s.changeRequests);
+  const decisionLog = useRheaStore((s) => s.boardLog);
 
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -45,6 +58,20 @@ export function StepBrief() {
 
   const liveBrief = useMemo(() => analysis ? presentBrief(analysis, answers, editedBriefValues) : null,
     [analysis, answers, editedBriefValues]);
+  const hasDraftEstimates = useMemo(
+    () => hasDraftEstimatesForAnswers(projectType, answers),
+    [answers, projectType],
+  );
+  const openQuestions: Question[] = useMemo(() => {
+    if (!analysis || !liveBrief) return [];
+    const unresolvedTopics = new Set(
+      liveBrief.sections.filter((s) => s.value === null).map((s) => s.topicId)
+    );
+    return analysis.items
+      .filter((item) => unresolvedTopics.has(item.topicId))
+      .map((item) => getQuestion(item, analysis.projectType))
+      .filter((q): q is Question => q !== null);
+  }, [analysis, liveBrief]);
 
   if (!analysis || !liveBrief) return null;
 
@@ -78,9 +105,49 @@ export function StepBrief() {
     }
   }
 
+  function handleCopyLink() {
+    const encoded = encodeShareState({
+      v: 2,
+      projectType,
+      text,
+      answers,
+      briefEdits: editedBriefValues,
+      changeRequests,
+      decisionLog,
+    });
+    if (encoded.length > 6000) {
+      showToastMessage('This brief is too long for a chat link—use Download .json.');
+      return;
+    }
+    const url = `${window.location.origin}/b#d=${encoded}`;
+    void copyToClipboard(url, 'Share link copied—this URL contains the request text.');
+  }
+
+  function handleDownloadJson() {
+    const payload = JSON.stringify({
+      v: 2,
+      projectType,
+      text,
+      answers,
+      briefEdits: editedBriefValues,
+      changeRequests,
+      decisionLog,
+    }, null, 2);
+    const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `rhea-${projectType}-brief.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
+
   function handleDownloadMarkdown() {
     if (!liveBrief || !canExport()) return;
     const md = markdown;
+    if (!liveBrief) return;
+    const md = briefToMarkdown(liveBrief, { hasDraftEstimates });
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -137,6 +204,31 @@ export function StepBrief() {
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Back to review</span>
           </button>
+      <div className="background-media-scope mb-6 rounded-2xl p-4">
+        <BackgroundMedia />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="font-hand text-2xl text-coralText mb-0.5">Step 4 — Editable Brief &amp; Checklist</p>
+            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-forestDeep">
+              <SplitText text="Built strictly from confirmed facts." />
+            </h1>
+            <p className="text-sm text-forestDeep/80 mt-1">{pickCopy(STEP_INTROS.brief, 0)}</p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <ThreeDecisionOrb
+              progress={totalSectionsCount > 0 ? confirmedSectionsCount / totalSectionsCount : 1}
+              size={68}
+            />
+            <button
+              type="button"
+              onClick={() => setCurrentStep(2)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Back to review</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -181,6 +273,24 @@ export function StepBrief() {
             type="button"
             onClick={() => void copyToClipboard(markdown, SUCCESS_TOASTS[1])}
             className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+            onClick={handleCopyLink}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep"
+          >
+            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Copy link</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadJson}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Download .json</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void copyToClipboard(briefToMarkdown(liveBrief, { hasDraftEstimates }), SUCCESS_TOASTS[1])}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-forestDeep cursor-pointer"
           >
             <Copy className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Copy brief</span>
@@ -343,8 +453,35 @@ export function StepBrief() {
               ))}
             </ol>
           </div>
+          {openQuestions.length > 0 && (
+            <div className="mt-5 border-t border-forest/15 pt-4">
+              <p className="font-hand text-lg text-coralText mb-1">
+                {openQuestions.length} item{openQuestions.length === 1 ? '' : 's'} still open
+              </p>
+              <button
+                type="button"
+                onClick={() => setCurrentStep(3)}
+                className="text-xs font-medium text-forest underline underline-offset-4 hover:text-forestDeep cursor-pointer"
+              >
+                Answer remaining questions
+              </button>
+            </div>
+          )}
         </aside>
       </div>
+
+      <YourSiteSoFar analysis={analysis} answers={answers} readOnly />
+      {hasDraftEstimates && (
+        <p className="mt-4 text-xs text-forestDeep/70">Some estimates are drafts.</p>
+      )}
+
+      <div className="mt-6">
+        <ChangeRequestPanel />
+      </div>
+
+      {process.env.NEXT_PUBLIC_ENABLE_DELIVERY === 'true' && (
+        <DeliveryCheck />
+      )}
     </motion.section>
   );
 }

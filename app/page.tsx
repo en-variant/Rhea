@@ -81,6 +81,32 @@ export default function HomePage() {
         ) : !user ? (
           <main id="main-content" className="relative z-10 flex flex-1 flex-col">
             <AuthScreen onSuccess={(signedInUser) => setUser(signedInUser)} />
+    <div className={currentStep === 3 ? 'grid h-dvh grid-rows-[auto_1fr] overflow-hidden' : 'relative flex min-h-screen flex-col'}>
+      {currentStep !== 3 && <ThreeBackdrop step={user ? currentStep : 0} />}
+
+      {!authChecked ? (
+        <main className="relative z-10 flex flex-1 items-center justify-center p-6">
+          <p className="font-mono text-xs text-forestDeep/70">Opening Rhea notebook…</p>
+        </main>
+      ) : !user ? (
+        <main className="relative z-10 flex flex-1 flex-col">
+          <AuthScreen onSuccess={(signedInUser) => setUser(signedInUser)} />
+        </main>
+      ) : (
+        <>
+          <AppHeader
+            user={user}
+            currentStep={currentStep}
+            hasAnalysis={analysis !== null}
+            onSelectStep={setCurrentStep}
+            onReset={resetFlow}
+            onLogout={() => void handleLogout()}
+          />
+          <main className={currentStep === 3 ? 'relative z-10 min-h-0 overflow-hidden' : 'relative z-10 flex-1 overflow-x-hidden'}>
+            {currentStep === 1 && <StepPaste />}
+            {currentStep === 2 && <StepReview />}
+            {currentStep === 3 && <StepDecide />}
+            {currentStep === 4 && <StepBrief />}
           </main>
         ) : (
           <>
