@@ -53,6 +53,22 @@ function renderHeader(onLogout: () => Promise<void>) {
 }
 
 describe('AppHeader sign-out confirmation', () => {
+  it('opens the sign-out confirmation from the logo', async () => {
+    const onLogout = vi.fn().mockResolvedValue(undefined);
+    renderHeader(onLogout);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open sign-out confirmation' }));
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(onLogout).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(onLogout).not.toHaveBeenCalled();
+  });
+
   it('keeps the user signed in when the confirmation is cancelled', async () => {
     const onLogout = vi.fn().mockResolvedValue(undefined);
     renderHeader(onLogout);
@@ -86,7 +102,7 @@ describe('AppHeader sign-out confirmation', () => {
     const onLogout = vi.fn().mockRejectedValue(new Error('Request failed'));
     renderHeader(onLogout);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open sign-out confirmation' }));
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' }),
     );

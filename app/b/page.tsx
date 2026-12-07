@@ -1,24 +1,40 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { analyze, briefToMarkdown, buildBrief, hasDraftEstimates } from '@/lib/engine';
 import { decodeShareState, type EncodableShareState } from '@/lib/share';
 import type { Brief } from '@/lib/schemas';
 import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
 
 export default function SharedBriefPage() {
-  const [initial] = useState<{ state: EncodableShareState | null; error: string | null }>(() => {
-    if (typeof window === 'undefined') return { state: null, error: null };
-    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    const encoded = params.get('d');
-    if (!encoded) return { state: null, error: 'This brief link is missing its data.' };
-    try {
-      return { state: decodeShareState(encoded), error: null };
-    } catch (cause) {
-      return { state: null, error: cause instanceof Error ? cause.message : 'This share link is invalid.' };
-    }
+  const [initial, setInitial] = useState<{ state: EncodableShareState | null; error: string | null }>({
+    state: null,
+    error: null,
   });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const encoded = params.get('d');
+      if (!encoded) {
+        setInitial({ state: null, error: 'This brief link is missing its data.' });
+        return;
+      }
+
+      try {
+        setInitial({ state: decodeShareState(encoded), error: null });
+      } catch (cause) {
+        setInitial({
+          state: null,
+          error: cause instanceof Error ? cause.message : 'This share link is invalid.',
+        });
+      }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const state = initial.state;
   const error = initial.error;
 

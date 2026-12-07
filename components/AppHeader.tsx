@@ -56,8 +56,16 @@ export function AppHeader({
 
   return (
     <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl flex-wrap md:flex-nowrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 sm:py-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="site-container flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5 md:flex-nowrap sm:py-3">
+        <button
+          type="button"
+          onClick={() => {
+            setLogoutError(null);
+            setLogoutDialogOpen(true);
+          }}
+          aria-label="Open sign-out confirmation"
+          className="flex items-center gap-2.5 min-w-0 rounded-lg transition-colors hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest cursor-pointer"
+        >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest text-cream shadow-sm">
             <BookOpen className="w-4 h-4" aria-hidden="true" />
           </div>
@@ -69,7 +77,7 @@ export function AppHeader({
               receipts for every requirement
             </span>
           </div>
-        </div>
+        </button>
 
         <div className="order-3 md:order-2 w-full md:w-auto flex justify-center shrink-0">
           <ProgressPath

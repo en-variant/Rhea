@@ -13,7 +13,7 @@ import type { AuthUser } from '@/lib/auth';
 import { useRheaStore } from '@/lib/store';
 
 export default function HomePage() {
-  const [brandAnimationComplete, setBrandAnimationComplete] = useState(false);
+  const [loaderDone, setLoaderDone] = useState(false);
   const user = useRheaStore((s) => s.user);
   const authChecked = useRheaStore((s) => s.authChecked);
   const currentStep = useRheaStore((s) => s.currentStep);
@@ -24,7 +24,7 @@ export default function HomePage() {
   const setAuthChecked = useRheaStore((s) => s.setAuthChecked);
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
   const resetFlow = useRheaStore((s) => s.resetFlow);
-  const completeBrandAnimation = useCallback(() => setBrandAnimationComplete(true), []);
+  const completeLoader = useCallback(() => setLoaderDone(true), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,10 +61,13 @@ export default function HomePage() {
     <div className={currentStep === 3 ? 'grid h-dvh grid-rows-[auto_1fr] overflow-hidden' : 'relative flex min-h-screen flex-col'}>
       {currentStep !== 3 && <ThreeBackdrop step={user ? currentStep : 0} />}
 
-      {!authChecked || !brandAnimationComplete ? (
-        <BrandLoader onComplete={completeBrandAnimation} />
+      {!authChecked || !loaderDone ? (
+        <BrandLoader onComplete={completeLoader} />
       ) : !user ? (
-        <LandingExperience onSuccess={(signedInUser) => setUser(signedInUser)} />
+        <LandingExperience
+          loaderDone={loaderDone}
+          onSuccess={(signedInUser) => setUser(signedInUser)}
+        />
       ) : (
         <>
           <AppHeader
