@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { BrandLoader } from './BrandLoader';
 
@@ -32,29 +32,25 @@ afterEach(() => {
 });
 
 describe('BrandLoader', () => {
-  it('announces the brand while the liquid fill completes', () => {
+  it('announces progress, fades out, and completes without a skip control', () => {
     const onComplete = vi.fn();
     render(<BrandLoader onComplete={onComplete} />);
 
     expect(screen.getByRole('progressbar', { name: 'Loading Rhea Notebook' })).toHaveAttribute('aria-valuenow', '0');
     expect(onComplete).not.toHaveBeenCalled();
 
-    act(() => vi.advanceTimersByTime(2160));
+    act(() => vi.advanceTimersByTime(2360));
     expect(onComplete).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /skip animation/i })).not.toBeInTheDocument();
 
     act(() => vi.advanceTimersByTime(80));
-    expect(onComplete).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('button', { name: 'Skip animation' })).not.toBeInTheDocument();
-  });
-
-  it('allows visitors to skip the liquid fill', () => {
-    const onComplete = vi.fn();
-    render(<BrandLoader onComplete={onComplete} />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Skip animation' }));
-
-    expect(onComplete).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('button', { name: 'Skip animation' })).not.toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Loading Rhea Notebook' })).toHaveAttribute('aria-valuenow', '100');
+    expect(onComplete).not.toHaveBeenCalled();
+
+    act(() => vi.advanceTimersByTime(400));
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(
+      screen.getByRole('progressbar', { name: 'Loading Rhea Notebook' }).closest('.rhea-brand-loader'),
+    ).toHaveClass('rhea-brand-loader--fading');
   });
 });

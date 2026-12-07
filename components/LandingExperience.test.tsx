@@ -3,14 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { LandingExperience } from './LandingExperience';
-import { getLandingRevealProps } from './anim/LandingReveal';
 import type { AuthUser } from '@/lib/auth';
 
-function renderLanding(
-  onSuccess: (user: AuthUser) => void = () => undefined,
-  loaderDone = true,
-) {
-  return render(<LandingExperience loaderDone={loaderDone} onSuccess={onSuccess} />);
+function renderLanding(onSuccess: (user: AuthUser) => void = () => undefined) {
+  return render(<LandingExperience onSuccess={onSuccess} />);
 }
 
 let originalMatchMedia: PropertyDescriptor | undefined;
@@ -96,50 +92,15 @@ afterEach(() => {
 });
 
 describe('LandingExperience', () => {
-  it('keeps reveals hidden until the loader completes and disables motion when requested', () => {
-    const waitingForLoader = getLandingRevealProps('up', false, false);
-    expect(waitingForLoader.initial).toEqual({ opacity: 0, y: 60 });
-    expect(waitingForLoader.whileInView).toBeUndefined();
-
-    const reducedMotion = getLandingRevealProps('left', true, true);
-    expect(reducedMotion.initial).toBe(false);
-    expect(reducedMotion.whileInView).toBeUndefined();
-  });
-
-  it('keeps the hero timeline targets hidden until it is mounted after the loader', () => {
-    const { container } = renderLanding(() => undefined, false);
-    expect(container.querySelectorAll('[data-hero-title][data-entrance]')).toHaveLength(2);
-    expect(container.querySelector('[data-hero-copy][data-entrance]')).toBeInTheDocument();
-    expect(container.querySelector('[data-hero-scroll][data-entrance]')).toBeInTheDocument();
-    expect(container.querySelectorAll('[data-entrance]')).not.toHaveLength(0);
-  });
-
-  it('orders the welcome, role choice, receipt, and story as a connected scroll journey', () => {
+  it('starts the page at role choice and keeps the remaining sections in order', () => {
     const { container } = renderLanding();
     const sectionIds = Array.from(container.querySelectorAll('main > section'), (section) => section.id);
 
-    expect(sectionIds).toEqual(['welcome', 'choose-role', 'receipt', 'how-it-works', 'questions']);
-    expect(screen.getByRole('link', { name: 'Rhea Notebook home' })).toHaveAttribute('href', '/#welcome');
-    expect(screen.getByRole('link', { name: 'I’m a Client or Freelancer' })).toHaveAttribute(
-      'href',
-      '#role-title',
-    );
+    expect(sectionIds).toEqual(['choose-role', 'receipt', 'how-it-works', 'questions']);
+    expect(screen.getByRole('link', { name: 'Rhea Notebook home' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('heading', { name: 'Two sides. One shared understanding.' })).toBeInTheDocument();
     expect(container.querySelector('[data-thread-story-cards]')).toBeInTheDocument();
     expect(container.querySelector('[data-thread-end]')).toHaveTextContent('See your path');
-  });
-
-  it('scrolls to the welcome section when the logo is clicked from another section', () => {
-    window.history.replaceState(null, '', '/#receipt');
-    const { container } = renderLanding();
-    const welcome = container.querySelector<HTMLElement>('#welcome');
-    if (!welcome) throw new Error('The welcome section was not rendered.');
-    const scrollIntoView = vi.fn();
-    welcome.scrollIntoView = scrollIntoView;
-
-    fireEvent.click(screen.getByRole('link', { name: 'Rhea Notebook home' }));
-
-    expect(window.location.hash).toBe('#welcome');
-    expect(scrollIntoView).toHaveBeenCalled();
   });
 
   it('does not render the decorative scroll thread', () => {
@@ -150,7 +111,7 @@ describe('LandingExperience', () => {
   it('shows role-specific questions and opens a closable client login dialog', () => {
     renderLanding();
 
-    expect(screen.getByRole('heading', { name: 'Welcome to Rhea Notebooke' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Two sides. One shared understanding.' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
@@ -245,7 +206,7 @@ describe('LandingExperience', () => {
     const main = container.querySelector('main');
     if (!main) throw new Error('Expected the landing page to render.');
     fireEvent.pointerMove(main, { pointerType: 'mouse', clientX: 120, clientY: 100 });
-    rerender(<LandingExperience loaderDone onSuccess={onSuccess} />);
+    rerender(<LandingExperience onSuccess={onSuccess} />);
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close client sign in' })).toBeInTheDocument();
@@ -275,22 +236,4 @@ describe('LandingExperience', () => {
     expect(await screen.findByText('“Make it feel welcoming.”')).toBeInTheDocument();
   });
 
-  it('activates the committed water cursor on pointer movement and hides it on leave', () => {
-    const { container } = renderLanding();
-    const main = container.querySelector('main');
-    const lens = container.querySelector('.rhea-glass-cursor');
-    const trail = container.querySelector('.rhea-water-trail');
-
-    if (!main || !lens || !trail) {
-      throw new Error('Expected the committed cursor effect elements to render.');
-    }
-
-    fireEvent.pointerMove(main, { pointerType: 'mouse', clientX: 120, clientY: 100 });
-    expect(lens).toHaveClass('rhea-glass-cursor--active');
-    expect(trail).toHaveClass('rhea-water-trail--active');
-
-    fireEvent.pointerLeave(main);
-    expect(lens).not.toHaveClass('rhea-glass-cursor--active');
-    expect(trail).not.toHaveClass('rhea-water-trail--active');
-  });
 });

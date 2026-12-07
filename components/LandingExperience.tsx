@@ -1,11 +1,10 @@
 'use client';
 
-import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useAnimate, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { ArrowDown, ArrowRight, BookOpen, Check, CircleHelp, UserRound, UsersRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { getLandingRevealProps } from '@/components/anim/LandingReveal';
-import { CursorDistortionCanvas } from '@/components/anim/CursorDistortionCanvas';
 import { AuthScreen } from '@/components/AuthScreen';
 import type { AuthUser } from '@/lib/auth';
 
@@ -54,68 +53,85 @@ const STORY_STEPS = [
 
 
 interface LandingExperienceProps {
-  loaderDone: boolean;
   onSuccess: (user: AuthUser) => void;
 }
 
-export function LandingExperience({ loaderDone, onSuccess }: LandingExperienceProps) {
+export function LandingExperience({ onSuccess }: LandingExperienceProps) {
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalRole, setModalRole] = useState<Role | null>(null);
   const [hoveredRole, setHoveredRole] = useState<Role | null>(null);
   const [focusedRole, setFocusedRole] = useState<Role | null>(null);
   const [activeStory, setActiveStory] = useState(0);
-  const [cursorVisible, setCursorVisible] = useState(false);
-  const [webglCursorReady, setWebglCursorReady] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const roleTriggerRef = useRef<HTMLButtonElement>(null);
   const storyRefs = useRef<Array<HTMLElement | null>>([]);
-  const mainRef = useRef<HTMLElement>(null);
-  const cursorVisibleRef = useRef(false);
-  const previousPointerRef = useRef<{ x: number; y: number } | null>(null);
-  const cursorX = useMotionValue(-100);
-  const cursorY = useMotionValue(-100);
-  const cursorAngle = useMotionValue(0);
-  const cursorStretchX = useMotionValue(1);
-  const cursorStretchY = useMotionValue(1);
+  const introScrollTargetRef = useRef<string | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const reducedMotion = prefersReducedMotion ?? false;
-  const [heroScope, animateHero] = useAnimate<HTMLDivElement>();
+  const loaderDone = true;
+  const mainRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll();
-  const scrollProgress = useSpring(scrollYProgress, {
+  const pageProgress = useMotionValue(0);
+  const scrollProgress = useSpring(pageProgress, {
     stiffness: reducedMotion ? 1000 : 120,
     damping: reducedMotion ? 100 : 30,
     restDelta: 0.001,
   });
-  const orbitY = useTransform(scrollYProgress, [0, 0.18], [0, 56]);
   const receiptY = useTransform(scrollYProgress, [0.24, 0.52], [26, -26]);
   const receiptRotate = useTransform(scrollYProgress, [0.24, 0.52], [1, -1]);
-  const lensX = useSpring(cursorX, { stiffness: 440, damping: 42 });
-  const lensY = useSpring(cursorY, { stiffness: 440, damping: 42 });
-  const waterTrailX = useSpring(cursorX, { stiffness: 105, damping: 24 });
-  const waterTrailY = useSpring(cursorY, { stiffness: 105, damping: 24 });
-  const waterTrailLeft = useTransform(waterTrailX, (value) => value - 8);
-  const waterTrailTop = useTransform(waterTrailY, (value) => value - 8);
-  const lensAngle = useSpring(cursorAngle, { stiffness: 190, damping: 22 });
-  const lensScaleX = useSpring(cursorStretchX, { stiffness: 230, damping: 20 });
-  const lensScaleY = useSpring(cursorStretchY, { stiffness: 230, damping: 20 });
 
   useEffect(() => {
-    if (!loaderDone || reducedMotion) return;
+    const updateProgressRange = () => {
+      const heading = document.getElementById('role-title');
+      const start = heading
+        ? heading.getBoundingClientRect().top + window.scrollY
+        : 0;
+      const end = Math.max(
+        start + 1,
+        document.documentElement.scrollHeight - window.innerHeight,
+      );
+      const range = Math.max(1, end - start);
+      pageProgress.set(
+        Math.max(0, Math.min(1, (window.scrollY - start) / range)),
+      );
+    };
 
-    const timeline = animateHero(
-      [
-        ['[data-hero-title]', { opacity: 1, visibility: 'visible', y: 0 }, { duration: 0.9, ease: [0.33, 1, 0.68, 1] }],
-        ['[data-hero-copy]', { opacity: 1, visibility: 'visible', y: 0 }, { duration: 0.9, ease: [0.33, 1, 0.68, 1], at: '-0.2' }],
-        ['[data-hero-option-left]', { opacity: 1, visibility: 'visible', x: 0 }, { duration: 0.9, ease: [0.33, 1, 0.68, 1], at: '-0.2' }],
-        ['[data-hero-option-right]', { opacity: 1, visibility: 'visible', x: 0 }, { duration: 0.9, ease: [0.33, 1, 0.68, 1], at: '<' }],
-        ['[data-hero-scroll]', { opacity: 1, visibility: 'visible', y: 0 }, { duration: 0.9, ease: [0.33, 1, 0.68, 1], at: '-0.2' }],
-      ],
-      { autoplay: true },
-    );
+    updateProgressRange();
+    window.addEventListener('scroll', updateProgressRange, { passive: true });
+    window.addEventListener('resize', updateProgressRange, { passive: true });
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(updateProgressRange);
+    if (mainRef.current) observer?.observe(mainRef.current);
 
-    return () => timeline.stop();
-  }, [animateHero, loaderDone, reducedMotion]);
+    return () => {
+      window.removeEventListener('scroll', updateProgressRange);
+      window.removeEventListener('resize', updateProgressRange);
+      observer?.disconnect();
+    };
+  }, [pageProgress]);
+
+  useEffect(() => {
+    const scrollToIntroTarget = (target: string | null | undefined) => {
+      if (!target || introScrollTargetRef.current === target) return;
+      const element = document.getElementById(target);
+      if (!element) return;
+      introScrollTargetRef.current = target;
+      element.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    };
+    const onIntroComplete = (event: Event) => {
+      const customEvent = event as CustomEvent<{ target?: string | null }>;
+      scrollToIntroTarget(customEvent.detail?.target);
+    };
+
+    window.addEventListener('rhea:intro-complete', onIntroComplete);
+    return () => window.removeEventListener('rhea:intro-complete', onIntroComplete);
+  }, [reducedMotion]);
 
   useLayoutEffect(() => {
     const element = dialogRef.current;
@@ -172,38 +188,6 @@ export function LandingExperience({ loaderDone, onSuccess }: LandingExperiencePr
     setModalRole(null);
   }
 
-  function moveGlassCursor(event: PointerEvent<HTMLElement>) {
-    if (reducedMotion || (event.pointerType !== 'mouse' && event.pointerType !== 'pen')) return;
-
-    cursorX.set(event.clientX - 28);
-    cursorY.set(event.clientY - 28);
-    const previousPointer = previousPointerRef.current;
-    if (previousPointer) {
-      const deltaX = event.clientX - previousPointer.x;
-      const deltaY = event.clientY - previousPointer.y;
-      const distance = Math.hypot(deltaX, deltaY);
-      if (distance > 0) {
-        const stretch = 1 + Math.min(distance / 80, 0.4);
-        cursorAngle.set(Math.atan2(deltaY, deltaX) * (180 / Math.PI));
-        cursorStretchX.set(stretch);
-        cursorStretchY.set(1 / Math.sqrt(stretch));
-      }
-    }
-    previousPointerRef.current = { x: event.clientX, y: event.clientY };
-    if (!cursorVisibleRef.current) {
-      cursorVisibleRef.current = true;
-      setCursorVisible(true);
-    }
-  }
-
-  function hideGlassCursor() {
-    cursorVisibleRef.current = false;
-    previousPointerRef.current = null;
-    cursorStretchX.set(1);
-    cursorStretchY.set(1);
-    setCursorVisible(false);
-  }
-
   const roleContent = selectedRole ? ROLE_QUESTIONS[selectedRole] : null;
   const previewRole = hoveredRole ?? focusedRole;
 
@@ -211,12 +195,7 @@ export function LandingExperience({ loaderDone, onSuccess }: LandingExperiencePr
     <main
       ref={mainRef}
       className="relative isolate overflow-x-clip"
-      onPointerMove={moveGlassCursor}
-      onPointerLeave={hideGlassCursor}
     >
-      {!reducedMotion && (
-        <CursorDistortionCanvas targetRef={mainRef} onReady={setWebglCursorReady} />
-      )}
       {!reducedMotion && (
         <motion.div
           aria-hidden="true"
@@ -224,48 +203,10 @@ export function LandingExperience({ loaderDone, onSuccess }: LandingExperiencePr
           style={{ scaleX: scrollProgress }}
         />
       )}
-      {!reducedMotion && !webglCursorReady && (
-        <motion.div
-          aria-hidden="true"
-          className={`rhea-water-trail pointer-events-none fixed z-[59] h-16 w-16 rounded-full ${cursorVisible ? 'rhea-water-trail--active' : ''}`}
-          style={{ left: waterTrailLeft, top: waterTrailTop }}
-          animate={{ opacity: cursorVisible ? 0.7 : 0 }}
-          transition={{ duration: 0.2 }}
-        />
-      )}
-      {!reducedMotion && !webglCursorReady && (
-        <motion.div
-          aria-hidden="true"
-          className={`rhea-glass-cursor pointer-events-none fixed z-[60] h-14 w-14 rounded-full border border-white/75 backdrop-blur-md ${cursorVisible ? 'rhea-glass-cursor--active' : ''}`}
-          style={{ left: lensX, top: lensY, rotate: lensAngle, scaleX: lensScaleX, scaleY: lensScaleY }}
-          animate={{ opacity: cursorVisible ? 1 : 0 }}
-          transition={{ duration: 0.18 }}
-        >
-          <span className="absolute left-2 top-2 h-3 w-3 rounded-full bg-white/80 blur-[1px]" />
-          <span className="absolute inset-2 rounded-full border border-forest/15" />
-        </motion.div>
-      )}
       <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95 backdrop-blur-md">
         <div className="site-container flex items-center justify-between gap-4 py-3">
           <Link
-            href="/#welcome"
-            onClick={(event) => {
-              if (
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              ) {
-                return;
-              }
-              event.preventDefault();
-              window.history.replaceState(null, '', '/#welcome');
-              document.getElementById('welcome')?.scrollIntoView({
-                behavior: reducedMotion ? 'auto' : 'smooth',
-                block: 'start',
-              });
-            }}
+            href="/"
             className="inline-flex items-center gap-2.5 rounded-lg text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest"
             aria-label="Rhea Notebook home"
           >
@@ -280,39 +221,6 @@ export function LandingExperience({ loaderDone, onSuccess }: LandingExperiencePr
           </nav>
         </div>
       </header>
-
-      <section id="welcome" aria-labelledby="welcome-title" className="landing-section relative z-10 flex min-h-[calc(100svh-4rem)] scroll-mt-20 items-center overflow-hidden">
-        <motion.div aria-hidden="true" style={reducedMotion ? undefined : { y: orbitY }} className="pointer-events-none absolute -right-24 top-12 h-72 w-72 rounded-full border border-gold/35 sm:right-[8%] sm:top-16 sm:h-96 sm:w-96">
-          <div className="absolute inset-8 rounded-full border border-forest/10" />
-          <div className="absolute inset-20 rounded-full border border-coral/20" />
-        </motion.div>
-        <motion.div
-          ref={heroScope}
-          className="site-container relative text-center"
-        >
-            <p data-entrance="" data-hero-title="" className="mb-5 inline-flex items-center gap-2 rounded-full border border-forest/15 bg-creamSoft/80 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-forest">
-              <span className="h-2 w-2 rounded-full bg-coral" aria-hidden="true" />
-              A shared project notebook
-            </p>
-            <h1 data-entrance="" data-hero-title="" id="welcome-title" className="mx-auto max-w-5xl font-display text-5xl font-semibold leading-[1.04] tracking-tight text-forestDeep sm:text-7xl lg:text-8xl">
-              Welcome to <span className="text-forest">Rhea Notebooke</span>
-            </h1>
-            <p data-entrance="" data-hero-copy="" className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-forestDeep/80 sm:text-lg">
-              Turn a project request into a clear brief—with every decision grounded in what was actually said.
-            </p>
-            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <a data-entrance="" data-hero-option-left="" href="#choose-role" className="inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-semibold text-cream shadow-sm transition-colors hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-                Choose your role <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </a>
-              <a data-entrance="" data-hero-option-right="" href="#role-title" className="inline-flex items-center justify-center gap-2 rounded-xl border border-forest/20 bg-cream/70 px-5 py-3 text-sm font-semibold text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-                I’m a Client or Freelancer
-              </a>
-            </div>
-            <a data-entrance="" data-hero-scroll="" href="#choose-role" className="mt-12 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-forestDeep/65 hover:text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">
-              Scroll to explore <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-        </motion.div>
-      </section>
 
       <section id="choose-role" aria-labelledby="role-title" className="landing-section relative z-10 flex min-h-[calc(100svh-4rem)] scroll-mt-20 items-center">
         <div className="site-container">
@@ -738,7 +646,14 @@ export function LandingExperience({ loaderDone, onSuccess }: LandingExperiencePr
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
-              <AuthScreen onSuccess={onSuccess} embedded showWorkspaceSelection={false} />
+              <AuthScreen
+                onSuccess={(user) => {
+                  closeDialog();
+                  onSuccess(user);
+                }}
+                embedded
+                showWorkspaceSelection={false}
+              />
             </div>
           </div>
         )}

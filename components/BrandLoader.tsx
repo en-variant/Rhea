@@ -7,10 +7,9 @@ interface BrandLoaderProps {
   onComplete: () => void;
 }
 
-const LOADER_DURATION = 2200;
+const LOADER_DURATION = 2400;
 const PROGRESS_MESSAGES = [
-  { threshold: 0, message: 'Opening your notebook' },
-  { threshold: 35, message: 'Gathering project details' },
+  { threshold: 0, message: 'Gathering project details' },
   { threshold: 70, message: 'Almost ready' },
   { threshold: 100, message: 'Ready' },
 ] as const;
@@ -20,20 +19,19 @@ const LIQUID_WAVE =
 
 export function BrandLoader({ onComplete }: BrandLoaderProps) {
   const prefersReducedMotion = useReducedMotion();
-  const [skipped, setSkipped] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [fading, setFading] = useState(false);
   const intervalRef = useRef<number | null>(null);
+  const fadeTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (prefersReducedMotion) {
-      onComplete();
-      return;
-    }
-
+    const reducedMotion = prefersReducedMotion ?? false;
+    const fadeDuration = reducedMotion ? 150 : 400;
+    const progressDuration = reducedMotion ? 600 - fadeDuration : LOADER_DURATION;
     const startedAt = performance.now();
     const intervalId = window.setInterval(() => {
       const elapsed = performance.now() - startedAt;
-      const linearProgress = Math.min(elapsed / LOADER_DURATION, 1);
+      const linearProgress = Math.min(elapsed / progressDuration, 1);
       const nextProgress = Math.round(
         linearProgress < 0.3
           ? linearProgress * 1.4 * 100
@@ -48,23 +46,25 @@ export function BrandLoader({ onComplete }: BrandLoaderProps) {
       if (linearProgress >= 1) {
         window.clearInterval(intervalId);
         intervalRef.current = null;
-        onComplete();
+        setFading(true);
+        fadeTimeoutRef.current = window.setTimeout(onComplete, fadeDuration);
       }
     }, 40);
     intervalRef.current = intervalId;
 
     return () => {
       if (intervalRef.current !== null) window.clearInterval(intervalRef.current);
+      if (fadeTimeoutRef.current !== null) window.clearTimeout(fadeTimeoutRef.current);
     };
   }, [onComplete, prefersReducedMotion]);
 
-  const animationComplete = skipped || progress === 100;
+  const animationComplete = progress === 100 || fading;
   const currentMessage = [...PROGRESS_MESSAGES]
     .reverse()
     .find((item) => progress >= item.threshold)?.message ?? PROGRESS_MESSAGES[0].message;
 
   return (
-    <div className={`rhea-brand-loader fixed inset-0 z-[100] flex min-h-dvh items-center justify-center bg-cream px-5 ${animationComplete ? 'rhea-brand-loader--complete' : ''}`}>
+    <div className={`rhea-brand-loader fixed inset-0 z-[100] flex min-h-dvh items-center justify-center bg-cream px-5 ${animationComplete ? 'rhea-brand-loader--complete' : ''} ${fading ? 'rhea-brand-loader--fading' : ''}`}>
       <div
         role="progressbar"
         aria-label="Loading Rhea Notebook"
@@ -125,21 +125,6 @@ export function BrandLoader({ onComplete }: BrandLoaderProps) {
         <div aria-hidden="true" className="mt-3 h-px w-full max-w-3xl overflow-hidden bg-forest/15">
           <div className="h-full origin-left bg-forest" style={{ transform: `scaleX(${progress / 100})` }} />
         </div>
-        {!animationComplete && (
-          <button
-            type="button"
-            onClick={() => {
-              if (intervalRef.current !== null) window.clearInterval(intervalRef.current);
-              intervalRef.current = null;
-              setProgress(100);
-              setSkipped(true);
-              onComplete();
-            }}
-            className="mt-8 rounded-full border border-forest/30 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-forest transition-colors hover:border-forest hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest"
-          >
-            Skip animation
-          </button>
-        )}
       </div>
     </div>
   );

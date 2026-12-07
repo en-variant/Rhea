@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Caveat, DM_Sans, Fraunces, JetBrains_Mono } from 'next/font/google';
 import { InteractiveEffects } from '@/components/InteractiveEffects';
-import { ThreadCanvasLoader } from '@/components/anim/ThreadCanvasLoader';
+import IntroOverlay from '@/components/intro/IntroOverlay';
 import './globals.css';
 
 const fraunces = Fraunces({
@@ -46,12 +46,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`${fraunces.variable} ${dmSans.variable} ${jetbrainsMono.variable} ${caveat.variable} h-full antialiased`}
     >
       <body className="paper-grain min-h-full flex flex-col text-forestDeep font-sans selection:bg-coral/25 selection:text-forestDeep">
-        <ThreadCanvasLoader />
-        <div className="relative z-[1] flex flex-1 flex-col">{children}</div>
+        <div className="relative flex flex-1 flex-col">{children}</div>
         <InteractiveEffects />
+        <IntroOverlay />
       </body>
     </html>
   );
