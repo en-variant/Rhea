@@ -90,7 +90,11 @@ export function Camera({ region, seenZoom, onComplete, explainer, children }: Ca
 
   useEffect(() => {
     if (reducedMotion) {
-      onComplete();
+      timerRef.current = window.setTimeout(() => {
+        phaseRef.current = 'live';
+        setPhase('live');
+        onComplete();
+      }, 0);
     } else {
       timerRef.current = window.setTimeout(() => {
         phaseRef.current = 'zooming';
@@ -113,6 +117,17 @@ export function Camera({ region, seenZoom, onComplete, explainer, children }: Ca
       onComplete();
     }
   };
+
+  useEffect(() => {
+    if (phase !== 'zooming') return;
+    const complete = window.setTimeout(() => {
+      if (phaseRef.current !== 'zooming') return;
+      phaseRef.current = 'live';
+      setPhase('live');
+      onComplete();
+    }, duration * 1000 + 150);
+    return () => window.clearTimeout(complete);
+  }, [phase, duration, onComplete]);
 
   const skipIntro = () => {
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
@@ -144,11 +159,11 @@ export function Camera({ region, seenZoom, onComplete, explainer, children }: Ca
   };
 
   return (
-    <section className="space-y-2" aria-label="Page camera preview" data-camera-phase={phase}>
+    <section className="space-y-3" aria-label="Page camera preview" data-camera-phase={phase}>
       <p className="text-xs text-neutral-700">Typical layout, for orientation. This is not your site.</p>
-      <div ref={viewportRef} className="relative h-[min(43vh,380px)] min-h-[240px] overflow-hidden border border-neutral-300 bg-[#f7f5ef]">
+      <div ref={viewportRef} className="relative h-[clamp(280px,46vh,480px)] overflow-hidden rounded-2xl border border-neutral-300 bg-neutral-200 shadow-inner">
         <motion.div
-          className="absolute left-0 top-0 origin-top-left"
+          className="pointer-events-none absolute left-0 top-0 origin-top-left" aria-hidden="true"
           animate={transform}
           transition={reducedMotion || skipInstant || (phase === 'overview' && !returning)
             ? { duration: 0 }
@@ -158,30 +173,37 @@ export function Camera({ region, seenZoom, onComplete, explainer, children }: Ca
           <div ref={pageRef}>
             <MiniPage targetRegion={region} registerRegion={registerRegion} />
           </div>
-          {targetBox && (
-            <motion.div
-              className="absolute overflow-hidden bg-white"
-              style={{ left: targetBox.x, top: targetBox.y, width: targetBox.width, height: targetBox.height }}
-              initial={false}
-              animate={{ opacity: phase === 'live' ? 1 : 0 }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.25 }}
-              aria-label="Live option example"
-              aria-hidden={phase !== 'live'}
-              inert={phase !== 'live'}
-            >
-              {children}
-            </motion.div>
-          )}
+        </motion.div>
+        {/* The camera is decorative. The live surface is not scaled or clipped
+            to the old region bounds: dropdowns, form fields and cart controls
+            remain reachable at normal size on narrow stages. */}
+        <motion.div
+          className="absolute inset-0 overflow-y-auto overscroll-contain bg-neutral-50"
+          initial={false}
+          animate={{ opacity: phase === 'live' ? 1 : 0, y: reducedMotion || phase === 'live' ? 0 : 8 }}
+          transition={{ duration: reducedMotion ? 0 : 0.25 }}
+          style={{ pointerEvents: phase === 'live' ? 'auto' : 'none' }}
+          aria-label="Live option example"
+          aria-hidden={phase !== 'live'}
+          inert={phase !== 'live'}
+        >
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-neutral-200 bg-white px-3 py-2">
+            <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-600">
+              <span className="size-1.5 rounded-full bg-neutral-700" aria-hidden="true" /> Interactive example
+            </span>
+            <span className="text-[10px] text-neutral-500">Illustration only</span>
+          </div>
+          <div className="p-3 sm:p-4">{children}</div>
         </motion.div>
       </div>
       <div className="flex flex-wrap gap-2">
         {phase !== 'overview' && (
-          <button type="button" onClick={backToPage} className="border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-[#14352A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">
+          <button type="button" onClick={backToPage} className="rounded-lg border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">
             Back to full page
           </button>
         )}
         {phase !== 'live' && (
-          <button type="button" onClick={skipIntro} className="border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-[#14352A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">
+          <button type="button" onClick={skipIntro} className="rounded-lg border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">
             Skip intro
           </button>
         )}

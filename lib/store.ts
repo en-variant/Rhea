@@ -80,6 +80,10 @@ interface RheaState {
   clearPreviewOption: (topicId?: string) => void;
   openTopic: (topicId: string) => void;
   hoverOption: (optionId: OptionId | null) => void;
+  previewDecideOption: (optionId: OptionId) => boolean;
+  lockDecideOption: (optionId: OptionId) => void;
+  toggleDecideOptionLock: (optionId: OptionId) => void;
+  compareDecideOptions: (first: OptionId, second: OptionId) => void;
   pinOption: (optionId: OptionId) => void;
   unpinOption: (optionId: OptionId) => void;
   setStageWidthPercent: (percent: number) => void;
@@ -228,6 +232,48 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     },
   })),
 
+  // Passive exploration cannot reopen a dismissed panel or interrupt a lock.
+  previewDecideOption: (optionId) => {
+    const state = get();
+    if (state.ui.stageDismissed && !state.ui.stageOpen) return false;
+    if (state.stage.pinned.some((id) => id !== null)) return false;
+    if (state.ui.stageOpen && state.stage.hoverOptionId === optionId) return true;
+    set({
+      ui: { ...state.ui, stageOpen: true },
+      stage: { ...state.stage, hoverOptionId: optionId, mode: 'previewing' },
+    });
+    return true;
+  },
+
+  // Explicit programmatic locks (such as recommendations) are idempotent.
+  lockDecideOption: (optionId) => set((state) => {
+    if (state.ui.stageOpen && state.stage.pinned[0] === optionId &&
+        state.stage.pinned[1] === null && state.stage.hoverOptionId === null) return state;
+    return {
+      ui: { ...state.ui, stageOpen: true },
+      stage: { ...state.stage, pinned: [optionId, null], hoverOptionId: null, mode: 'explaining' },
+    };
+  }),
+
+  // A card click toggles its own single lock; unlocking retains the current
+  // preview until another option is explored, without remounting its content.
+  toggleDecideOptionLock: (optionId) => {
+    const state = get();
+    if (state.ui.stageOpen && state.stage.pinned[0] === optionId && state.stage.pinned[1] === null) {
+      set({
+        stage: { ...state.stage, pinned: [null, null], hoverOptionId: optionId, mode: 'previewing' },
+      });
+      return;
+    }
+    state.lockDecideOption(optionId);
+  },
+
+  // Comparison is deliberately separate from the ordinary option-card click.
+  compareDecideOptions: (first, second) => set((state) => first === second ? state : ({
+    ui: { ...state.ui, stageOpen: true },
+    stage: { ...state.stage, pinned: [first, second], hoverOptionId: null, mode: 'comparing' },
+  })),
+
   pinOption: (optionId) => set((state) => {
     const current = state.stage.pinned.filter((id): id is OptionId => id !== null);
     const pinned = current.includes(optionId)
@@ -258,6 +304,10 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
   closeDecideStage: () =>
     set((state) => ({
       ui: { ...state.ui, stageOpen: false, stageDismissed: true },
+      // Closing ends the lock, but keeps the last single preview for reopening.
+      stage: state.stage.pinned[0] && !state.stage.pinned[1]
+        ? { ...state.stage, pinned: [null, null], hoverOptionId: state.stage.pinned[0], mode: 'previewing' }
+        : state.stage,
     })),
 
   startDecisionSession: (sessionTopicIds) =>
