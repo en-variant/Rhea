@@ -18,15 +18,21 @@ import { AUTH_NOTES, ERROR_STATES, pickCopy } from '@/lib/copy';
 
 interface AuthScreenProps {
   onSuccess: (user: AuthUser) => void;
+  embedded?: boolean;
+  showWorkspaceSelection?: boolean;
 }
 
-export function AuthScreen({ onSuccess }: AuthScreenProps) {
+export function AuthScreen({
+  onSuccess,
+  embedded = false,
+  showWorkspaceSelection = true,
+}: AuthScreenProps) {
   const prefersReduced = useReducedMotion();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState<UserRole>('freelancer');
+  const [role, setRole] = useState<UserRole>('client');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -68,7 +74,7 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
   }
 
   return (
-    <section className="relative z-10 mx-auto flex w-full max-w-4xl flex-1 items-center justify-center px-4 py-10">
+    <section className={embedded ? 'relative z-10 mx-auto w-full max-w-4xl px-3 py-10 sm:px-6' : 'relative z-10 mx-auto flex w-full max-w-4xl flex-1 items-center justify-center px-4 py-10'}>
       <motion.div
         initial={prefersReduced ? false : { opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
@@ -105,51 +111,125 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <div>
               <h2 className="font-display text-2xl font-semibold text-forestDeep">
-                {mode === 'login' ? 'Sign in to workspace' : 'Create local account'}
+                {role === 'freelancer'
+                  ? 'Freelancer access'
+                  : mode === 'login'
+                    ? 'Sign in to workspace'
+                    : 'Create local account'}
               </h2>
               <p className="text-xs text-forestDeep/80 mt-0.5">
-                Choose your perspective and jump right in.
+                {role === 'freelancer'
+                  ? 'Freelancer sign-in and sign-up are not available yet.'
+                  : 'Choose your perspective and jump right in.'}
               </p>
             </div>
-            <div
-              className="inline-flex rounded-xl bg-cream p-1 border border-forest/15"
-              role="group"
-              aria-label="Authentication mode"
-            >
-              <button
-                type="button"
-                aria-pressed={mode === 'login'}
-                onClick={() => {
-                  setMode('login');
-                  setError(null);
-                }}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
-                  mode === 'login'
-                    ? 'bg-forest text-cream'
-                    : 'text-forestDeep/80 hover:text-forestDeep'
-                }`}
+            {role === 'client' && (
+              <div
+                className="inline-flex rounded-xl bg-cream p-1 border border-forest/15"
+                role="group"
+                aria-label="Authentication mode"
               >
-                Sign in
-              </button>
-              <button
-                type="button"
-                aria-pressed={mode === 'register'}
-                onClick={() => {
-                  setMode('register');
-                  setError(null);
-                }}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
-                  mode === 'register'
-                    ? 'bg-forest text-cream'
-                    : 'text-forestDeep/80 hover:text-forestDeep'
-                }`}
-              >
-                Register
-              </button>
-            </div>
+                <button
+                  type="button"
+                  aria-pressed={mode === 'login'}
+                  onClick={() => {
+                    setMode('login');
+                    setError(null);
+                  }}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
+                    mode === 'login'
+                      ? 'bg-forest text-cream'
+                      : 'text-forestDeep/80 hover:text-forestDeep'
+                  }`}
+                >
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={mode === 'register'}
+                  onClick={() => {
+                    setMode('register');
+                    setError(null);
+                  }}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
+                    mode === 'register'
+                      ? 'bg-forest text-cream'
+                      : 'text-forestDeep/80 hover:text-forestDeep'
+                  }`}
+                >
+                  Register
+                </button>
+              </div>
+            )}
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {showWorkspaceSelection && <div className="mb-5">
+            <span className="block text-xs font-medium text-forestDeep mb-1.5">
+              Choose your workspace
+            </span>
+            <div className="grid grid-cols-1 xs:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                aria-pressed={role === 'freelancer'}
+                onClick={() => {
+                  setRole('freelancer');
+                  setError(null);
+                }}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
+                  role === 'freelancer'
+                    ? 'border-forest bg-forest text-cream'
+                    : 'border-forest/20 bg-cream text-forestDeep hover:bg-creamSoft'
+                }`}
+              >
+                <Briefcase className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Freelancer / Team</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={role === 'client'}
+                onClick={() => {
+                  setRole('client');
+                  setError(null);
+                }}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
+                  role === 'client'
+                    ? 'border-forest bg-forest text-cream'
+                    : 'border-forest/20 bg-cream text-forestDeep hover:bg-creamSoft'
+                }`}
+              >
+                <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Client</span>
+              </button>
+            </div>
+          </div>}
+
+          {role === 'freelancer' ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="rounded-2xl border border-forest/15 bg-cream px-4 py-6 text-center sm:px-6"
+            >
+              <h3 className="font-display text-2xl font-semibold text-forestDeep">
+                Launching Soon
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-forestDeep/80">
+                Freelancer sign-in and account creation are not available yet.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setRole('client');
+                  setError(null);
+                }}
+                className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-4 py-2.5 text-sm font-medium text-cream transition-colors hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              >
+                Choose Client
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <>
+              <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'register' && (
               <div>
                 <label
@@ -224,40 +304,6 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
               </div>
             </div>
 
-            <div>
-              <span className="block text-xs font-medium text-forestDeep mb-1.5">
-                Signed in as
-              </span>
-              <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  aria-pressed={role === 'freelancer'}
-                  onClick={() => setRole('freelancer')}
-                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
-                    role === 'freelancer'
-                      ? 'border-forest bg-forest text-cream'
-                      : 'border-forest/20 bg-cream text-forestDeep hover:bg-creamSoft'
-                  }`}
-                >
-                  <Briefcase className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Freelancer / Team</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={role === 'client'}
-                  onClick={() => setRole('client')}
-                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
-                    role === 'client'
-                      ? 'border-forest bg-forest text-cream'
-                      : 'border-forest/20 bg-cream text-forestDeep hover:bg-creamSoft'
-                  }`}
-                >
-                  <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Client</span>
-                </button>
-              </div>
-            </div>
-
             {error && (
               <p
                 role="alert"
@@ -275,48 +321,34 @@ export function AuthScreen({ onSuccess }: AuthScreenProps) {
               <span>{loading ? 'Opening notebook…' : mode === 'login' ? 'Sign in' : 'Create & enter'}</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
-          </form>
+            </form>
 
-          <div className="mt-6 border-t border-forest/15 pt-4">
-            <p className="text-[11px] uppercase tracking-wider text-forestDeep/75 font-mono mb-2.5 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-coralInk" aria-hidden="true" />
-              <span>Quick demo access</span>
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() =>
-                  void submitCredentials({
-                    email: 'chandan@rhea.app',
-                    password: 'rhea-demo-user',
-                    name: 'Chandan (Team Lead)',
-                    role: 'freelancer',
-                  })
-                }
-                className="rounded-xl border border-forest/20 bg-cream px-3 py-2 text-left text-xs hover:border-forest hover:bg-cream/80 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
-              >
-                <span className="block font-semibold text-forestDeep">Freelancer Demo</span>
-                <span className="font-mono text-[11px] text-forestDeep/75">chandan@rhea.app</span>
-              </button>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() =>
-                  void submitCredentials({
-                    email: 'client@bakery.co',
-                    password: 'rhea-demo-user',
-                    name: 'Maya (Client)',
-                    role: 'client',
-                  })
-                }
-                className="rounded-xl border border-forest/20 bg-cream px-3 py-2 text-left text-xs hover:border-forest hover:bg-cream/80 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
-              >
-                <span className="block font-semibold text-forestDeep">Client Demo</span>
-                <span className="font-mono text-[11px] text-forestDeep/75">client@bakery.co</span>
-              </button>
+            <div className="mt-6 border-t border-forest/15 pt-4">
+              <p className="text-[11px] uppercase tracking-wider text-forestDeep/75 font-mono mb-2.5 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-coralInk" aria-hidden="true" />
+                <span>Quick demo access</span>
+              </p>
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() =>
+                    void submitCredentials({
+                      email: 'client@bakery.co',
+                      password: 'rhea-demo-user',
+                      name: 'Maya (Client)',
+                      role: 'client',
+                    })
+                  }
+                  className="rounded-xl border border-forest/20 bg-cream px-3 py-2 text-left text-xs hover:border-forest hover:bg-cream/80 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+                >
+                  <span className="block font-semibold text-forestDeep">Client Demo</span>
+                  <span className="font-mono text-[11px] text-forestDeep/75">client@bakery.co</span>
+                </button>
+              </div>
             </div>
-          </div>
+            </>
+          )}
         </div>
       </motion.div>
     </section>

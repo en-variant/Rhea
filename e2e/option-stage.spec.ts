@@ -3,7 +3,7 @@ import { compressToEncodedURIComponent } from 'lz-string';
 
 async function enterDemo(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: /Freelancer Demo/i }).click({ force: true });
+  await page.getByRole('button', { name: /Client Demo/i }).click({ force: true });
   await expect(page.getByLabel('Client project request')).toBeVisible();
 }
 
@@ -63,7 +63,7 @@ test('compares two navigation options and shows money only after a freelancer ra
 
 test('the keyboard can open a topic, preview, pin and choose without mouse interaction', async ({ page }) => {
   await page.goto('/');
-  const demo = page.getByRole('button', { name: /Freelancer Demo/i });
+  const demo = page.getByRole('button', { name: /Client Demo/i });
   await demo.focus();
   await page.keyboard.press('Enter');
   const request = page.getByLabel('Client project request');

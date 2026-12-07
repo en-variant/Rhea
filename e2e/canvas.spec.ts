@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 
 async function enterDemo(page: import('@playwright/test').Page) {
   await page.goto('/');
-  const demo = page.getByRole('button', { name: /Freelancer Demo/i });
+  const demo = page.getByRole('button', { name: /Client Demo/i });
   await demo.click({ force: true });
 }
 
