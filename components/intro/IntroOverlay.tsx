@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import styles from './IntroOverlay.module.css';
 
@@ -33,7 +33,6 @@ interface IntroOverlayProps {
 export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const [active, setActive] = useState(pathname === '/');
   const overlayRef = useRef<HTMLDivElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
@@ -64,13 +63,19 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
     const overlay = overlayRef.current;
     const stack = stackRef.current;
     const ring = ringRef.current;
+    const previousBodyOverflow = document.body.style.overflow;
+    let bodyScrollLocked = true;
+    document.body.style.overflow = 'hidden';
     let queuedExit: ExitRequest | null = null;
 
-    const pushPage = (target: string | null) => {
+    const pushPage = () => {
       if (pushedRef.current) return;
       pushedRef.current = true;
+      if (bodyScrollLocked) {
+        document.body.style.overflow = previousBodyOverflow;
+        bodyScrollLocked = false;
+      }
       startTransition(() => router.push('/page2'));
-      return target;
     };
 
     const beginExit = (target: string | null) => {
@@ -88,7 +93,6 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
       const startedAt = performance.now();
 
       exitingRef.current = true;
-      setActive(true);
       currentSpirit?.setOrigin(x, y);
       document.documentElement.classList.add('intro-exiting');
       overlay?.style.setProperty('--cx', `${x}px`);
@@ -108,10 +112,10 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
           if (ring) ring.style.opacity = String(Math.sin(Math.PI * wipeProgress) * 0.8);
           currentSpirit?.setCanvasOpacity(1 - segment(progress, 0.6, 1));
         } else if (stack) {
-          stack.style.opacity = String(1 - progress);
+          if (overlay) overlay.style.opacity = String(1 - progress);
         }
 
-        if (progress >= 0.4 && !pushedRef.current) pushPage(target);
+        if (progress >= 0.4 && !pushedRef.current) pushPage();
         if (progress < 1) {
           raf = requestAnimationFrame(tick);
           return;
@@ -124,7 +128,6 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
           new CustomEvent('rhea:intro-complete', { detail: { target } }),
         );
         onComplete();
-        setActive(false);
       };
 
       raf = requestAnimationFrame(tick);
@@ -219,6 +222,7 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
       window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('rhea:exit-intro', onCustomExit);
+      if (bodyScrollLocked) document.body.style.overflow = previousBodyOverflow;
       if (!exitingRef.current) {
         cancelAnimationFrame(raf);
         spiritRef.current?.dispose();
@@ -226,8 +230,6 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
       }
     };
   }, [onComplete, pathname, router]);
-
-  if (!active && pathname !== '/') return null;
 
   return (
     <div ref={overlayRef} className={styles.overlay} aria-hidden="true">

@@ -10,7 +10,7 @@ import { Simulator } from './simulator.js';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-function createRenderer(canvas, alpha = false) {
+function createRenderer(canvas, alpha = false, pixelRatioCap = 2) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     alpha,
@@ -18,7 +18,7 @@ function createRenderer(canvas, alpha = false) {
     powerPreference: 'high-performance',
     premultipliedAlpha: false,
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.setClearColor(SPIRIT.clearColor, alpha ? 0 : 1);
   return renderer;
@@ -67,6 +67,7 @@ export function createSpirit(container) {
   const pointerPlane = new THREE.Plane();
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const isTouch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+  let spiritPixelRatioCap = isTouch ? 1 : 2;
   const state = {
     mode: 'css-smoke',
     fallbackReason: '',
@@ -107,13 +108,15 @@ export function createSpirit(container) {
   function resize() {
     const width = Math.max(1, window.innerWidth);
     const height = Math.max(1, window.innerHeight);
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-
-    [smokeRenderer, spiritRenderer].forEach((renderer) => {
-      if (!renderer) return;
-      renderer.setPixelRatio(pixelRatio);
-      renderer.setSize(width, height, false);
-    });
+    const devicePixelRatio = window.devicePixelRatio || 1;
+    if (smokeRenderer) {
+      smokeRenderer.setPixelRatio(Math.min(devicePixelRatio, 0.75));
+      smokeRenderer.setSize(width, height, false);
+    }
+    if (spiritRenderer) {
+      spiritRenderer.setPixelRatio(Math.min(devicePixelRatio, spiritPixelRatioCap));
+      spiritRenderer.setSize(width, height, false);
+    }
 
     if (smokeRenderer && smoke) {
       const size = smokeRenderer.getDrawingBufferSize(new THREE.Vector2());
@@ -183,7 +186,7 @@ export function createSpirit(container) {
     if (!smokeRenderer || spiritRenderer || state.prefersReducedMotion || disposed) return;
 
     try {
-      spiritRenderer = createRenderer(spiritCanvas);
+      spiritRenderer = createRenderer(spiritCanvas, false, spiritPixelRatioCap);
       if (
         !spiritRenderer.capabilities.isWebGL2 ||
         !spiritRenderer.extensions.has('EXT_color_buffer_float')
@@ -247,6 +250,8 @@ export function createSpirit(container) {
   function lowerQuality() {
     if (downgraded || !spiritRenderer || !camera) return;
     downgraded = true;
+    spiritPixelRatioCap = 1;
+    resize();
     buildParticles(getParticleQuality(isTouch, true));
   }
 
@@ -355,7 +360,7 @@ export function createSpirit(container) {
     attachListeners();
     if (!smokeRenderer) {
       try {
-        smokeRenderer = createRenderer(smokeCanvas);
+        smokeRenderer = createRenderer(smokeCanvas, false, 0.75);
         smokeRenderer.setClearColor(0x000000, 1);
         smoke = new Smoke(smokeRenderer);
         const size = smokeRenderer.getDrawingBufferSize(new THREE.Vector2());

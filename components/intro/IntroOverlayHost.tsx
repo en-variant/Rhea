@@ -1,9 +1,8 @@
 'use client';
 
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { usePathname } from 'next/navigation';
-
-const IntroOverlay = lazy(() => import('./IntroOverlay'));
+import IntroOverlay from './IntroOverlay';
 
 export default function IntroOverlayHost() {
   const pathname = usePathname();
@@ -17,9 +16,5 @@ export default function IntroOverlayHost() {
 
   if (!visible) return null;
 
-  return (
-    <Suspense fallback={null}>
-      <IntroOverlay onComplete={() => setVisible(false)} />
-    </Suspense>
-  );
+  return <IntroOverlay onComplete={() => setVisible(false)} />;
 }

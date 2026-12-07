@@ -8,7 +8,6 @@
   z-index: 5;
   overflow: hidden;
   pointer-events: none;
-  background: #000;
 }
 
 .stack[data-spirit-mode='css-smoke']::before {
@@ -28,6 +27,7 @@
   position: absolute;
   inset: 0;
   isolation: isolate;
+  background: #000;
   -webkit-mask-image: radial-gradient(
     circle at var(--cx) var(--cy),
     transparent calc(var(--r) - var(--f)),
