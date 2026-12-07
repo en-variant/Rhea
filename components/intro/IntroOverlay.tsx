@@ -26,7 +26,11 @@ interface ExitRequest {
   target: string | null;
 }
 
-export default function IntroOverlay() {
+interface IntroOverlayProps {
+  onComplete: () => void;
+}
+
+export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [active, setActive] = useState(pathname === '/');
@@ -119,6 +123,7 @@ export default function IntroOverlay() {
         window.dispatchEvent(
           new CustomEvent('rhea:intro-complete', { detail: { target } }),
         );
+        onComplete();
         setActive(false);
       };
 
@@ -220,7 +225,7 @@ export default function IntroOverlay() {
         spiritRef.current = null;
       }
     };
-  }, [pathname, router]);
+  }, [onComplete, pathname, router]);
 
   if (!active && pathname !== '/') return null;
 

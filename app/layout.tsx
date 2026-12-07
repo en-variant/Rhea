@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Caveat, DM_Sans, Fraunces, JetBrains_Mono } from 'next/font/google';
 import { InteractiveEffects } from '@/components/InteractiveEffects';
-import IntroOverlay from '@/components/intro/IntroOverlay';
+import IntroOverlayHost from '@/components/intro/IntroOverlayHost';
 import './globals.css';
 
 const fraunces = Fraunces({
@@ -52,7 +52,7 @@ export default function RootLayout({
       <body className="paper-grain min-h-full flex flex-col text-forestDeep font-sans selection:bg-coral/25 selection:text-forestDeep">
         <div className="relative flex flex-1 flex-col">{children}</div>
         <InteractiveEffects />
-        <IntroOverlay />
+        <IntroOverlayHost />
       </body>
     </html>
   );

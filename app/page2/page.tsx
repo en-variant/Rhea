@@ -1,36 +1,18 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { BrandLoader } from '@/components/BrandLoader';
+import { useCallback, useEffect, useRef } from 'react';
 import { LandingExperience } from '@/components/LandingExperience';
+import { useRouter } from 'next/navigation';
 import type { AuthUser } from '@/lib/auth';
 import { useRheaStore } from '@/lib/store';
 
-const AuthenticatedWorkspace = dynamic(
-  () => import('@/components/AuthenticatedWorkspace'),
-  {
-    ssr: false,
-    loading: () => (
-      <div
-        className="flex min-h-dvh items-center justify-center bg-cream text-sm text-forestDeep/70"
-        role="status"
-      >
-        Preparing your workspace…
-      </div>
-    ),
-  },
-);
-
 export default function RheaAppPage() {
-  const [loaderVisible, setLoaderVisible] = useState(false);
   const user = useRheaStore((state) => state.user);
   const authChecked = useRheaStore((state) => state.authChecked);
   const setUser = useRheaStore((state) => state.setUser);
   const setAuthChecked = useRheaStore((state) => state.setAuthChecked);
-  const resetFlow = useRheaStore((state) => state.resetFlow);
   const authenticatedInThisPage = useRef(false);
-  const completeLoader = useCallback(() => setLoaderVisible(false), []);
+  const router = useRouter();
 
   useEffect(() => {
     let cancelled = false;
@@ -42,6 +24,7 @@ export default function RheaAppPage() {
         if (!cancelled && !authenticatedInThisPage.current) {
           setUser(data.user ?? null);
           setAuthChecked(true);
+          if (data.user) router.replace('/page2/workspace');
         }
       })
       .catch(() => {
@@ -54,27 +37,18 @@ export default function RheaAppPage() {
     return () => {
       cancelled = true;
     };
-  }, [setUser, setAuthChecked]);
+  }, [router, setUser, setAuthChecked]);
 
   const handleAuthSuccess = useCallback(
     (signedInUser: AuthUser) => {
       authenticatedInThisPage.current = true;
       setAuthChecked(true);
       setUser(signedInUser);
-      setLoaderVisible(true);
+      window.sessionStorage.setItem('rhea-fresh-auth', '1');
+      router.push('/page2/workspace');
     },
-    [setAuthChecked, setUser],
+    [router, setAuthChecked, setUser],
   );
-
-  const handleLogout = useCallback(async () => {
-    const response = await fetch('/api/auth/logout', { method: 'POST' });
-    if (!response.ok) {
-      throw new Error('Sign out request failed.');
-    }
-    authenticatedInThisPage.current = false;
-    setUser(null);
-    resetFlow();
-  }, [resetFlow, setUser]);
 
   if (!authChecked) {
     return (
@@ -93,9 +67,12 @@ export default function RheaAppPage() {
   }
 
   return (
-    <>
-      <AuthenticatedWorkspace user={user} onLogout={handleLogout} />
-      {loaderVisible && <BrandLoader onComplete={completeLoader} />}
-    </>
+    <div
+      className="flex min-h-dvh items-center justify-center bg-cream text-sm text-forestDeep/70"
+      role="status"
+      aria-live="polite"
+    >
+      Opening your workspace…
+    </div>
   );
 }
