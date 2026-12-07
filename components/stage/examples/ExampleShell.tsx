@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { BrowserBar } from './PreviewVisuals';
 
 export function ExampleShell({ children, compact, forCamera = false }: { children: ReactNode; compact: boolean; forCamera?: boolean }) {
   const [mobile, setMobile] = useState(false);
@@ -16,14 +17,15 @@ export function ExampleShell({ children, compact, forCamera = false }: { childre
                 type="button"
                 aria-pressed={label === 'Mobile' ? mobile : !mobile}
                 onClick={() => setMobile(label === 'Mobile')}
-                className={`border px-2 py-1 text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A] ${mobile === (label === 'Mobile') ? 'border-[#1F4D3A] bg-[#EEF4EF]' : 'border-neutral-300 bg-white'}`}
+                className={`border px-2 py-1 text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#333333] ${mobile === (label === 'Mobile') ? 'border-neutral-800 bg-neutral-200' : 'border-neutral-300 bg-white'}`}
               >{label}</button>
             ))}
           </div>
         </div>
       )}
-      <div className="@container/example relative max-w-full border border-neutral-300 bg-[#f7f5ef] p-3" style={{ width: mobile ? '390px' : compact ? '100%' : '100%' }}>
-        {children}
+      <div className="relative max-w-full overflow-hidden rounded-xl border border-neutral-300 bg-white shadow-sm" style={{ width: mobile ? '320px' : compact ? '100%' : '100%' }}>
+        <BrowserBar />
+        <div className="@container/example min-w-0 bg-neutral-50 p-3 sm:p-4">{children}</div>
       </div>
       {!forCamera && <p className="text-xs text-neutral-700">Example of this option. Look and style are decided separately.</p>}
     </div>

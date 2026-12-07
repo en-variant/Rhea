@@ -1,0 +1,997 @@
+{
+  "deadline|Within one week (fast turnaround)": [
+    {
+      "label": "Schedule",
+      "graphic": "timeline",
+      "heading": "One week",
+      "items": [
+        "Plan",
+        "Design",
+        "Build",
+        "Review"
+      ]
+    },
+    {
+      "label": "Review",
+      "graphic": "document",
+      "heading": "First version",
+      "items": [
+        "Focused scope",
+        "Short review window"
+      ]
+    }
+  ],
+  "deadline|Within three to four weeks (standard pace)": [
+    {
+      "label": "Schedule",
+      "graphic": "timeline",
+      "heading": "Three to four weeks",
+      "items": [
+        "Plan",
+        "Design",
+        "Build",
+        "Review",
+        "Refine"
+      ]
+    },
+    {
+      "label": "Review",
+      "graphic": "document",
+      "heading": "First version",
+      "items": [
+        "More time for iteration",
+        "Structured review"
+      ]
+    }
+  ],
+  "content_provider|I will send all page text before design starts": [
+    {
+      "label": "Provide copy",
+      "graphic": "document",
+      "heading": "Client-provided text",
+      "items": [
+        "Page text",
+        "Headlines",
+        "Contact details"
+      ]
+    },
+    {
+      "label": "Place content",
+      "graphic": "layout",
+      "heading": "Text placed in the layout",
+      "items": [
+        "Homepage",
+        "About",
+        "Services"
+      ]
+    }
+  ],
+  "content_provider|The freelancer should draft or polish the copy": [
+    {
+      "label": "Draft copy",
+      "graphic": "document",
+      "heading": "Freelancer draft",
+      "items": [
+        "Draft headline",
+        "Draft page copy",
+        "Draft calls to action"
+      ]
+    },
+    {
+      "label": "Review copy",
+      "graphic": "document",
+      "heading": "Client reviews wording",
+      "items": [
+        "Review draft",
+        "Suggest changes",
+        "Approve text"
+      ]
+    }
+  ],
+  "media_provider|I already have my logo and photos ready to share": [
+    {
+      "label": "Share files",
+      "graphic": "gallery",
+      "heading": "Your existing assets",
+      "items": [
+        "Logo",
+        "Photo 1",
+        "Photo 2"
+      ]
+    },
+    {
+      "label": "Place assets",
+      "graphic": "layout",
+      "heading": "Layout using supplied assets",
+      "items": [
+        "Header logo",
+        "Image area",
+        "Page content"
+      ]
+    }
+  ],
+  "media_provider|Use curated stock photos (and simple text logo if needed)": [
+    {
+      "label": "Curate images",
+      "graphic": "gallery",
+      "heading": "Example stock selections",
+      "items": [
+        "Landscape",
+        "Architecture",
+        "Detail"
+      ]
+    },
+    {
+      "label": "Place assets",
+      "graphic": "layout",
+      "heading": "Neutral stock-based layout",
+      "items": [
+        "Text logo",
+        "Selected image",
+        "Page content"
+      ]
+    }
+  ],
+  "budget|Lean starter build focused on essentials only": [
+    {
+      "label": "Scope",
+      "graphic": "layout",
+      "heading": "Essentials only",
+      "items": [
+        "Core pages",
+        "Essential content",
+        "Contact"
+      ]
+    },
+    {
+      "label": "Work",
+      "graphic": "timeline",
+      "heading": "Focused build",
+      "items": [
+        "Scope",
+        "Build",
+        "Review"
+      ]
+    }
+  ],
+  "budget|Full custom build with tailored design and polish": [
+    {
+      "label": "Scope",
+      "graphic": "layout",
+      "heading": "Tailored website",
+      "items": [
+        "Custom layouts",
+        "Tailored visuals",
+        "Polished details"
+      ]
+    },
+    {
+      "label": "Work",
+      "graphic": "timeline",
+      "heading": "Custom build",
+      "items": [
+        "Scope",
+        "Design",
+        "Build",
+        "Refine",
+        "Review"
+      ]
+    }
+  ],
+  "visual_style|Clean and minimal (plenty of whitespace, crisp typography)": [
+    {
+      "label": "First impression",
+      "graphic": "minimal",
+      "heading": "Clear, quiet layout",
+      "items": [
+        "Generous whitespace",
+        "Simple typography",
+        "Orderly sections"
+      ]
+    },
+    {
+      "label": "Content",
+      "graphic": "minimal",
+      "heading": "Simple content hierarchy",
+      "items": [
+        "Headline",
+        "Short description",
+        "Action"
+      ]
+    }
+  ],
+  "visual_style|Bold and expressive (strong colours, custom graphics, motion)": [
+    {
+      "label": "First impression",
+      "graphic": "expressive",
+      "heading": "Dynamic composition",
+      "items": [
+        "Oversized type",
+        "Graphic shapes",
+        "Motion cues"
+      ]
+    },
+    {
+      "label": "Content",
+      "graphic": "expressive",
+      "heading": "Expressive content hierarchy",
+      "items": [
+        "Strong headline",
+        "Graphic detail",
+        "Action"
+      ]
+    }
+  ],
+  "domain_hosting|I already own the domain and just need it connected": [
+    {
+      "label": "Existing domain",
+      "graphic": "flow",
+      "heading": "Connect your domain",
+      "items": [
+        "Your domain",
+        "DNS connection",
+        "Website"
+      ]
+    },
+    {
+      "label": "Launch",
+      "graphic": "document",
+      "heading": "Check the connection",
+      "items": [
+        "Domain resolves",
+        "Website loads"
+      ]
+    }
+  ],
+  "domain_hosting|I need help buying the domain and setting up hosting": [
+    {
+      "label": "Setup",
+      "graphic": "flow",
+      "heading": "Set up domain and host",
+      "items": [
+        "Choose domain",
+        "Set up hosting",
+        "Connect website"
+      ]
+    },
+    {
+      "label": "Launch",
+      "graphic": "document",
+      "heading": "New site setup",
+      "items": [
+        "Domain configured",
+        "Hosting configured",
+        "Website loads"
+      ]
+    }
+  ],
+  "cms_editing|Static site (ask the freelancer when rare edits are needed)": [
+    {
+      "label": "Request edit",
+      "graphic": "flow",
+      "heading": "Freelancer-managed updates",
+      "items": [
+        "Request a change",
+        "Freelancer edits",
+        "Publish"
+      ]
+    },
+    {
+      "label": "Example",
+      "graphic": "static",
+      "heading": "Static page content",
+      "items": [
+        "Content stays as published"
+      ]
+    }
+  ],
+  "cms_editing|Editable CMS so I can update pages and photos myself": [
+    {
+      "label": "Edit page",
+      "graphic": "editor",
+      "heading": "Content dashboard",
+      "items": [
+        "Edit sample headline",
+        "Preview your change"
+      ]
+    },
+    {
+      "label": "Publish preview",
+      "graphic": "editor",
+      "heading": "Update page content",
+      "items": [
+        "Edit text",
+        "Preview result"
+      ]
+    }
+  ],
+  "languages|Single language only": [
+    {
+      "label": "Website",
+      "graphic": "language",
+      "heading": "Single-language example",
+      "items": [
+        "One language"
+      ]
+    },
+    {
+      "label": "Content",
+      "graphic": "document",
+      "heading": "One set of content",
+      "items": [
+        "Homepage",
+        "About",
+        "Contact"
+      ]
+    }
+  ],
+  "languages|Two or more languages with a switcher": [
+    {
+      "label": "Website",
+      "graphic": "language",
+      "heading": "Language-switching example",
+      "items": [
+        "English",
+        "Kannada"
+      ]
+    },
+    {
+      "label": "Content",
+      "graphic": "document",
+      "heading": "Separate language content",
+      "items": [
+        "English pages",
+        "Kannada pages"
+      ]
+    }
+  ],
+  "mobile_responsive|Full mobile, tablet, and desktop layouts": [
+    {
+      "label": "Desktop",
+      "graphic": "devices",
+      "heading": "Responsive layout",
+      "items": [
+        "Desktop",
+        "Tablet",
+        "Phone"
+      ]
+    },
+    {
+      "label": "Resize",
+      "graphic": "devices",
+      "heading": "Adapts across screens",
+      "items": [
+        "Desktop",
+        "Tablet",
+        "Phone"
+      ]
+    }
+  ],
+  "mobile_responsive|Desktop-first only (internal or desktop tool)": [
+    {
+      "label": "Desktop",
+      "graphic": "devices",
+      "heading": "Desktop-first layout",
+      "items": [
+        "Desktop",
+        "Tablet",
+        "Phone"
+      ]
+    },
+    {
+      "label": "Resize",
+      "graphic": "devices",
+      "heading": "Desktop layout stays wide",
+      "items": [
+        "Desktop",
+        "Tablet",
+        "Phone"
+      ]
+    }
+  ],
+  "revisions|Two structured revision rounds after initial draft": [
+    {
+      "label": "Review rounds",
+      "graphic": "timeline",
+      "heading": "Two structured rounds",
+      "items": [
+        "Initial draft",
+        "Round 1",
+        "Round 2"
+      ]
+    },
+    {
+      "label": "Changes",
+      "graphic": "document",
+      "heading": "Feedback checklist",
+      "items": [
+        "Collect comments",
+        "Apply agreed edits",
+        "Review revisions"
+      ]
+    }
+  ],
+  "revisions|Flexible extra review rounds as we iterate": [
+    {
+      "label": "Review rounds",
+      "graphic": "timeline",
+      "heading": "Flexible review rounds",
+      "items": [
+        "Initial draft",
+        "Round 1",
+        "Round 2",
+        "Further rounds"
+      ]
+    },
+    {
+      "label": "Changes",
+      "graphic": "document",
+      "heading": "Iterative feedback",
+      "items": [
+        "Review",
+        "Revise",
+        "Repeat as agreed"
+      ]
+    }
+  ],
+  "seo|Foundational setup (clean headings, meta titles, sitemap)": [
+    {
+      "label": "Page setup",
+      "graphic": "document",
+      "heading": "Foundational SEO",
+      "items": [
+        "Page title",
+        "Meta description",
+        "Sitemap"
+      ]
+    },
+    {
+      "label": "Search preview",
+      "graphic": "search",
+      "heading": "Illustrative search result",
+      "items": [
+        "Example website",
+        "Clear page description"
+      ]
+    }
+  ],
+  "seo|Full keyword research and SEO copy optimisation": [
+    {
+      "label": "Research",
+      "graphic": "document",
+      "heading": "Keyword and copy planning",
+      "items": [
+        "Search intent",
+        "Keyword themes",
+        "Optimised copy"
+      ]
+    },
+    {
+      "label": "Search preview",
+      "graphic": "search",
+      "heading": "Illustrative search result",
+      "items": [
+        "Relevant page title",
+        "Copy tailored to search intent"
+      ]
+    }
+  ],
+  "integrations|Simple links only (social icons and basic analytics)": [
+    {
+      "label": "Links",
+      "graphic": "links",
+      "heading": "Simple connection examples",
+      "items": [
+        "Social profile",
+        "Analytics"
+      ]
+    },
+    {
+      "label": "Flow",
+      "graphic": "flow",
+      "heading": "Basic connections",
+      "items": [
+        "Website",
+        "External profile / analytics"
+      ]
+    }
+  ],
+  "integrations|Embedded tools (booking calendar, live map, newsletter sync)": [
+    {
+      "label": "Embedded tools",
+      "graphic": "tools",
+      "heading": "Interactive integration examples",
+      "items": [
+        "Booking",
+        "Map",
+        "Newsletter"
+      ]
+    },
+    {
+      "label": "Flow",
+      "graphic": "flow",
+      "heading": "Embedded connections",
+      "items": [
+        "Website",
+        "Embedded tool",
+        "External service"
+      ]
+    }
+  ],
+  "maintenance|Clean handover with a short bug-fix window after launch": [
+    {
+      "label": "Handover",
+      "graphic": "timeline",
+      "heading": "Launch and handover",
+      "items": [
+        "Launch",
+        "Bug-fix window",
+        "Handover"
+      ]
+    },
+    {
+      "label": "Checklist",
+      "graphic": "document",
+      "heading": "Handover essentials",
+      "items": [
+        "Access details",
+        "Agreed bug fixes"
+      ]
+    }
+  ],
+  "maintenance|Ongoing monthly updates, backups, and support": [
+    {
+      "label": "Support",
+      "graphic": "timeline",
+      "heading": "Recurring maintenance",
+      "items": [
+        "Launch",
+        "Month 1",
+        "Month 2",
+        "Ongoing"
+      ]
+    },
+    {
+      "label": "Checklist",
+      "graphic": "document",
+      "heading": "Monthly support tasks",
+      "items": [
+        "Updates",
+        "Backups",
+        "Support"
+      ]
+    }
+  ],
+  "logo_variations|One primary logo plus a small square icon mark": [
+    {
+      "label": "Logo set",
+      "graphic": "logos",
+      "heading": "Two useful lockups",
+      "items": [
+        "Primary",
+        "Square icon"
+      ]
+    },
+    {
+      "label": "Placement",
+      "graphic": "placement",
+      "heading": "Example placements",
+      "items": [
+        "Website header",
+        "Profile icon"
+      ]
+    }
+  ],
+  "logo_variations|Full suite (primary, stacked, horizontal, icon, monochrome)": [
+    {
+      "label": "Logo set",
+      "graphic": "logos",
+      "heading": "Complete variation suite",
+      "items": [
+        "Primary",
+        "Stacked",
+        "Horizontal",
+        "Icon",
+        "Monochrome"
+      ]
+    },
+    {
+      "label": "Placement",
+      "graphic": "placement",
+      "heading": "Example placements",
+      "items": [
+        "Website header",
+        "Profile icon",
+        "Print stamp"
+      ]
+    }
+  ],
+  "file_formats|Web and print pack (SVG, transparent PNG, and PDF)": [
+    {
+      "label": "Export pack",
+      "graphic": "files",
+      "heading": "Web and print exports",
+      "items": [
+        "SVG",
+        "PNG",
+        "PDF"
+      ]
+    },
+    {
+      "label": "Use cases",
+      "graphic": "document",
+      "heading": "Example applications",
+      "items": [
+        "Scalable web graphic",
+        "Transparent image",
+        "Print document"
+      ]
+    }
+  ],
+  "file_formats|Full source kit (AI, EPS, SVG, PNG, PDF, brand sheet)": [
+    {
+      "label": "Export pack",
+      "graphic": "files",
+      "heading": "Full source kit",
+      "items": [
+        "AI",
+        "EPS",
+        "SVG",
+        "PNG",
+        "PDF",
+        "Brand sheet"
+      ]
+    },
+    {
+      "label": "Use cases",
+      "graphic": "document",
+      "heading": "Editable and ready-to-use files",
+      "items": [
+        "Editable source",
+        "Vector export",
+        "Brand reference"
+      ]
+    }
+  ],
+  "colour_palette|Use colours I already like (with hex codes refined)": [
+    {
+      "label": "Input",
+      "graphic": "palette",
+      "heading": "Refine existing preferences",
+      "items": [
+        "Existing shade 1",
+        "Existing shade 2",
+        "Refined neutral"
+      ]
+    },
+    {
+      "label": "Specification",
+      "graphic": "document",
+      "heading": "Record agreed values",
+      "items": [
+        "Confirm supplied colours",
+        "Refine hex values"
+      ]
+    }
+  ],
+  "colour_palette|Create a fresh colour palette (primary, accent, neutrals)": [
+    {
+      "label": "Palette",
+      "graphic": "palette",
+      "heading": "Build a new palette",
+      "items": [
+        "Primary",
+        "Accent",
+        "Neutral 1",
+        "Neutral 2"
+      ]
+    },
+    {
+      "label": "Specification",
+      "graphic": "document",
+      "heading": "Assign colour roles",
+      "items": [
+        "Primary purpose",
+        "Accent purpose",
+        "Neutral backgrounds"
+      ]
+    }
+  ],
+  "style_direction|Clean wordmark or geometric symbol (timeless and versatile)": [
+    {
+      "label": "Concept",
+      "graphic": "wordmark",
+      "heading": "Simple geometric direction",
+      "items": [
+        "Wordmark",
+        "Geometric symbol"
+      ]
+    },
+    {
+      "label": "Placement",
+      "graphic": "placement",
+      "heading": "Small-scale brand use",
+      "items": [
+        "Website header",
+        "Profile icon"
+      ]
+    }
+  ],
+  "style_direction|Custom illustrated emblem or detailed badge": [
+    {
+      "label": "Concept",
+      "graphic": "emblem",
+      "heading": "Detailed emblem direction",
+      "items": [
+        "Illustrated badge",
+        "Custom emblem"
+      ]
+    },
+    {
+      "label": "Placement",
+      "graphic": "placement",
+      "heading": "Detailed brand use",
+      "items": [
+        "Website header",
+        "Print stamp"
+      ]
+    }
+  ],
+  "name_tagline|Final business name only (no tagline inside the logo)": [
+    {
+      "label": "Lockup",
+      "graphic": "brandname",
+      "heading": "Business name only",
+      "items": [
+        "EXAMPLE NAME"
+      ]
+    },
+    {
+      "label": "Placement",
+      "graphic": "placement",
+      "heading": "Name-only layout",
+      "items": [
+        "Website header",
+        "Profile icon"
+      ]
+    }
+  ],
+  "name_tagline|Include a short tagline beneath or beside the name": [
+    {
+      "label": "Lockup",
+      "graphic": "brandname",
+      "heading": "Name and tagline",
+      "items": [
+        "EXAMPLE NAME",
+        "Example tagline"
+      ]
+    },
+    {
+      "label": "Placement",
+      "graphic": "placement",
+      "heading": "Name and supporting text",
+      "items": [
+        "Website header",
+        "Print stamp"
+      ]
+    }
+  ],
+  "deadline|Within 5 to 7 days (fast turnaround)": [
+    {
+      "label": "Schedule",
+      "graphic": "timeline",
+      "heading": "Five to seven days",
+      "items": [
+        "Brief",
+        "Focused concept development",
+        "First concepts ready for review"
+      ]
+    },
+    {
+      "label": "Review",
+      "graphic": "document",
+      "heading": "First concept review",
+      "items": [
+        "Review first concepts",
+        "Share feedback"
+      ]
+    }
+  ],
+  "deadline|Within 2 to 3 weeks (standard pace)": [
+    {
+      "label": "Schedule",
+      "graphic": "timeline",
+      "heading": "Two to three weeks",
+      "items": [
+        "Brief and discovery",
+        "Explore ideas",
+        "Develop concepts",
+        "First concepts ready for review"
+      ]
+    },
+    {
+      "label": "Review",
+      "graphic": "document",
+      "heading": "First concept review",
+      "items": [
+        "Review first concepts",
+        "Share feedback"
+      ]
+    }
+  ],
+  "budget|Logo essentials (two concepts and core files)": [
+    {
+      "label": "Deliverables",
+      "graphic": "logos",
+      "heading": "Logo essentials",
+      "items": [
+        "Concept 1",
+        "Concept 2",
+        "Core files"
+      ]
+    },
+    {
+      "label": "Scope",
+      "graphic": "document",
+      "heading": "Core file package",
+      "items": [
+        "Two concepts",
+        "Core exports"
+      ]
+    }
+  ],
+  "budget|Full mini brand identity (logo, colours, fonts, mini guide)": [
+    {
+      "label": "Deliverables",
+      "graphic": "identity",
+      "heading": "Mini brand identity",
+      "items": [
+        "Logo",
+        "Palette roles",
+        "Typography",
+        "Mini guide"
+      ]
+    },
+    {
+      "label": "Scope",
+      "graphic": "document",
+      "heading": "Brand reference package",
+      "items": [
+        "Logo",
+        "Colour and font guidance",
+        "Mini guide"
+      ]
+    }
+  ],
+  "usage_medium|Mainly digital (website, social profiles, pitch decks)": [
+    {
+      "label": "Applications",
+      "graphic": "placement",
+      "heading": "Digital mockups",
+      "items": [
+        "Website header",
+        "Profile icon",
+        "Slide cover"
+      ]
+    },
+    {
+      "label": "Export",
+      "graphic": "files",
+      "heading": "Example screen files",
+      "items": [
+        "SVG",
+        "PNG"
+      ]
+    }
+  ],
+  "usage_medium|Both digital and physical print (packaging, signage, cards)": [
+    {
+      "label": "Applications",
+      "graphic": "placement",
+      "heading": "Digital and print mockups",
+      "items": [
+        "Website header",
+        "Profile icon",
+        "Packaging",
+        "Signage",
+        "Business card"
+      ]
+    },
+    {
+      "label": "Export",
+      "graphic": "files",
+      "heading": "Example production files",
+      "items": [
+        "SVG",
+        "PNG",
+        "PDF"
+      ]
+    }
+  ],
+  "existing_assets|Starting from scratch (no existing logo to keep)": [
+    {
+      "label": "Starting point",
+      "graphic": "wordmark",
+      "heading": "Explore a new mark",
+      "items": [
+        "New wordmark",
+        "New symbol"
+      ]
+    },
+    {
+      "label": "Process",
+      "graphic": "timeline",
+      "heading": "From blank canvas",
+      "items": [
+        "Brief",
+        "Sketch",
+        "Refine"
+      ]
+    }
+  ],
+  "existing_assets|Refresh or vectorise an existing logo or sketch": [
+    {
+      "label": "Starting point",
+      "graphic": "refresh",
+      "heading": "Refresh a supplied mark",
+      "items": [
+        "Existing sketch",
+        "Refined vector"
+      ]
+    },
+    {
+      "label": "Process",
+      "graphic": "timeline",
+      "heading": "Preserve and refine",
+      "items": [
+        "Review asset",
+        "Redraw",
+        "Review"
+      ]
+    }
+  ],
+  "revisions|Two revision rounds on the chosen concept": [
+    {
+      "label": "Review rounds",
+      "graphic": "timeline",
+      "heading": "Two chosen-concept rounds",
+      "items": [
+        "Chosen concept",
+        "Round 1",
+        "Round 2"
+      ]
+    },
+    {
+      "label": "Feedback",
+      "graphic": "document",
+      "heading": "Focused changes",
+      "items": [
+        "Review chosen concept",
+        "Refine agreed details"
+      ]
+    }
+  ],
+  "revisions|Up to four revision rounds across concepts": [
+    {
+      "label": "Review rounds",
+      "graphic": "timeline",
+      "heading": "Up to four rounds",
+      "items": [
+        "Concepts",
+        "Round 1",
+        "Round 2",
+        "Round 3",
+        "Round 4"
+      ]
+    },
+    {
+      "label": "Feedback",
+      "graphic": "document",
+      "heading": "Review across concepts",
+      "items": [
+        "Compare concepts",
+        "Refine direction as agreed"
+      ]
+    }
+  ]
+}

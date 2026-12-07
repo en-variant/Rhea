@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import type { PreviewProps } from './types';
 import { ExampleShell } from './ExampleShell';
 
@@ -15,6 +15,7 @@ function validate(field: string, value: string): string {
 }
 
 export function Form({ props, compact, forCamera }: PreviewProps) {
+  const instanceId = useId();
   const fields = Array.isArray(props.fields) ? props.fields.filter((field): field is string => typeof field === 'string') : [];
   const [values, setValues] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -48,19 +49,19 @@ export function Form({ props, compact, forCamera }: PreviewProps) {
         {fields.map((field) => {
           const label = labels[field] ?? field;
           const common = {
-            id: `example-${field}`,
+            id: `${instanceId}-example-${field}`,
             name: field,
             required: true,
             value: values[field] ?? '',
             onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => update(field, event.target.value),
             onBlur: () => setErrors((current) => ({ ...current, [field]: validate(field, values[field] ?? '') })),
             'aria-invalid': Boolean(errors[field]),
-            'aria-describedby': errors[field] ? `error-${field}` : undefined,
-            className: 'block w-full border border-neutral-400 bg-white px-2 py-2 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]',
+            'aria-describedby': errors[field] ? `${instanceId}-error-${field}` : undefined,
+            className: 'block w-full rounded-md border border-neutral-400 bg-white px-2 py-2 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#333333]',
           };
           return (
             <div key={field}>
-              <label htmlFor={`example-${field}`} className="mb-1 block text-sm font-medium text-neutral-900">{label} <span aria-hidden="true">*</span><span className="sr-only">(required)</span></label>
+              <label htmlFor={`${instanceId}-example-${field}`} className="mb-1 block text-sm font-medium text-neutral-900">{label} <span aria-hidden="true">*</span><span className="sr-only">(required)</span></label>
               {field === 'message' ? <textarea {...common} rows={3} /> : field === 'service' || field === 'budgetRange' ? (
                 <select {...common}>
                   <option value="">Choose an example option</option>
@@ -68,12 +69,12 @@ export function Form({ props, compact, forCamera }: PreviewProps) {
                   <option value="example-two">Example 2</option>
                 </select>
               ) : <input {...common} type={field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text'} />}
-              {errors[field] && <p id={`error-${field}`} className="mt-1 text-sm text-[#14352A]">{errors[field]}</p>}
+              {errors[field] && <p id={`${instanceId}-error-${field}`} className="mt-1 text-sm text-[#262626]">{errors[field]}</p>}
             </div>
           );
         })}
         {fields.includes('service') && <p className="text-xs text-neutral-700">Attachment upload is not active in this demo.</p>}
-        <button type="submit" className="border border-[#1F4D3A] bg-[#1F4D3A] px-4 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Send</button>
+        <button type="submit" className="rounded-md border border-[#333333] bg-[#333333] px-4 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#333333]">Send</button>
         <p aria-live="polite" role={success ? 'status' : submitted && Object.keys(errors).length ? 'alert' : undefined} className="min-h-5 text-sm text-neutral-900">
           {success ? 'Demo only. Nothing was sent.' : submitted && Object.keys(errors).length ? `${Object.keys(errors).length} fields need attention.` : ''}
         </p>

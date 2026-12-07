@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, CircleDashed, Eye, Lightbulb, X } from 'lucide-react';
 import type { ChecklistOption, ChecklistTopic, OptionId } from '@/lib/schemas';
 import { describeOption } from '@/lib/preview/describe';
+import { selectedPreviewIds } from '@/lib/preview/selection';
 import { useRheaStore } from '@/lib/store';
 import { deriveSpec } from '@/lib/preview/deriveSpec';
 import { OptionContent } from './OptionContent';
@@ -19,9 +20,10 @@ interface OptionStageProps {
   onOpenTopic?: (topicId: string) => void;
   onChooseOption?: (option: ChecklistOption) => void;
   onAcceptSuggestion?: () => void;
+  onCompare?: () => void;
 }
 
-export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcceptSuggestion }: OptionStageProps) {
+export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcceptSuggestion, onCompare }: OptionStageProps) {
   const stage = useRheaStore((state) => state.stage);
   const analysis = useRheaStore((state) => state.analysis);
   const answers = useRheaStore((state) => state.answers);
@@ -105,13 +107,7 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
   }, [finishZoom, topic.kind, topic.id]);
 
   const pinned = stage.pinned.filter((id): id is OptionId => id !== null);
-  const selected = stage.mode === 'comparing' && pinned.length === 2
-    ? pinned
-    : stage.hoverOptionId && pinned[0] && stage.hoverOptionId !== pinned[0]
-      ? [pinned[0], stage.hoverOptionId]
-      : stage.hoverOptionId
-        ? [stage.hoverOptionId]
-        : pinned.slice(0, 1);
+  const selected = selectedPreviewIds(stage);
   const visibleOptions = selected.length
     ? selected.flatMap((id) => {
       const option = topic.options.find((item) => item.id === id);
@@ -229,6 +225,9 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
         <div id="preview-panel" role="tabpanel" aria-labelledby="preview-tab" hidden={tab !== 'preview'}>
+          {pinned.length === 1 && (
+            <p className="mb-3 text-xs text-neutral-700">Option {pinned[0]} preview locked. Click the same option again to unlock, or another option to switch.</p>
+          )}
           {visibleOptions.length ? (() => {
             const options = visibleOptions;
             return (
@@ -256,15 +255,18 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
                     ) : <OptionContent topic={topic} options={options} seenZoom={stage.seenZoom} onZoomComplete={finishZoom} />}
                   </motion.div>
                 </AnimatePresence>
-                {options.map((option) => pinned.length === 1 && pinned[0] === option.id && !stage.hoverOptionId && suggestedOption?.id !== option.id && (
+                {options.map((option) => pinned.length === 1 && pinned[0] === option.id && suggestedOption?.id !== option.id && (
                   <button key={`choose-${option.id}`} type="button" onClick={() => onChooseOption?.(option)} className="border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">
-                    Choose this
+                    {options.length === 1 ? 'Choose this' : `Choose option ${option.id}`}
                   </button>
                 ))}
               </div>
             );
           })() : (
             <p className="text-sm text-neutral-700">Hover or focus an option to explore its example.</p>
+          )}
+          {onCompare && pinned.length !== 2 && (
+            <button type="button" onClick={onCompare} className="mt-3 rounded-md border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">Compare options</button>
           )}
           <RateControl />
         </div>
