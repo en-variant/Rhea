@@ -26,12 +26,13 @@ describe('remaining work pure functions', () => {
     expect(result.find((socket) => socket.topicId === 'visual_style')?.state).toBe('half');
   });
 
-  it('round trips v2 share state including the decision log', () => {
+  it('round trips v3 share state including the decision log', () => {
     const state = {
-      v: 2 as const,
+      v: 3 as const,
       projectType: 'website' as const,
       text: 'Build a menu and a contact form.',
       answers: [],
+      aiAnswers: [],
       briefEdits: { menu: 'Confirmed menu' },
       changeRequests: [],
       decisionLog: [{ topicId: 'menu', from: 'empty' as const, to: 'confirmed' as const, source: 'client' as const, at: '2026-12-06T00:00:00Z' }],
@@ -43,14 +44,15 @@ describe('remaining work pure functions', () => {
     const legacy = { v: 1, projectType: 'website', text: 'Build a menu.', answers: [], briefEdits: {}, changeRequests: [] };
     expect(decodeShareState(compressToEncodedURIComponent(JSON.stringify(legacy)))).toEqual({
       ...legacy,
-      v: 2,
+      v: 3,
+      aiAnswers: [],
       decisionLog: [],
     });
   });
 
   it('uses property testing to preserve arbitrary share text', () => {
     fc.assert(fc.property(fc.string({ maxLength: 300 }), (text) => {
-      const state = { v: 2 as const, projectType: 'website' as const, text, answers: [], briefEdits: {}, changeRequests: [], decisionLog: [] };
+      const state = { v: 3 as const, projectType: 'website' as const, text, answers: [], aiAnswers: [], briefEdits: {}, changeRequests: [], decisionLog: [] };
       expect(decodeShareState(encodeShareState(state)).text).toBe(text);
     }));
   });

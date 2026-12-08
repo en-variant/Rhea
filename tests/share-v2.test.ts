@@ -12,13 +12,14 @@ const logEntry = fc.record({
 });
 
 describe('versioned share state', () => {
-  it('round-trips v2 state and arbitrary decision logs', () => {
+  it('round-trips v3 state including AI snapshots and arbitrary decision logs', () => {
     fc.assert(fc.property(fc.string({ maxLength: 300 }), fc.array(logEntry, { maxLength: 20 }), (text, decisionLog) => {
       const state: EncodableShareState = {
-        v: 2,
+        v: 3,
         projectType: 'website',
         text,
         answers: [],
+        aiAnswers: [{ itemId: 'ai-1', topicId: 'ai-1', choice: 'A', value: 'Chosen option', status: 'confirmed', at: 'now', origin: 'ai', snapshot: { topic: 'Orders', question: 'How should orders work?', optionTitle: 'Form', quote: 'online shop' } }],
         briefEdits: {},
         changeRequests: [],
         decisionLog,
@@ -27,7 +28,7 @@ describe('versioned share state', () => {
     }));
   });
 
-  it('opens a v1 payload as a v2 state with an empty decision log', () => {
+  it('opens a v1 payload as v3 with no AI snapshots', () => {
     const v1 = {
       v: 1,
       projectType: 'website',
@@ -37,6 +38,12 @@ describe('versioned share state', () => {
       changeRequests: [],
     };
     const encoded = compressToEncodedURIComponent(JSON.stringify(v1));
-    expect(decodeShareState(encoded)).toEqual({ ...v1, v: 2, decisionLog: [] });
+    expect(decodeShareState(encoded)).toEqual({ ...v1, v: 3, aiAnswers: [], decisionLog: [] });
+  });
+
+  it('opens v2 links as v3 and keeps checklist answers', () => {
+    const v2 = { v: 2, projectType: 'branding', text: 'A logo', answers: [], briefEdits: {}, changeRequests: [], decisionLog: [] };
+    const encoded = compressToEncodedURIComponent(JSON.stringify(v2));
+    expect(decodeShareState(encoded)).toEqual({ ...v2, v: 3, aiAnswers: [] });
   });
 });

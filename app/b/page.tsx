@@ -41,7 +41,12 @@ export default function SharedBriefPage() {
   const analysis = useMemo(() => state ? analyze(state.text, state.projectType) : null, [state]);
   const brief = useMemo<Brief | null>(() => {
     if (!state || !analysis) return null;
-    return buildBrief(analysis, state.answers);
+    const base = buildBrief(analysis, state.answers);
+    const aiSections = state.aiAnswers.map((answer) => ({
+      topicId: answer.topicId, topic: answer.snapshot.topic, value: answer.snapshot.optionTitle,
+      source: 'answer' as const, origin: 'ai' as const, receiptQuote: answer.snapshot.quote,
+    }));
+    return { ...base, sections: [...base.sections, ...aiSections] };
   }, [analysis, state]);
   const includesDraftEstimates = Boolean(state && hasDraftEstimates(state.projectType, state.answers));
 
@@ -74,17 +79,22 @@ export default function SharedBriefPage() {
       <article className="paper-card rounded-2xl border border-forest/15 p-6">
         {brief.sections.map((section) => {
           return (
+          <div key={section.topicId}>
+          {section.origin === 'ai' && (section === brief.sections.find((entry) => entry.origin === 'ai')) && <h2 className="mt-5 border-t border-forest/15 pt-4 font-display text-xl font-semibold text-forestDeep">About your business</h2>}
           <section key={section.topicId} className="border-b border-forest/10 py-4 last:border-b-0 break-inside-avoid">
             <h2 className="font-display text-lg font-semibold text-forestDeep">{section.topic}</h2>
+            {section.origin === 'ai' && <p className="mt-1 text-xs text-forestDeep/70">From an AI-suggested question</p>}
             {section.value ? (
               <>
                 <p className="mt-1 text-sm">{state?.briefEdits[section.topicId] || section.value}</p>
                 {section.quote && <p className="mt-1 font-mono text-xs text-forestDeep/65">Receipt: “{section.quote.text}”</p>}
+                {section.receiptQuote && <p className="mt-1 font-mono text-xs text-forestDeep/65">Because you wrote: “{section.receiptQuote}”</p>}
               </>
             ) : (
               <p className="mt-1 rounded-lg border border-coral/35 bg-coral/10 px-3 py-2 text-sm font-medium">To be confirmed</p>
             )}
           </section>
+          </div>
           );
         })}
 

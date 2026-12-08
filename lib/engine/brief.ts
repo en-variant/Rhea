@@ -94,7 +94,12 @@ export function briefToMarkdown(
     '',
   ];
 
+  let aiHeadingAdded = false;
   for (const section of brief.sections) {
+    if (section.origin === 'ai' && !aiHeadingAdded) {
+      lines.push('## About your business', '');
+      aiHeadingAdded = true;
+    }
     const displayValue = section.value ?? 'To be confirmed';
     if (section.quote && section.topicId === 'deadline') {
       lines.push(`### ${section.topic}`);
@@ -108,6 +113,10 @@ export function briefToMarkdown(
       lines.push(`### ${section.topic}`);
       lines.push(displayValue);
       lines.push('');
+    }
+    if (section.origin === 'ai' && section.value !== null) {
+      lines.splice(lines.length - 2, 0, '_From an AI-suggested question._');
+      if (section.receiptQuote) lines.splice(lines.length - 2, 0, `Because you wrote: “${section.receiptQuote}”`);
     }
   }
 

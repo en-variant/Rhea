@@ -12,6 +12,7 @@ import {
   MessageSquare,
   ListOrdered,
   Quote as QuoteIcon,
+  Sparkles,
 } from 'lucide-react';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
@@ -29,7 +30,9 @@ export function StepBrief() {
   const prefersReduced = useReducedMotion();
   const analysis = useRheaStore((s) => s.analysis);
   const answers = useRheaStore((s) => s.answers);
-  const aiQuestions = useRheaStore((s) => s.aiQuestions);
+  const aiQuestionsState = useRheaStore((s) => s.aiQuestions);
+  const aiQuestions = useMemo(() => aiQuestionsState.status === 'ready' ? aiQuestionsState.questions : [], [aiQuestionsState]);
+  const openedAiQuestionIds = useRheaStore((s) => s.openedAiQuestionIds);
   const editedBriefValues = useRheaStore((s) => s.editedBriefValues);
   const setEditedBriefValue = useRheaStore((s) => s.setEditedBriefValue);
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
@@ -43,13 +46,14 @@ export function StepBrief() {
   const baseBrief = useMemo(() => {
     if (!analysis) return null;
     const brief = buildBrief(analysis, answers);
-    const aiSections: BriefSection[] = aiQuestions.map((question) => {
-      const answer = answers.find((entry) => entry.topicId === question.topicId && entry.status === 'confirmed');
-      const topic = question.topicId.replace(/^ai-/, '').replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
-      return { topicId: question.topicId, topic, value: answer?.value ?? null, source: answer ? 'answer' : 'tbc' };
+    const aiSections: BriefSection[] = openedAiQuestionIds.map((topicId) => {
+      const question = aiQuestions.find((entry) => entry.topicId === topicId);
+      const answer = answers.find((entry) => entry.topicId === topicId && entry.status === 'confirmed' && entry.origin === 'ai');
+      const topic = answer?.snapshot?.topic ?? question?.topicId.replace(/^ai-/, '').replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()) ?? 'Business question';
+      return { topicId, topic, value: answer?.snapshot?.optionTitle ?? null, source: answer ? 'answer' : 'tbc', origin: 'ai', receiptQuote: answer?.snapshot?.quote ?? question?.basis?.quote };
     });
     return { ...brief, sections: [...brief.sections, ...aiSections] };
-  }, [analysis, answers, aiQuestions]);
+  }, [analysis, answers, aiQuestions, openedAiQuestionIds]);
 
   const liveBrief: Brief | null = useMemo(() => {
     if (!baseBrief) return null;
@@ -64,7 +68,7 @@ export function StepBrief() {
     });
 
     const checklist = sections
-      .filter((s) => s.value !== null)
+      .filter((s) => s.value !== null && s.origin !== 'ai')
       .map((s) => `${s.topic}: ${s.value}`);
 
     return {
@@ -87,10 +91,10 @@ export function StepBrief() {
       .filter((item) => unresolvedTopics.has(item.topicId))
       .map((item) => getQuestion(item, analysis.projectType))
       .filter((q): q is Question => q !== null);
-    const aiOpenQuestions = aiQuestions.filter((question) =>
+    const aiOpenQuestions = aiQuestions.filter((question) => openedAiQuestionIds.includes(question.topicId) &&
       !answers.some((answer) => answer.topicId === question.topicId && answer.status === 'confirmed'));
     return [...checklistQuestions, ...aiOpenQuestions];
-  }, [analysis, answers, aiQuestions, liveBrief]);
+  }, [analysis, answers, aiQuestions, openedAiQuestionIds, liveBrief]);
 
   if (!analysis || !liveBrief) return null;
 
@@ -115,10 +119,11 @@ export function StepBrief() {
 
   function handleCopyLink() {
     const encoded = encodeShareState({
-      v: 2,
+      v: 3,
       projectType,
       text,
-      answers,
+      answers: answers.filter((answer) => answer.origin !== 'ai'),
+      aiAnswers: answers.filter((answer): answer is typeof answer & { origin: 'ai'; status: 'confirmed'; snapshot: NonNullable<typeof answer.snapshot>; choice: 'A' | 'B' | 'C' | 'custom' } => answer.origin === 'ai' && answer.status === 'confirmed' && answer.snapshot !== undefined && answer.choice !== 'suggested').map((answer) => ({ ...answer, origin: 'ai' as const })),
       briefEdits: editedBriefValues,
       changeRequests,
       decisionLog,
@@ -133,10 +138,11 @@ export function StepBrief() {
 
   function handleDownloadJson() {
     const payload = JSON.stringify({
-      v: 2,
+      v: 3,
       projectType,
       text,
-      answers,
+      answers: answers.filter((answer) => answer.origin !== 'ai'),
+      aiAnswers: answers.filter((answer): answer is typeof answer & { origin: 'ai'; status: 'confirmed'; snapshot: NonNullable<typeof answer.snapshot>; choice: 'A' | 'B' | 'C' | 'custom' } => answer.origin === 'ai' && answer.status === 'confirmed' && answer.snapshot !== undefined && answer.choice !== 'suggested').map((answer) => ({ ...answer, origin: 'ai' as const })),
       briefEdits: editedBriefValues,
       changeRequests,
       decisionLog,
@@ -298,8 +304,9 @@ export function StepBrief() {
             const isTbc = section.value === null;
 
             return (
+              <div key={section.topicId}>
+              {section.origin === 'ai' && liveBrief.sections.find((entry) => entry.origin === 'ai')?.topicId === section.topicId && <h2 className="mb-1 border-t border-forest/15 pt-4 font-display text-xl font-semibold text-forestDeep">About your business</h2>}
               <div
-                key={section.topicId}
                 className={`paper-card rounded-2xl border p-5 ${
                   isTbc ? 'border-coral/50' : 'border-forest/15'
                 }`}
@@ -326,6 +333,8 @@ export function StepBrief() {
                     </span>
                   )}
 
+                  {section.origin === 'ai' && section.value !== null && <span className="inline-flex items-center gap-1.5 rounded-full bg-gold/20 border border-gold/50 px-2.5 py-0.5 font-mono text-[11px] text-forestDeep"><Sparkles className="h-3 w-3" aria-hidden="true" />From an AI-suggested question</span>}
+
                   {isTbc && (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-coral/15 border border-coral/40 px-2.5 py-0.5 font-mono text-[11px] text-forestDeep">
                       <CircleDashed className="w-3 h-3 text-coral" aria-hidden="true" />
@@ -338,6 +347,7 @@ export function StepBrief() {
                   id={`brief-${section.topicId}`}
                   rows={2}
                   value={rawTextValue}
+                  readOnly={section.origin === 'ai'}
                   onChange={(e) => setEditedBriefValue(section.topicId, e.target.value)}
                   className={`w-full rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed focus:outline-none focus:ring-2 ${
                     isTbc
@@ -345,6 +355,8 @@ export function StepBrief() {
                       : 'border-forest/15 bg-cream text-forestDeep focus:border-forest focus:ring-forest/20'
                   }`}
                 />
+                {section.origin === 'ai' && section.receiptQuote && <p className="mt-2 font-mono text-xs text-forestDeep/70">Because you wrote: “{section.receiptQuote}”</p>}
+              </div>
               </div>
             );
           })}
