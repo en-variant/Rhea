@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { useWorkspaceTransitionActive } from '@/components/TransitionProvider';
 
 interface ThreeBackdropProps {
   step: number;
@@ -11,11 +12,19 @@ export function ThreeBackdrop({ step }: ThreeBackdropProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stepRef = useRef(step);
   const renderStaticRef = useRef<(() => void) | null>(null);
+  const loopControlRef = useRef<((paused: boolean) => void) | null>(null);
+  const transitionActive = useWorkspaceTransitionActive();
+  const transitionActiveRef = useRef(transitionActive);
 
   useEffect(() => {
     stepRef.current = step;
     renderStaticRef.current?.();
   }, [step]);
+
+  useEffect(() => {
+    transitionActiveRef.current = transitionActive;
+    loopControlRef.current?.(transitionActive);
+  }, [transitionActive]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -37,7 +46,7 @@ export function ThreeBackdrop({ step }: ThreeBackdropProps) {
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -110,10 +119,14 @@ export function ThreeBackdrop({ step }: ThreeBackdropProps) {
     window.addEventListener('mousemove', onMouseMove, { passive: true });
 
     let rafId = 0;
+    let visible = true;
+    let paused = transitionActiveRef.current;
     let startTime = performance.now();
     let currentAngle = (stepRef.current - 1) * 0.4;
 
     const renderFrame = () => {
+      rafId = 0;
+      if (document.hidden || !visible || paused) return;
       const elapsed = (performance.now() - startTime) / 1000;
       const targetAngle = (stepRef.current - 1) * 0.4;
 
@@ -137,10 +150,40 @@ export function ThreeBackdrop({ step }: ThreeBackdropProps) {
       rafId = requestAnimationFrame(renderFrame);
     };
 
+    const stopLoop = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    };
+    const startLoop = () => {
+      if (prefersReduced || document.hidden || !visible || paused || rafId) return;
+      startTime = performance.now();
+      rafId = window.requestAnimationFrame(renderFrame);
+    };
+    const renderReducedFrame = () => {
+      if (prefersReduced && !document.hidden && visible && !paused) renderFrame();
+    };
+    const visibilityObserver =
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver(([entry]) => {
+            visible = entry?.isIntersecting ?? false;
+            if (visible) {
+              if (prefersReduced) renderReducedFrame();
+              else startLoop();
+            } else {
+              stopLoop();
+            }
+          });
+    visibilityObserver?.observe(container);
+
     renderStaticRef.current = () => {
-      if (prefersReduced) {
-        renderFrame();
-      }
+      renderReducedFrame();
+    };
+    loopControlRef.current = (nextPaused) => {
+      paused = nextPaused;
+      if (paused) stopLoop();
+      else if (prefersReduced) renderReducedFrame();
+      else startLoop();
     };
 
     const onResize = () => {
@@ -151,30 +194,44 @@ export function ThreeBackdrop({ step }: ThreeBackdropProps) {
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
       if (prefersReduced) {
-        renderFrame();
+        renderReducedFrame();
       }
     };
     window.addEventListener('resize', onResize);
 
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else if (prefersReduced) {
+        renderReducedFrame();
+      } else {
+        startLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     const onMotionChange = (e: MediaQueryListEvent) => {
       prefersReduced = e.matches;
-      cancelAnimationFrame(rafId);
+      stopLoop();
       if (prefersReduced) {
         pointer.x = 0;
         pointer.y = 0;
-        renderFrame();
+        renderReducedFrame();
       } else {
-        startTime = performance.now();
-        rafId = requestAnimationFrame(renderFrame);
+        startLoop();
       }
     };
     motionQuery?.addEventListener('change', onMotionChange);
 
-    renderFrame();
+    if (prefersReduced) renderReducedFrame();
+    else startLoop();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      stopLoop();
+      visibilityObserver?.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       renderStaticRef.current = null;
+      loopControlRef.current = null;
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('resize', onResize);
       motionQuery?.removeEventListener('change', onMotionChange);
@@ -186,6 +243,7 @@ export function ThreeBackdrop({ step }: ThreeBackdropProps) {
       ringBMat.dispose();
       if (renderer) {
         renderer.dispose();
+        renderer.forceContextLoss();
         if (renderer.domElement.parentNode === container) {
           container.removeChild(renderer.domElement);
         }

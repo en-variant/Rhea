@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
-import { ArrowRight, BookOpen, Check, CircleHelp, UsersRound, X } from 'lucide-react';
+import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
+import { ArrowRight, BookOpen, UsersRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { getLandingRevealProps } from '@/components/anim/LandingReveal';
 import { AuthScreen } from '@/components/AuthScreen';
 import { ChooseYourSide, type SideRole } from '@/components/ChooseYourSide';
+import { RheaThreadSlider } from '@/components/RheaThreadSlider';
 import type { AuthUser } from '@/lib/auth';
 
 type Role = SideRole;
@@ -30,35 +31,13 @@ const ROLE_QUESTIONS: Record<Role, { intro: string; questions: { text: string; n
   },
 };
 
-const STORY_STEPS = [
-  {
-    title: 'Confirmed',
-    detail: 'Rhea finds the exact words behind every confirmed detail.',
-    note: 'This detail came straight from the request.',
-    quote: 'I need a landing page for my bakery.',
-  },
-  {
-    title: 'Unclear',
-    detail: 'A vague phrase becomes a question instead of a guess.',
-    note: '“Welcoming” could mean a few different things.',
-    quote: 'Make it feel welcoming.',
-  },
-  {
-    title: 'Missing',
-    detail: 'If nobody has decided yet, the gap stays visible.',
-    note: 'No date was mentioned in the request.',
-    quote: 'Timeline and deadline',
-  },
-] as const;
-
-
-
 interface LandingExperienceProps {
   onSuccess: (user: AuthUser) => void;
   onDemo?: () => void;
   entering?: boolean;
   demoLoading?: boolean;
   demoError?: string | null;
+  modalOpen?: boolean;
 }
 
 export function LandingExperience({
@@ -71,27 +50,22 @@ export function LandingExperience({
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalRole, setModalRole] = useState<Role | null>(null);
-  const [activeStory, setActiveStory] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const roleTriggerRef = useRef<HTMLButtonElement>(null);
-  const storyRefs = useRef<Array<HTMLElement | null>>([]);
   const introScrollTargetRef = useRef<string | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const reducedMotion = prefersReducedMotion ?? false;
   const loaderDone = true;
   const mainRef = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll();
   const pageProgress = useMotionValue(0);
   const scrollProgress = useSpring(pageProgress, {
     stiffness: reducedMotion ? 1000 : 120,
     damping: reducedMotion ? 100 : 30,
     restDelta: 0.001,
   });
-  const receiptY = useTransform(scrollYProgress, [0.24, 0.52], [26, -26]);
-  const receiptRotate = useTransform(scrollYProgress, [0.24, 0.52], [1, -1]);
-
   useEffect(() => {
-    const updateProgressRange = () => {
+    let updateFrame = 0;
+    const measureProgressRange = () => {
       const heading = document.getElementById('role-title');
       const start = heading
         ? heading.getBoundingClientRect().top + window.scrollY
@@ -105,8 +79,15 @@ export function LandingExperience({
         Math.max(0, Math.min(1, (window.scrollY - start) / range)),
       );
     };
+    const updateProgressRange = () => {
+      if (updateFrame) return;
+      updateFrame = window.requestAnimationFrame(() => {
+        updateFrame = 0;
+        measureProgressRange();
+      });
+    };
 
-    updateProgressRange();
+    measureProgressRange();
     window.addEventListener('scroll', updateProgressRange, { passive: true });
     window.addEventListener('resize', updateProgressRange, { passive: true });
     const observer =
@@ -118,6 +99,7 @@ export function LandingExperience({
     return () => {
       window.removeEventListener('scroll', updateProgressRange);
       window.removeEventListener('resize', updateProgressRange);
+      if (updateFrame) window.cancelAnimationFrame(updateFrame);
       observer?.disconnect();
     };
   }, [pageProgress]);
@@ -162,29 +144,6 @@ export function LandingExperience({
     };
   }, [modalOpen]);
 
-  useEffect(() => {
-    const updateActiveStory = () => {
-      const markerY = window.innerHeight * 0.32;
-      let nearestIndex = 0;
-      let nearestDistance = Number.POSITIVE_INFINITY;
-
-      storyRefs.current.forEach((element, index) => {
-        if (!element) return;
-        const distance = Math.abs(element.getBoundingClientRect().top - markerY);
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          nearestIndex = index;
-        }
-      });
-
-      setActiveStory(nearestIndex);
-    };
-
-    updateActiveStory();
-    window.addEventListener('scroll', updateActiveStory, { passive: true });
-    return () => window.removeEventListener('scroll', updateActiveStory);
-  }, []);
-
   function chooseRole(role: Role, trigger: HTMLButtonElement) {
     setSelectedRole(role);
     roleTriggerRef.current = trigger;
@@ -197,9 +156,10 @@ export function LandingExperience({
     setModalRole(null);
   }
 
-  function openSignIn() {
+  function openSignIn(trigger: HTMLButtonElement) {
     const role = selectedRole ?? 'client';
     setSelectedRole(role);
+    roleTriggerRef.current = trigger;
     setModalRole(role);
     setModalOpen(true);
   }
@@ -217,7 +177,7 @@ export function LandingExperience({
           style={{ scaleX: scrollProgress }}
         />
       )}
-      <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95">
         <div className="site-container flex items-center justify-between gap-4 py-3">
           <Link
             href="/"
@@ -241,181 +201,19 @@ export function LandingExperience({
         selectedRole={selectedRole}
         onChooseRole={chooseRole}
         onOpenSignIn={openSignIn}
+        modalOpen={modalOpen}
         onDemo={onDemo ?? (() => undefined)}
         entering={entering}
         demoLoading={demoLoading}
         demoError={demoError}
       />
 
-      <section id="receipt" aria-labelledby="receipt-title" className="landing-section relative z-10 scroll-mt-20 border-y border-forest/10 bg-creamSoft/55">
-        <div className="site-container grid items-center gap-6 md:grid-cols-2">
-          <div>
-            <motion.p {...getLandingRevealProps('left', reducedMotion, loaderDone)} className="font-mono text-[11px] uppercase tracking-[0.16em] text-coralInk">02 / The receipt</motion.p>
-            <motion.h2 {...getLandingRevealProps('left', reducedMotion, loaderDone, { distance: 60 })} id="receipt-title" className="mt-3 font-display text-4xl font-semibold leading-tight tracking-tight text-forestDeep sm:text-6xl">Start with what was actually said.</motion.h2>
-            <motion.p {...getLandingRevealProps('left', reducedMotion, loaderDone, { delay: 0.9 })} className="mt-5 max-w-lg text-sm leading-relaxed text-forestDeep/75 sm:text-base">Every confirmed detail has a source. Everything else stays open until both sides decide.</motion.p>
-            <motion.div {...getLandingRevealProps('left', reducedMotion, loaderDone, { delay: 1.05 })} className="mt-8 flex items-center gap-3 text-sm text-forestDeep/70">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest/10 text-forest"><BookOpen className="h-4 w-4" aria-hidden="true" /></span>
-              No quiet assumptions. No invented answers.
-            </motion.div>
-          </div>
+      <RheaThreadSlider />
 
-          <div data-interactive-card="receipt" data-interactive-tilt="">
-            <div data-interactive-surface="" className="rounded-[2rem]">
-              <motion.article
-                {...getLandingRevealProps('right', reducedMotion, loaderDone, { delay: 0.9 })}
-                aria-label="Sample project receipt"
-                data-interactive-motion-surface=""
-                style={reducedMotion ? undefined : { y: receiptY, rotate: receiptRotate }}
-                className="relative overflow-hidden rounded-[2rem] border border-forest/15 bg-forest p-5 text-cream shadow-[0_28px_80px_-40px_rgba(20,53,42,0.65)] sm:p-8"
-              >
-                <div key="decorative-rings" aria-hidden="true" data-interactive-decoration="" className="pointer-events-none absolute -right-10 -top-12 h-52 w-52 rounded-full border border-cream/10">
-                  <div data-interactive-decoration="" className="absolute inset-8 rounded-full border border-gold/20" />
-                  <div data-interactive-decoration="" className="absolute inset-16 rounded-full border border-coral/20" />
-                </div>
-                <div key="receipt-content" className="relative">
-              <div className="flex items-center justify-between gap-4 border-b border-cream/15 pb-5">
-                <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-cream/60">Sample project · bakery</p>
-                  <h3 className="mt-2 font-display text-2xl font-semibold sm:text-3xl">The original request</h3>
-                </div>
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cream/10 text-coral"><BookOpen className="h-5 w-5" aria-hidden="true" /></span>
-              </div>
-
-              <motion.blockquote {...getLandingRevealProps('left', reducedMotion, loaderDone, { delay: 1.05 })} className="py-7 font-display text-2xl leading-snug text-cream sm:py-9 sm:text-3xl">
-                “I need a landing page for my bakery. Make it feel welcoming.”
-              </motion.blockquote>
-
-              <div className="grid gap-6 border-t border-cream/15 pt-5 xl:grid-cols-2">
-                <motion.div {...getLandingRevealProps('left', reducedMotion, loaderDone, { delay: 1.2 })} data-interactive-card="mini" data-interactive-parallax="" className="rounded-xl border border-cream/10 bg-cream/5 p-4">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-cream/55">Evidence found</p>
-                  <p className="mt-2 flex items-center gap-2 text-sm font-medium"><Check className="h-4 w-4 text-coral" aria-hidden="true" /> “A landing page”</p>
-                </motion.div>
-                <motion.div {...getLandingRevealProps('left', reducedMotion, loaderDone, { delay: 1.35 })} data-interactive-card="mini" data-interactive-parallax="" className="rounded-xl border border-gold/25 bg-gold/10 p-4">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-cream/65">Needs a conversation</p>
-                  <p className="mt-2 flex items-center gap-2 text-sm font-medium"><CircleHelp className="h-4 w-4 text-gold" aria-hidden="true" /> “Welcoming” style</p>
-                </motion.div>
-              </div>
-
-              <motion.div {...getLandingRevealProps('left', reducedMotion, loaderDone, { delay: 1.5 })} className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                <span className="font-hand text-xl text-coral">The words stay attached.</span>
-                <span className="rounded-full border border-cream/20 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-cream/70">Receipt 01</span>
-              </motion.div>
-                </div>
-              </motion.article>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="how-it-works" aria-labelledby="how-title" className="landing-section relative z-10 scroll-mt-20 border-y border-forest/10 bg-creamSoft/55">
+      <section id="thread-end" aria-label="People make every decision" className="landing-section relative z-10 border-y border-forest/10 bg-creamSoft/55">
         <div className="site-container">
-          <div className="mb-12 max-w-3xl sm:mb-16">
-            <motion.p {...getLandingRevealProps('left', reducedMotion, loaderDone)} className="font-mono text-[11px] uppercase tracking-[0.16em] text-coralInk">03 / Follow the thread</motion.p>
-            <motion.h2 {...getLandingRevealProps('left', reducedMotion, loaderDone, { distance: 80 })} id="how-title" className="mt-3 font-display text-4xl font-semibold leading-tight tracking-tight text-forestDeep sm:text-6xl">Every detail has a story.</motion.h2>
-            <motion.p {...getLandingRevealProps('left', reducedMotion, loaderDone, { delay: 0.9 })} className="mt-4 max-w-xl text-sm leading-relaxed text-forestDeep/75 sm:text-base">Follow a request from the words a client shared to the decisions still waiting to be made.</motion.p>
-          </div>
-
-          <div className="grid gap-6 lg:grid-cols-[2fr_1fr] lg:items-start">
-            <div data-thread-story-cards className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-              {STORY_STEPS.map((item, index) => (
-                <motion.article
-                  {...getLandingRevealProps('left', reducedMotion, loaderDone, { delay: index * 0.2 })}
-                  key={item.title}
-                  ref={(element) => {
-                    storyRefs.current[index] = element;
-                  }}
-                  data-story-step={index}
-                  data-interactive-card="story"
-                  data-interactive-tilt=""
-                  data-interactive-selected={activeStory === index ? 'true' : undefined}
-                  role="button"
-                  aria-current={activeStory === index ? 'step' : undefined}
-                  aria-pressed={activeStory === index}
-                  tabIndex={0}
-                  onFocus={() => setActiveStory(index)}
-                  onMouseEnter={() => setActiveStory(index)}
-                  onClick={() => setActiveStory(index)}
-                  className={`h-full rounded-2xl border p-5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest sm:p-7 ${
-                    activeStory === index
-                      ? 'border-forest/30 bg-cream shadow-md'
-                      : 'border-forest/10 bg-cream/55'
-                  }`}
-                >
-                  <div data-interactive-surface="" className="relative">
-                    <div key="story-status" className="flex items-center gap-3">
-                      <span data-interactive-decoration="" className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                        index === 2 ? 'bg-coral/15 text-coralInk' : 'bg-forest/10 text-forest'
-                      }`}>
-                        {index === 0 ? <Check className="h-4 w-4" aria-hidden="true" /> : index === 1 ? <CircleHelp className="h-4 w-4" aria-hidden="true" /> : <span aria-hidden="true">—</span>}
-                      </span>
-                      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/55">0{index + 1} / 03</span>
-                    </div>
-                    <h3 className="mt-5 font-display text-2xl font-semibold text-forestDeep sm:text-3xl">{item.title}</h3>
-                    <p className="mt-2 max-w-md text-sm leading-relaxed text-forestDeep/75 sm:text-base">{item.detail}</p>
-                  </div>
-                </motion.article>
-              ))}
-            </div>
-
-            <div className="lg:sticky lg:top-24">
-              <div data-interactive-card="receipt" data-interactive-tilt="">
-                <div data-interactive-surface="" className="rounded-[2rem]">
-                  <motion.div {...getLandingRevealProps('right', reducedMotion, loaderDone)} data-interactive-motion-surface="" role="region" aria-label="Rhea live receipt" className="relative min-h-[25rem] overflow-hidden rounded-[2rem] border border-forest/15 bg-forest p-5 text-cream shadow-[0_28px_80px_-40px_rgba(20,53,42,0.65)] sm:min-h-[29rem] sm:p-8 lg:min-h-[calc(100svh-8rem)]">
-                <div aria-hidden="true" data-interactive-decoration="" className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full border border-cream/10">
-                  <div data-interactive-decoration="" className="absolute inset-8 rounded-full border border-gold/20" />
-                  <div data-interactive-decoration="" className="absolute inset-16 rounded-full border border-coral/20" />
-                </div>
-                <div className="relative flex h-full min-h-[21rem] flex-col justify-between sm:min-h-[24rem] lg:min-h-[calc(100svh-12rem)]">
-                  <div className="flex items-center justify-between gap-4">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-cream/65">Rhea · The live receipt</p>
-                    <span className="font-mono text-xs text-coral">0{activeStory + 1} / 03</span>
-                  </div>
-
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.div
-                      key={activeStory}
-                      initial={prefersReducedMotion ? false : { opacity: 0, y: 18, rotate: -1 }}
-                      animate={{ opacity: 1, y: 0, rotate: 0 }}
-                      exit={prefersReducedMotion ? undefined : { opacity: 0, y: -12, rotate: 1 }}
-                      transition={{ duration: prefersReducedMotion ? 0 : 0.35, ease: 'easeOut' }}
-                      data-interactive-card="mini"
-                      data-interactive-parallax=""
-                      className="my-8 rounded-2xl border border-forest/10 bg-cream p-5 text-forestDeep shadow-xl sm:p-7"
-                    >
-                      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/55">Sample client message</p>
-                      <p className="mt-5 font-display text-2xl font-medium leading-snug sm:text-3xl">“{STORY_STEPS[activeStory].quote}”</p>
-                      <div className="mt-7 border-t border-forest/15 pt-5">
-                        <div className="flex items-center justify-between gap-3">
-                          <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] ${
-                            activeStory === 2 ? 'bg-coral/15 text-coralInk' : activeStory === 1 ? 'bg-gold/20 text-forestDeep' : 'bg-forest/10 text-forest'
-                          }`}>
-                            {activeStory === 0 ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />}
-                            {STORY_STEPS[activeStory].title}
-                          </span>
-                          {activeStory === 0 && <span className="font-mono text-[10px] text-forestDeep/50">SOURCE FOUND</span>}
-                        </div>
-                        <p className="mt-3 text-sm leading-relaxed text-forestDeep/75">{STORY_STEPS[activeStory].note}</p>
-                      </div>
-                    </motion.div>
-                  </AnimatePresence>
-
-                  <div className="flex items-center justify-between border-t border-cream/15 pt-4">
-                    <p className="font-hand text-xl text-coral">Nothing quietly assumed.</p>
-                    <div className="flex gap-1.5" aria-hidden="true">
-                      {STORY_STEPS.map((step, index) => (
-                        <span key={step.title} className={`h-1.5 rounded-full transition-all ${activeStory === index ? 'w-7 bg-coral' : 'w-2 bg-cream/35'}`} />
-                      ))}
-                    </div>
-                  </div>
-              </div>
-              </motion.div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <motion.div {...getLandingRevealProps('up', reducedMotion, loaderDone)} data-interactive-card="callout" data-interactive-tilt="" className="mt-12 rounded-2xl border border-forest/15 bg-forest px-6 py-7 text-cream sm:px-8">
-            <div data-interactive-surface="" className="relative grid gap-5 sm:grid-cols-[1fr_auto] sm:items-center">
+          <motion.div {...getLandingRevealProps('up', reducedMotion, loaderDone)} className="rounded-2xl border border-forest/15 bg-forest px-6 py-7 text-cream sm:px-8">
+            <div className="relative grid gap-5 sm:grid-cols-[1fr_auto] sm:items-center">
               <div>
                 <p className="font-hand text-2xl text-coral">People make every decision.</p>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-cream/80">Rhea keeps the client’s words at the center, then helps both sides make the open decisions together.</p>

@@ -41,7 +41,9 @@ export default function AuthenticatedWorkspace({
           : 'relative flex min-h-screen flex-col'
       }
     >
-      {currentStep !== 3 && <ThreeBackdrop step={currentStep} />}
+      {currentStep !== 3 && currentStep !== 4 && (
+        <ThreeBackdrop step={currentStep} />
+      )}
       <AppHeader
         user={user}
         currentStep={currentStep}

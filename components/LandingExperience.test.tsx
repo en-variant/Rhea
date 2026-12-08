@@ -96,7 +96,7 @@ describe('LandingExperience', () => {
     const { container } = renderLanding();
     const sectionIds = Array.from(container.querySelectorAll('main > section'), (section) => section.id);
 
-    expect(sectionIds).toEqual(['choose-role', 'receipt', 'how-it-works', 'questions']);
+    expect(sectionIds).toEqual(['choose-role', 'how-it-works', 'thread-end', 'questions']);
     expect(screen.getByRole('link', { name: 'Rhea Notebook home' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('heading', { name: 'Two sides. One shared understanding.' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Choose your side' })).toBeInTheDocument();
@@ -104,6 +104,13 @@ describe('LandingExperience', () => {
     expect(screen.getByRole('link', { name: 'Explore the freelancer experience' })).toHaveAttribute('href', '/freelancer');
     expect(container.querySelector('[data-thread-story-cards]')).toBeInTheDocument();
     expect(container.querySelector('[data-thread-end]')).toHaveTextContent('See your path');
+    const slider = container.querySelector('[data-rts]');
+    expect(slider).toHaveAttribute('id', 'how-it-works');
+    expect(slider?.querySelectorAll('[data-rts-slide]')).toHaveLength(2);
+    expect(slider?.querySelectorAll('[data-rts-window]')).toHaveLength(2);
+    expect(slider?.querySelectorAll('[data-rts-window] [data-rts-window-inner]')).toHaveLength(2);
+    expect(container.querySelector('#receipt')?.closest('[data-rts]')).toBe(slider);
+    expect(container.querySelector('[data-thread-end]')?.closest('[data-rts]')).toBeNull();
   });
 
   it('does not render the decorative scroll thread', () => {
@@ -121,6 +128,20 @@ describe('LandingExperience', () => {
     expect(screen.getByText('How many pages should the website have?')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close client sign in' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('restores role cards after the sign-in dialog closes', () => {
+    const { container } = renderLanding();
+    const clientCard = container.querySelector<HTMLElement>('[data-role="client"]');
+    if (!clientCard) throw new Error('Expected the Client role card to render.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close client sign in' }));
+
+    expect(clientCard.style.getPropertyValue('--reveal-opacity')).toBe('1');
+    expect(clientCard.style.getPropertyValue('--card-pointer-events')).toBe('auto');
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Try the demo' })).toBeEnabled();
   });
 
   it('switches roles and reopens the modal after X, Escape, and backdrop closes', () => {
@@ -200,6 +221,23 @@ describe('LandingExperience', () => {
     fireEvent.focus(clientButton);
     expect(await screen.findByRole('region', { name: 'Client role preview' })).toBeInTheDocument();
     expect(container.querySelector('#choose-role')?.querySelector('[data-keyboard-open="true"]')).toBeInTheDocument();
+  });
+
+  it('reveals role cards when they receive keyboard focus before their scroll phase', () => {
+    const { container } = renderLanding();
+    const options = container.querySelector<HTMLElement>('[data-role-options]');
+    const intro = container.querySelector<HTMLElement>('[class*="intro"]');
+    const clientCard = container.querySelector<HTMLElement>('[data-role="client"]');
+    if (!options || !intro || !clientCard) {
+      throw new Error('Expected the role choices to render.');
+    }
+
+    expect(options.style.opacity).toBe('0');
+    fireEvent.focus(screen.getByRole('button', { name: 'Choose Client' }));
+
+    expect(options.style.opacity).toBe('1');
+    expect(intro.style.opacity).toBe('0');
+    expect(clientCard.style.getPropertyValue('--reveal-opacity')).toBe('1');
   });
 
   it('keeps the role pop-up open when the landing experience rerenders', () => {

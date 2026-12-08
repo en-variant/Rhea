@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { useWorkspaceTransitionActive } from '@/components/TransitionProvider';
 
 interface ThreeDecisionOrbProps {
   /** Progress ratio between 0 and 1 */
@@ -13,11 +14,19 @@ export function ThreeDecisionOrb({ progress, size = 76 }: ThreeDecisionOrbProps)
   const hostRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(progress);
   const renderStaticRef = useRef<(() => void) | null>(null);
+  const loopControlRef = useRef<((paused: boolean) => void) | null>(null);
+  const transitionActive = useWorkspaceTransitionActive();
+  const transitionActiveRef = useRef(transitionActive);
 
   useEffect(() => {
     progressRef.current = progress;
     renderStaticRef.current?.();
   }, [progress]);
+
+  useEffect(() => {
+    transitionActiveRef.current = transitionActive;
+    loopControlRef.current?.(transitionActive);
+  }, [transitionActive]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -37,7 +46,7 @@ export function ThreeDecisionOrb({ progress, size = 76 }: ThreeDecisionOrbProps)
     }
 
     renderer.setSize(size, size);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -68,6 +77,8 @@ export function ThreeDecisionOrb({ progress, size = 76 }: ThreeDecisionOrbProps)
     const forestColor = new THREE.Color('#1F4D3A');
 
     let rafId = 0;
+    let visible = false;
+    let paused = transitionActiveRef.current;
     let startTime = performance.now();
 
     const applyProgressState = () => {
@@ -82,7 +93,9 @@ export function ThreeDecisionOrb({ progress, size = 76 }: ThreeDecisionOrbProps)
       return p;
     };
 
-    const animate = () => {
+    const renderFrame = () => {
+      rafId = 0;
+      if (document.hidden || !visible || paused) return;
       const t = (performance.now() - startTime) / 1000;
       const p = applyProgressState();
 
@@ -94,36 +107,81 @@ export function ThreeDecisionOrb({ progress, size = 76 }: ThreeDecisionOrbProps)
       }
 
       renderer?.render(scene, camera);
-      if (!prefersReduced) {
-        rafId = requestAnimationFrame(animate);
-      }
+      if (!prefersReduced) rafId = window.requestAnimationFrame(renderFrame);
     };
 
-    renderStaticRef.current = () => {
-      if (prefersReduced) {
+    const stopLoop = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    };
+    const startLoop = () => {
+      if (prefersReduced || document.hidden || !visible || paused || rafId) return;
+      startTime = performance.now();
+      rafId = window.requestAnimationFrame(renderFrame);
+    };
+    const renderReducedFrame = () => {
+      if (prefersReduced && !document.hidden && visible && !paused) {
         applyProgressState();
         renderer?.render(scene, camera);
       }
+    };
+    const visibilityObserver =
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver(([entry]) => {
+            visible = entry?.isIntersecting ?? false;
+            if (visible) {
+              if (prefersReduced) renderReducedFrame();
+              else startLoop();
+            } else {
+              stopLoop();
+            }
+          });
+    visibilityObserver?.observe(host);
+    if (!visibilityObserver) {
+      visible = true;
+      if (prefersReduced) renderReducedFrame();
+      else startLoop();
+    }
+
+    renderStaticRef.current = () => {
+      renderReducedFrame();
+    };
+    loopControlRef.current = (nextPaused) => {
+      paused = nextPaused;
+      if (paused) stopLoop();
+      else if (prefersReduced) renderReducedFrame();
+      else startLoop();
     };
 
     const onMotionChange = (e: MediaQueryListEvent) => {
       prefersReduced = e.matches;
-      cancelAnimationFrame(rafId);
+      stopLoop();
       if (prefersReduced) {
-        applyProgressState();
-        renderer?.render(scene, camera);
+        renderReducedFrame();
       } else {
-        startTime = performance.now();
-        rafId = requestAnimationFrame(animate);
+        startLoop();
       }
     };
     motionQuery?.addEventListener('change', onMotionChange);
 
-    animate();
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else if (prefersReduced) {
+        renderReducedFrame();
+      } else {
+        startLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
-      cancelAnimationFrame(rafId);
+      stopLoop();
+      visibilityObserver?.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       renderStaticRef.current = null;
+      loopControlRef.current = null;
       motionQuery?.removeEventListener('change', onMotionChange);
       coreGeo.dispose();
       coreMat.dispose();
@@ -131,6 +189,7 @@ export function ThreeDecisionOrb({ progress, size = 76 }: ThreeDecisionOrbProps)
       innerMat.dispose();
       if (renderer) {
         renderer.dispose();
+        renderer.forceContextLoss();
         if (renderer.domElement.parentNode === host) {
           host.removeChild(renderer.domElement);
         }

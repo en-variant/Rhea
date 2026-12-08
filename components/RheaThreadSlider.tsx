@@ -1,0 +1,219 @@
+'use client';
+
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { BookOpen, Check, CircleHelp } from 'lucide-react';
+
+const revealDelay = (milliseconds: number): CSSProperties =>
+  ({ '--d': `${milliseconds}ms` }) as CSSProperties;
+
+const STORY_STEPS = [
+  {
+    title: 'Confirmed',
+    detail: 'Rhea finds the exact words behind every confirmed detail.',
+    note: 'This detail came straight from the request.',
+    quote: 'I need a landing page for my bakery.',
+  },
+  {
+    title: 'Unclear',
+    detail: 'A vague phrase becomes a question instead of a guess.',
+    note: '“Welcoming” could mean a few different things.',
+    quote: 'Make it feel welcoming.',
+  },
+  {
+    title: 'Missing',
+    detail: 'If nobody has decided yet, the gap stays visible.',
+    note: 'No date was mentioned in the request.',
+    quote: 'Timeline and deadline',
+  },
+] as const;
+
+export function RheaThreadSlider() {
+  const sliderRef = useRef<HTMLElement>(null);
+  const [activeStory, setActiveStory] = useState(0);
+
+  useEffect(() => {
+    const root = sliderRef.current;
+    if (!root) return;
+
+    let disposed = false;
+    let slider: { destroy(): void } | undefined;
+
+    void import('./rhea-thread-slider.js')
+      .then(() => {
+        if (disposed || !root.isConnected) return;
+        const Slider = window.RheaThreadSlider;
+        if (!Slider) throw new Error('The Rhea thread slider did not register.');
+        slider = new Slider(root, {});
+      })
+      .catch((error: unknown) => {
+        if (disposed) return;
+        root.classList.remove('rts-reveal-on');
+        root.classList.add('is-static');
+        console.error('Unable to initialize the Rhea thread slider.', error);
+      });
+
+    return () => {
+      disposed = true;
+      slider?.destroy();
+    };
+  }, []);
+
+  return (
+    <section
+      ref={sliderRef}
+      id="how-it-works"
+      aria-label="The receipt and the story behind it"
+      data-rts
+      data-rts-manual
+      className="relative z-10 border-y border-forest/10 bg-creamSoft/55"
+    >
+      <div data-rts-stage>
+        <div data-rts-track>
+          <div id="receipt" data-rts-slide aria-labelledby="receipt-title">
+            <div className="site-container grid w-full items-center gap-6 md:grid-cols-2">
+              <div>
+                <p data-rts-reveal className="font-mono text-[11px] uppercase tracking-[0.16em] text-coralInk">02 / The receipt</p>
+                <h2 id="receipt-title" data-rts-split className="mt-3 font-display text-4xl font-semibold leading-tight tracking-tight text-forestDeep sm:text-6xl">Start with what was actually said.</h2>
+                <p data-rts-reveal style={revealDelay(300)} className="mt-5 max-w-lg text-sm leading-relaxed text-forestDeep/75 sm:text-base">Every confirmed detail has a source. Everything else stays open until both sides decide.</p>
+                <div data-rts-reveal style={revealDelay(450)} className="mt-8 flex items-center gap-3 text-sm text-forestDeep/70">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest/10 text-forest"><BookOpen className="h-4 w-4" aria-hidden="true" /></span>
+                  No quiet assumptions. No invented answers.
+                </div>
+              </div>
+
+              <div
+                data-rts-window
+                className="relative overflow-hidden rounded-[2rem] border border-forest/15 bg-forest p-5 text-cream shadow-[0_28px_80px_-40px_rgba(20,53,42,0.65)] sm:p-8"
+              >
+                <div className="rts-window__media" aria-hidden="true" />
+                <div data-rts-window-inner className="relative">
+                  <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-52 w-52 rounded-full border border-cream/10">
+                    <div className="absolute inset-8 rounded-full border border-gold/20" />
+                    <div className="absolute inset-16 rounded-full border border-coral/20" />
+                  </div>
+                  <div className="relative">
+                    <div className="flex items-center justify-between gap-4 border-b border-cream/15 pb-5">
+                      <div>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-cream/60">Sample project · bakery</p>
+                        <h3 className="mt-2 font-display text-2xl font-semibold sm:text-3xl">The original request</h3>
+                      </div>
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cream/10 text-coral"><BookOpen className="h-5 w-5" aria-hidden="true" /></span>
+                    </div>
+
+                    <blockquote className="py-7 font-display text-2xl leading-snug text-cream sm:py-9 sm:text-3xl">
+                      “I need a landing page for my bakery. Make it feel welcoming.”
+                    </blockquote>
+
+                    <div className="grid gap-6 border-t border-cream/15 pt-5 xl:grid-cols-2">
+                      <div className="rounded-xl border border-cream/10 bg-cream/5 p-4">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-cream/55">Evidence found</p>
+                        <p className="mt-2 flex items-center gap-2 text-sm font-medium"><Check className="h-4 w-4 text-coral" aria-hidden="true" /> “A landing page”</p>
+                      </div>
+                      <div className="rounded-xl border border-gold/25 bg-gold/10 p-4">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-cream/65">Needs a conversation</p>
+                        <p className="mt-2 flex items-center gap-2 text-sm font-medium"><CircleHelp className="h-4 w-4 text-gold" aria-hidden="true" /> “Welcoming” style</p>
+                      </div>
+                    </div>
+
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                      <span className="font-hand text-xl text-coral">The words stay attached.</span>
+                      <span className="rounded-full border border-cream/20 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-cream/70">Receipt 01</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div data-rts-slide aria-labelledby="how-title">
+            <div className="site-container grid w-full items-center gap-6 lg:grid-cols-[2fr_1fr]">
+              <div>
+                <div className="mb-8 max-w-3xl sm:mb-10">
+                  <p data-rts-reveal className="font-mono text-[11px] uppercase tracking-[0.16em] text-coralInk">03 / Follow the thread</p>
+                  <h2 id="how-title" data-rts-split className="mt-3 font-display text-4xl font-semibold leading-tight tracking-tight text-forestDeep sm:text-6xl">Every detail has a story.</h2>
+                  <p data-rts-reveal style={revealDelay(300)} className="mt-4 max-w-xl text-sm leading-relaxed text-forestDeep/75 sm:text-base">Follow a request from the words a client shared to the decisions still waiting to be made.</p>
+                </div>
+
+                <div data-thread-story-cards className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  {STORY_STEPS.map((item, index) => (
+                    <article
+                      key={item.title}
+                      data-story-step={index}
+                      data-rts-reveal
+                      style={revealDelay(index * 120)}
+                      data-interactive-selected={activeStory === index ? 'true' : undefined}
+                      role="button"
+                      aria-current={activeStory === index ? 'step' : undefined}
+                      aria-pressed={activeStory === index}
+                      tabIndex={0}
+                      onFocus={() => setActiveStory(index)}
+                      onMouseEnter={() => setActiveStory(index)}
+                      onClick={() => setActiveStory(index)}
+                      className={`h-full rounded-2xl border p-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest sm:p-5 ${
+                        activeStory === index
+                          ? 'border-forest/30 bg-cream shadow-md'
+                          : 'border-forest/10 bg-cream shadow-sm'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+                          index === 2 ? 'bg-coral/15 text-coralInk' : 'bg-forest/10 text-forest'
+                        }`}>
+                          {index === 0 ? <Check className="h-4 w-4" aria-hidden="true" /> : index === 1 ? <CircleHelp className="h-4 w-4" aria-hidden="true" /> : <span aria-hidden="true">—</span>}
+                        </span>
+                        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/55">0{index + 1} / 03</span>
+                      </div>
+                      <h3 className="mt-5 font-display text-2xl font-semibold text-forestDeep sm:text-3xl">{item.title}</h3>
+                      <p className="mt-2 max-w-md text-sm leading-relaxed text-forestDeep/75 sm:text-base">{item.detail}</p>
+                    </article>
+                  ))}
+                </div>
+              </div>
+
+              <div
+                data-rts-window
+                role="region"
+                aria-label="Rhea live receipt"
+                className="relative min-h-[25rem] overflow-hidden rounded-[2rem] border border-forest/15 bg-forest p-5 text-cream shadow-[0_28px_80px_-40px_rgba(20,53,42,0.65)] sm:min-h-[29rem] sm:p-7 lg:min-h-[calc(100svh-8rem)] lg:p-8"
+              >
+                <div className="rts-window__media" aria-hidden="true" />
+                <div data-rts-window-inner className="relative flex h-full min-h-[21rem] flex-col justify-between sm:min-h-[24rem] lg:min-h-[calc(100svh-12rem)]">
+                  <div className="flex items-center justify-between gap-4">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-cream/65">Rhea · The live receipt</p>
+                    <span className="font-mono text-xs text-coral">0{activeStory + 1} / 03</span>
+                  </div>
+
+                  <div className="my-8 rounded-2xl border border-forest/10 bg-cream p-5 text-forestDeep shadow-xl sm:p-7">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/55">Sample client message</p>
+                    <p className="mt-5 font-display text-2xl font-medium leading-snug sm:text-3xl">“{STORY_STEPS[activeStory].quote}”</p>
+                    <div className="mt-7 border-t border-forest/15 pt-5">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] ${
+                          activeStory === 2 ? 'bg-coral/15 text-coralInk' : activeStory === 1 ? 'bg-gold/20 text-forestDeep' : 'bg-forest/10 text-forest'
+                        }`}>
+                          {activeStory === 0 ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />}
+                          {STORY_STEPS[activeStory].title}
+                        </span>
+                        {activeStory === 0 && <span className="font-mono text-[10px] text-forestDeep/50">SOURCE FOUND</span>}
+                      </div>
+                      <p className="mt-3 text-sm leading-relaxed text-forestDeep/75">{STORY_STEPS[activeStory].note}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-cream/15 pt-4">
+                    <p className="font-hand text-xl text-coral">Nothing quietly assumed.</p>
+                    <div className="flex gap-1.5" aria-hidden="true">
+                      {STORY_STEPS.map((step, index) => (
+                        <span key={step.title} className={`h-1.5 rounded-full transition-all ${activeStory === index ? 'w-7 bg-coral' : 'w-2 bg-cream/35'}`} />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

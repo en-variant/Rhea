@@ -1,0 +1,161 @@
+/* ==========================================================================
+   Rhea Notebook — Thread Slider v2
+   - Sideways slide 02 -> 03 (pinned with position: sticky)
+   - 3D thread drawn on a <canvas> BEHIND all content (never over boxes/text)
+   - Boxes + words reveal AFTER the thread passes them
+   - Compositor-only animation (transform/opacity) => no repaint lag
+   ========================================================================== */
+
+:root {
+  --rts-thread:  #ff6f59;
+  --rts-bg:      #f7f1e3;
+  --rts-window-bg: #1f4d3a;
+  --rts-window-radius: 28px;
+  --rts-header:  64px;
+  --rts-ease:    cubic-bezier(.22, 1, .36, 1);
+}
+
+[data-rts] { position: relative; height: 260vh; /* JS sets the real height */ }
+
+[data-rts-stage] {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  contain: layout paint;          /* isolates repaint cost from the rest of the page */
+}
+
+/* the thread canvas: ONE layer, viewport-sized, under everything */
+.rts-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+[data-rts-track] {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  z-index: 2;                     /* above the canvas => thread is always behind */
+  will-change: transform;
+}
+
+[data-rts-slide] {
+  position: relative;
+  flex: 0 0 100vw;
+  width: 100vw;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  padding-top: var(--rts-header);   /* keeps cards out from under your header */
+  will-change: transform;
+}
+
+/* ---- the window (green card / video box) ------------------------------- */
+[data-rts-window] {
+  position: relative;
+  border-radius: var(--rts-window-radius);   /* fixed radius: animating it forces repaints */
+  overflow: hidden;
+  isolation: isolate;
+  max-height: calc(100svh - var(--rts-header) - 48px);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  box-shadow:
+    0 40px 70px -30px rgba(20, 45, 32, .55),
+    0 18px 30px -18px rgba(20, 45, 32, .35),
+    inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+[data-rts-window]::before {
+  content: "";
+  position: absolute; inset: 0; z-index: -1;
+  background:
+    radial-gradient(120% 80% at 80% 0%, rgba(255,255,255,.08), transparent 55%),
+    var(--rts-window-bg);
+}
+.rts-window__media {              /* optional <video>/<img> inside the window */
+  position: absolute; inset: -6%; width: 112%; height: 112%;
+  object-fit: cover; z-index: -2; opacity: .5;
+  will-change: transform;
+}
+[data-rts-window-inner] { position: relative; z-index: 1; }
+
+/* sheen = a moving child (transform only, no gradient repaint) */
+.rts-sheen {
+  position: absolute; top: -20%; left: 0; width: 45%; height: 140%;
+  z-index: 3; pointer-events: none;
+  background: linear-gradient(105deg, transparent, rgba(255,255,255,.11), transparent);
+  will-change: transform;
+}
+
+/* ==========================================================================
+   REVEAL: hidden until the thread has passed them (class .is-in is toggled by JS)
+   Only hidden when JS is running (.rts-reveal-on) so no-JS = everything visible.
+   ========================================================================== */
+.rts-reveal-on [data-rts-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 34px, 0);
+  transition:
+    opacity .8s var(--rts-ease) var(--d, 0ms),
+    transform 1s var(--rts-ease) var(--d, 0ms);
+}
+.rts-reveal-on [data-rts-reveal="left"]  { transform: translate3d(-40px, 0, 0); }
+.rts-reveal-on [data-rts-reveal="right"] { transform: translate3d(40px, 0, 0); }
+.rts-reveal-on [data-rts-reveal="scale"] { transform: scale(.9) translate3d(0, 24px, 0); }
+.rts-reveal-on [data-rts-reveal].is-in   { opacity: 1; transform: none; }
+
+/* word-by-word headline: add data-rts-split to the heading */
+.rts-w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .14em; margin-bottom: -.14em; }
+.rts-w__i { display: inline-block; transform: translate3d(0, 115%, 0) rotate(4deg); transform-origin: 0 100%;
+  transition: transform 1s var(--rts-ease) calc(var(--i, 0) * 70ms + var(--d, 0ms)); }
+.rts-reveal-on [data-rts-split] { opacity: 1 !important; transform: none !important; }
+.rts-reveal-on [data-rts-split].is-in .rts-w__i { transform: none; }
+
+/* ---- Static fallback: phones, reduced motion, no room -------------------- */
+[data-rts].is-static { height: auto !important; }
+[data-rts].is-static [data-rts-stage] { position: static; height: auto; overflow: visible; contain: none; }
+[data-rts].is-static [data-rts-track] { position: static; display: block; width: auto !important; transform: none !important; }
+[data-rts].is-static [data-rts-slide] {
+  flex: none; width: auto !important; height: auto; min-height: 100svh;
+  transform: none !important; display: block; padding-block: calc(var(--rts-header) + 6vh) 8vh;
+}
+[data-rts].is-static .rts-canvas { display: none; }
+[data-rts].is-static [data-rts-window] { transform: none !important; opacity: 1 !important; max-height: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rts-reveal-on [data-rts-reveal], .rts-w__i { transition-duration: .01s !important; }
+}
+
+@media (max-width: 899px), (prefers-reduced-motion: reduce) {
+  [data-rts]:not(.is-static) { height: auto !important; }
+  [data-rts]:not(.is-static) [data-rts-stage] {
+    position: static;
+    height: auto;
+    overflow: visible;
+    contain: none;
+  }
+  [data-rts]:not(.is-static) [data-rts-track] {
+    position: static;
+    display: block;
+    width: auto !important;
+    transform: none !important;
+  }
+  [data-rts]:not(.is-static) [data-rts-slide] {
+    flex: none;
+    width: auto !important;
+    height: auto;
+    min-height: 100svh;
+    transform: none !important;
+    display: block;
+    padding-block: calc(var(--rts-header) + 6vh) 8vh;
+  }
+  [data-rts]:not(.is-static) .rts-canvas { display: none; }
+  [data-rts]:not(.is-static) [data-rts-window] {
+    transform: none !important;
+    opacity: 1 !important;
+    max-height: none;
+  }
+}

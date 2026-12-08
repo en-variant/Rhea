@@ -24,6 +24,7 @@ export type ScrollProgressFrame = (progress: number, time: number) => void;
 export function useSmoothedScrollProgress<T extends HTMLElement>(
   wrapperRef: RefObject<T | null>,
   onFrame: ScrollProgressFrame,
+  paused = false,
 ): void {
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -32,6 +33,7 @@ export function useSmoothedScrollProgress<T extends HTMLElement>(
     let targetProgress = 0;
     let currentProgress = 0;
     let animationFrame = 0;
+    let targetReadFrame = 0;
     let isIntersecting = false;
     let isRunning = false;
     let hasStarted = false;
@@ -50,7 +52,10 @@ export function useSmoothedScrollProgress<T extends HTMLElement>(
 
     const animate = (time: number) => {
       animationFrame = 0;
-      if (!isRunning) return;
+      if (!isRunning || paused || !isIntersecting || document.hidden) {
+        stop();
+        return;
+      }
 
       const delta = targetProgress - currentProgress;
       currentProgress =
@@ -59,11 +64,15 @@ export function useSmoothedScrollProgress<T extends HTMLElement>(
           : currentProgress + delta * 0.08;
       onFrame(currentProgress, time);
 
+      if (currentProgress === targetProgress) {
+        isRunning = false;
+        return;
+      }
       animationFrame = window.requestAnimationFrame(animate);
     };
 
     const start = () => {
-      if (isRunning || !isIntersecting) return;
+      if (isRunning || !isIntersecting || paused || document.hidden) return;
       isRunning = true;
       readProgress();
 
@@ -73,6 +82,10 @@ export function useSmoothedScrollProgress<T extends HTMLElement>(
         onFrame(currentProgress, performance.now());
       }
 
+      if (currentProgress === targetProgress) {
+        isRunning = false;
+        return;
+      }
       if (typeof window.requestAnimationFrame === 'function') {
         animationFrame = window.requestAnimationFrame(animate);
       }
@@ -87,8 +100,12 @@ export function useSmoothedScrollProgress<T extends HTMLElement>(
     };
 
     const updateTarget = () => {
-      readProgress();
-      start();
+      if (!isIntersecting || paused || document.hidden || targetReadFrame) return;
+      targetReadFrame = window.requestAnimationFrame(() => {
+        targetReadFrame = 0;
+        readProgress();
+        start();
+      });
     };
 
     const observer =
@@ -107,8 +124,18 @@ export function useSmoothedScrollProgress<T extends HTMLElement>(
       start();
     }
 
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stop();
+      } else {
+        readProgress();
+        start();
+      }
+    };
+
     window.addEventListener('scroll', updateTarget, { passive: true });
     window.addEventListener('resize', updateTarget, { passive: true });
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     const resizeObserver =
       typeof ResizeObserver === 'undefined'
@@ -118,10 +145,14 @@ export function useSmoothedScrollProgress<T extends HTMLElement>(
 
     return () => {
       stop();
+      if (targetReadFrame) {
+        window.cancelAnimationFrame(targetReadFrame);
+      }
       observer?.disconnect();
       resizeObserver?.disconnect();
       window.removeEventListener('scroll', updateTarget);
       window.removeEventListener('resize', updateTarget);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [onFrame, wrapperRef]);
+  }, [onFrame, paused, wrapperRef]);
 }

@@ -10,7 +10,13 @@ import { Simulator } from './simulator.js';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-function createRenderer(canvas, alpha = false, pixelRatioCap = 2) {
+function releaseRenderer(renderer) {
+  if (!renderer) return;
+  renderer.dispose();
+  renderer.forceContextLoss();
+}
+
+function createRenderer(canvas, alpha = false, pixelRatioCap = 1.5) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     alpha,
@@ -67,7 +73,7 @@ export function createSpirit(container) {
   const pointerPlane = new THREE.Plane();
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const isTouch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
-  let spiritPixelRatioCap = isTouch ? 1 : 2;
+  let spiritPixelRatioCap = isTouch ? 1 : 1.5;
   const state = {
     mode: 'css-smoke',
     fallbackReason: '',
@@ -166,7 +172,7 @@ export function createSpirit(container) {
       composer = null;
       lights?.dispose(scene);
       lights = null;
-      spiritRenderer?.dispose();
+      releaseRenderer(spiritRenderer);
       spiritRenderer = null;
       spiritCanvas.style.display = 'none';
       state.mode = smokeRenderer ? 'smoke-only' : 'css-smoke';
@@ -191,7 +197,7 @@ export function createSpirit(container) {
         !spiritRenderer.capabilities.isWebGL2 ||
         !spiritRenderer.extensions.has('EXT_color_buffer_float')
       ) {
-        spiritRenderer.dispose();
+        releaseRenderer(spiritRenderer);
         spiritRenderer = null;
         recordFallback('float-render-targets-unavailable');
         return;
@@ -239,7 +245,7 @@ export function createSpirit(container) {
       composer = null;
       lights?.dispose(scene);
       lights = null;
-      spiritRenderer?.dispose();
+      releaseRenderer(spiritRenderer);
       spiritRenderer = null;
       recordFallback(
         error instanceof Error ? error.message : 'spirit-initialization-failed',
@@ -316,7 +322,7 @@ export function createSpirit(container) {
       composer = null;
       lights?.dispose(scene);
       lights = null;
-      spiritRenderer?.dispose();
+      releaseRenderer(spiritRenderer);
       spiritRenderer = null;
       renderStaticSmoke();
       return;
@@ -368,7 +374,7 @@ export function createSpirit(container) {
         smoke.setCursor(0.5, 0.5);
         container.dataset.spiritMode = 'smoke-only';
       } catch {
-        smokeRenderer?.dispose();
+        releaseRenderer(smokeRenderer);
         smokeRenderer = null;
         state.mode = 'css-smoke';
         container.dataset.spiritMode = state.mode;
@@ -441,8 +447,8 @@ export function createSpirit(container) {
     composer?.dispose();
     smoke?.dispose();
     lights?.dispose(scene);
-    spiritRenderer?.dispose();
-    smokeRenderer?.dispose();
+    releaseRenderer(spiritRenderer);
+    releaseRenderer(smokeRenderer);
     scene?.clear();
     spiritCanvas.style.display = 'none';
   }

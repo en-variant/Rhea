@@ -164,9 +164,31 @@ export default function RadialTunnel({
     let tunnel: THREE.Mesh | null = null;
     let scene: THREE.Scene | null = null;
     let startedAt = 0;
+    let pendingFrame: FrameRequestCallback | null = null;
+
+    const scheduleFrame = (callback: FrameRequestCallback) => {
+      pendingFrame = callback;
+      if (disposed || document.hidden || raf) return;
+      raf = window.requestAnimationFrame((time) => {
+        raf = 0;
+        const nextFrame = pendingFrame;
+        pendingFrame = null;
+        nextFrame?.(time);
+      });
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (raf) window.cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (pendingFrame) {
+        scheduleFrame(pendingFrame);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     const cover = () => {
-      if (coverStarted) return;
+      if (disposed || coverStarted) return;
       coverStarted = true;
       void Promise.resolve()
         .then(onCover)
@@ -189,12 +211,12 @@ export default function RadialTunnel({
         const progress = clamp((now - fadeStartedAt) / duration);
         host.style.opacity = String(1 - smooth(0, 1, progress));
         if (progress < 1) {
-          raf = requestAnimationFrame(fade);
+          scheduleFrame(fade);
         } else {
           finish();
         }
       };
-      raf = requestAnimationFrame(fade);
+      scheduleFrame(fade);
     };
 
     const waitForCover = (duration: number) => {
@@ -206,12 +228,13 @@ export default function RadialTunnel({
           fadeOut(duration);
           return;
         }
-        raf = requestAnimationFrame(frame);
+        scheduleFrame(frame);
       };
-      raf = requestAnimationFrame(frame);
+      scheduleFrame(frame);
     };
 
     const failOpen = (cause: unknown) => {
+      if (disposed) return;
       console.warn('[tunnel] Using the white transition fallback.', cause);
       host.dataset.fallback = 'true';
       host.style.opacity = '1';
@@ -226,7 +249,7 @@ export default function RadialTunnel({
       const height = Math.max(1, window.innerHeight);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(width, height);
     };
 
@@ -243,13 +266,13 @@ export default function RadialTunnel({
 
         if (progress >= 0.5) cover();
         if (progress < 1) {
-          raf = requestAnimationFrame(frame);
+          scheduleFrame(frame);
         } else {
           waitForCover(200);
         }
       };
 
-      raf = requestAnimationFrame(frame);
+      scheduleFrame(frame);
     };
 
     const startTunnel = async () => {
@@ -275,7 +298,7 @@ export default function RadialTunnel({
           antialias: true,
           powerPreference: 'high-performance',
         });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
         renderer.setSize(window.innerWidth, window.innerHeight);
         renderer.setClearColor(0xffffff, 1);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -317,30 +340,27 @@ export default function RadialTunnel({
 
         const frame = (now: number) => {
           if (disposed || !renderer || !camera || !tunnel || !scene) return;
-          const progress = clamp((now - startedAt) / 7200);
+          const progress = clamp((now - startedAt) / 2300);
           const eased = Math.pow(progress, 2.2);
           camera.position.set(0, 0, 4 - travel * eased);
           camera.fov = 62 + 38 * Math.pow(progress, 3);
           camera.updateProjectionMatrix();
           tunnel.rotation.z = 0.25 * progress + 1.4 * progress * progress;
 
-          const blur = 7 * smooth(0.62, 0.95, progress);
-          renderer.domElement.style.filter =
-            blur > 0.1 ? `blur(${blur.toFixed(1)}px)` : 'none';
           const veil = smooth(0.8, 0.97, progress);
           host.style.setProperty('--veil-opacity', String(veil));
           renderer.render(scene, camera);
 
           if (veil >= 1) cover();
           if (progress < 1) {
-            raf = requestAnimationFrame(frame);
+            scheduleFrame(frame);
           } else {
             cover();
-            waitForCover(700);
+            waitForCover(400);
           }
         };
 
-        raf = requestAnimationFrame(frame);
+        scheduleFrame(frame);
       } catch (cause) {
         failOpen(cause);
       }
@@ -358,11 +378,14 @@ export default function RadialTunnel({
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      pendingFrame = null;
       window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       geometry?.dispose();
       texture?.dispose();
       material?.dispose();
       renderer?.dispose();
+      renderer?.forceContextLoss();
       renderer?.domElement.remove();
       root.style.overflow = previousOverflow;
     };

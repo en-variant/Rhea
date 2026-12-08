@@ -55,7 +55,7 @@ export function AppHeader({
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95">
       <div className="site-container flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5 md:flex-nowrap sm:py-3">
         <button
           type="button"

@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -16,6 +17,7 @@ import {
   seg,
   useSmoothedScrollProgress,
 } from '@/lib/scroll';
+import { useWorkspaceTransitionActive } from '@/components/TransitionProvider';
 import styles from './ChooseYourSide.module.css';
 
 export type SideRole = 'client' | 'freelancer';
@@ -29,7 +31,8 @@ interface ChooseYourSideProps {
   roleContent: Record<SideRole, SideRoleContent>;
   selectedRole: SideRole | null;
   onChooseRole: (role: SideRole, trigger: HTMLButtonElement) => void;
-  onOpenSignIn: () => void;
+  onOpenSignIn: (trigger: HTMLButtonElement) => void;
+  modalOpen: boolean;
   onDemo: () => void;
   entering: boolean;
   demoLoading: boolean;
@@ -82,13 +85,11 @@ function revealStyle(
   element: HTMLElement | null,
   opacity: number,
   y: number,
-  blur: number,
   rotate = 0,
 ): void {
   if (!element) return;
   element.style.setProperty('--reveal-opacity', String(clamp(opacity, 0, 1)));
   element.style.setProperty('--reveal-y', `${y}px`);
-  element.style.setProperty('--reveal-blur', `${blur}px`);
   element.style.setProperty('--reveal-rotate', `${rotate}deg`);
   element.style.setProperty(
     '--card-pointer-events',
@@ -125,6 +126,7 @@ export function ChooseYourSide({
   selectedRole,
   onChooseRole,
   onOpenSignIn,
+  modalOpen,
   onDemo,
   entering,
   demoLoading,
@@ -144,20 +146,62 @@ export function ChooseYourSide({
     useState<SideRole | null>(null);
   const isOnRef = useRef(false);
   const reducedMotionRef = useRef(false);
+  const modalWasOpenRef = useRef(false);
+  const modalRestoreRef = useRef(false);
+  const transitionActive = useWorkspaceTransitionActive();
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     const updateReducedMotion = () => {
       reducedMotionRef.current = mediaQuery.matches;
+      const stage = stageRef.current;
       stageRef.current?.setAttribute(
         'data-reduced-motion',
         String(mediaQuery.matches),
       );
+      const canvas = stage?.querySelector('canvas');
+      if (stage && canvas) {
+        canvas.style.display =
+          mediaQuery.matches || stage.dataset.webgl !== 'ready'
+            ? 'none'
+            : 'block';
+      }
     };
     updateReducedMotion();
     mediaQuery.addEventListener('change', updateReducedMotion);
     return () => mediaQuery.removeEventListener('change', updateReducedMotion);
   }, []);
+
+  useLayoutEffect(() => {
+    if (modalOpen) {
+      modalWasOpenRef.current = true;
+      return;
+    }
+    if (!modalWasOpenRef.current) return;
+    modalWasOpenRef.current = false;
+    modalRestoreRef.current = true;
+
+    if (optionsRef.current) {
+      optionsRef.current.style.opacity = '1';
+      optionsRef.current.style.visibility = 'visible';
+      optionsRef.current.style.pointerEvents = 'auto';
+    }
+    introRef.current?.style.setProperty('opacity', '0');
+    if (introRef.current) introRef.current.style.visibility = 'hidden';
+    titleWordsRef.current.forEach((word) => revealStyle(word, 1, 0, 0));
+    cardRefs.current.forEach((card) => {
+      card?.style.setProperty('--reveal-opacity', '1');
+      card?.style.setProperty('--reveal-y', '0px');
+      card?.style.setProperty('--reveal-rotate', '0deg');
+      card?.style.setProperty('--card-pointer-events', 'auto');
+    });
+
+    const clearRestore = () => {
+      modalRestoreRef.current = false;
+    };
+    window.addEventListener('scroll', clearRestore, { passive: true, once: true });
+    return () => window.removeEventListener('scroll', clearRestore);
+  }, [modalOpen]);
 
   useEffect(() => {
     let disposed = false;
@@ -198,6 +242,7 @@ export function ChooseYourSide({
     const setUnavailable = () => {
       if (!disposed) {
         stageRef.current?.setAttribute('data-webgl', 'unavailable');
+        if (renderer) renderer.domElement.style.display = 'none';
       }
     };
     const hasWebGL =
@@ -218,7 +263,7 @@ export function ChooseYourSide({
         antialias: true,
         powerPreference: 'high-performance',
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(window.innerWidth, window.innerHeight, false);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.setClearColor(0x000000, 0);
@@ -286,7 +331,7 @@ export function ChooseYourSide({
           material.map = textures[index % textures.length];
           material.needsUpdate = true;
         });
-        renderer?.render(scene, camera);
+        if (!reducedMotionRef.current) renderer?.render(scene, camera);
       });
 
       const resize = () => {
@@ -295,7 +340,7 @@ export function ChooseYourSide({
         const height = Math.max(1, window.innerHeight);
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
         renderer.setSize(width, height, false);
         const mobileScale = width < 720 ? 0.86 : 1;
         const ringRadius = Math.min(width * 0.28, 380) + 120;
@@ -306,6 +351,9 @@ export function ChooseYourSide({
       window.addEventListener('resize', resize, { passive: true });
       if (!disposed) {
         stageRef.current?.setAttribute('data-webgl', 'ready');
+        if (renderer && !reducedMotionRef.current) {
+          renderer.domElement.style.display = 'block';
+        }
       }
 
       return () => {
@@ -316,6 +364,7 @@ export function ChooseYourSide({
         materials.forEach((material) => material.dispose());
         textures.forEach((texture) => texture.dispose());
         renderer?.dispose();
+        renderer?.forceContextLoss();
         renderer?.domElement.remove();
       };
     } catch (error) {
@@ -328,6 +377,7 @@ export function ChooseYourSide({
       materials.forEach((material) => material.dispose());
       textures.forEach((texture) => texture.dispose());
       renderer?.dispose();
+      renderer?.forceContextLoss();
       renderer?.domElement.remove();
       return () => {
         disposed = true;
@@ -339,14 +389,15 @@ export function ChooseYourSide({
     const reducedMotion = reducedMotionRef.current;
     const keyboardOpen =
       stageRef.current?.dataset.keyboardOpen === 'true';
-    const sceneAOpacity = keyboardOpen
+    const restoreOptions = modalRestoreRef.current;
+    const sceneAOpacity = keyboardOpen || restoreOptions
       ? 0
       :
       1 -
       easeInOutCubic(
         seg(progress, reducedMotion ? 0 : 0.22, reducedMotion ? 0.2 : 0.42),
       );
-    const sceneBOpacity = keyboardOpen
+    const sceneBOpacity = keyboardOpen || restoreOptions
       ? 1
       : easeInOutCubic(
           seg(progress, reducedMotion ? 0.2 : 0.55, reducedMotion ? 0.4 : 0.72),
@@ -361,10 +412,6 @@ export function ChooseYourSide({
         sceneAOpacity < 0.01 ? 'hidden' : 'visible';
       intro.style.pointerEvents = 'none';
       intro.style.setProperty(
-        '--intro-blur',
-        `${reducedMotion ? 0 : introProgress * 10}px`,
-      );
-      intro.style.setProperty(
         '--intro-transform',
         reducedMotion
           ? 'none'
@@ -377,7 +424,7 @@ export function ChooseYourSide({
       options.style.opacity = String(sceneBOpacity);
       options.style.visibility = 'visible';
       options.style.pointerEvents =
-        keyboardOpen || (sceneBOpacity > 0.98 && progress > 0.8)
+        keyboardOpen || restoreOptions || (sceneBOpacity > 0.98 && progress > 0.8)
           ? 'auto'
           : 'none';
     }
@@ -394,12 +441,11 @@ export function ChooseYourSide({
       const reveal = easeInOutCubic(
         seg(progress, titleStart + index * 0.035, titleStart + 0.1 + index * 0.035),
       );
-      const visibleReveal = keyboardOpen ? 1 : reveal;
+      const visibleReveal = keyboardOpen || restoreOptions ? 1 : reveal;
       revealStyle(
         word,
         visibleReveal,
         (1 - visibleReveal) * 30,
-        (1 - visibleReveal) * 6,
       );
     });
 
@@ -407,7 +453,7 @@ export function ChooseYourSide({
     const cardStart = reducedMotion ? 0.4 : 0.83;
     cardRefs.current.forEach((card, index) => {
       const start = cardStart + index * (reducedMotion ? 0.05 : 0.04);
-      const enter = keyboardOpen
+      const enter = keyboardOpen || restoreOptions
         ? 1
         : easeInOutCubic(
             seg(progress, start, start + (reducedMotion ? 0.18 : 0.14)),
@@ -416,7 +462,6 @@ export function ChooseYourSide({
         card,
         enter,
         (1 - enter) * 60,
-        0,
         (1 - enter) * 18,
       );
     });
@@ -469,7 +514,29 @@ export function ChooseYourSide({
     }
   }, []);
 
-  useSmoothedScrollProgress(wrapperRef, updateScene);
+  useSmoothedScrollProgress(wrapperRef, updateScene, transitionActive);
+
+  const updateKeyboardVisibility = useCallback(
+    (keyboardOpen: boolean) => {
+      stageRef.current?.setAttribute(
+        'data-keyboard-open',
+        String(keyboardOpen),
+      );
+      const wrapper = wrapperRef.current;
+      if (!wrapper) return;
+      const scrollDistance = Math.max(
+        1,
+        wrapper.offsetHeight - window.innerHeight,
+      );
+      const progress = clamp(
+        -wrapper.getBoundingClientRect().top / scrollDistance,
+        0,
+        1,
+      );
+      updateScene(progress, performance.now());
+    },
+    [updateScene],
+  );
 
   const setPreviewRole = (role: SideRole | null) => {
     setPreviewRoleCurrent(role);
@@ -633,16 +700,17 @@ export function ChooseYourSide({
         <div
           ref={optionsRef}
           className={styles.options}
+          data-role-options
           style={{ opacity: 0, visibility: 'visible' }}
           onFocusCapture={() => {
-            stageRef.current?.setAttribute('data-keyboard-open', 'true');
+            updateKeyboardVisibility(true);
           }}
           onBlurCapture={(event) => {
             if (
               !(event.relatedTarget instanceof Node) ||
               !event.currentTarget.contains(event.relatedTarget)
             ) {
-              stageRef.current?.setAttribute('data-keyboard-open', 'false');
+              updateKeyboardVisibility(false);
             }
           }}
         >
@@ -700,7 +768,7 @@ export function ChooseYourSide({
             <button
               type="button"
               className={styles.signInButton}
-              onClick={onOpenSignIn}
+              onClick={(event) => onOpenSignIn(event.currentTarget)}
               disabled={entering}
             >
               Sign in

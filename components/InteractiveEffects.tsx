@@ -85,9 +85,14 @@ export function InteractiveEffects() {
       clone.style.color = getComputedStyle(original).color;
     };
 
+    let arrowPositionFrame = 0;
     const syncArrowPositions = () => {
-      arrowClones.forEach(({ clone }, original) => {
-        if (original.isConnected) updateArrowPosition(original, clone);
+      if (arrowPositionFrame) return;
+      arrowPositionFrame = window.requestAnimationFrame(() => {
+        arrowPositionFrame = 0;
+        arrowClones.forEach(({ clone }, original) => {
+          if (original.isConnected) updateArrowPosition(original, clone);
+        });
       });
     };
 
@@ -362,6 +367,7 @@ export function InteractiveEffects() {
       document.removeEventListener('click', onClick);
       window.removeEventListener('scroll', syncArrowPositions, true);
       window.removeEventListener('resize', syncArrowPositions);
+      if (arrowPositionFrame) window.cancelAnimationFrame(arrowPositionFrame);
 
       clickTimeouts.forEach((timeout) => window.clearTimeout(timeout));
       rippleTimeouts.forEach((timeout) => window.clearTimeout(timeout));

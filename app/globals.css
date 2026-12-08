@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../components/rhea-thread-slider.css";
 
 @theme inline {
   --color-forest: #1F4D3A;
@@ -164,7 +165,6 @@ html.intro-exiting .intro-content {
 
 .signout-dialog::backdrop {
   background: rgba(20, 53, 42, 0.58);
-  backdrop-filter: blur(3px);
   animation: signout-backdrop-in 180ms ease-out;
 }
 
@@ -174,7 +174,6 @@ html.intro-exiting .intro-content {
 
 .landing-dialog::backdrop {
   background: rgba(20, 53, 42, 0.62);
-  backdrop-filter: blur(3px);
   animation: landing-dialog-backdrop-in 220ms ease-out;
 }
 

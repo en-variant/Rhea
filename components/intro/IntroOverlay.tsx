@@ -71,6 +71,7 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
     const pushPage = () => {
       if (pushedRef.current) return;
       pushedRef.current = true;
+      spiritRef.current?.stop();
       if (bodyScrollLocked) {
         document.body.style.overflow = previousBodyOverflow;
         bodyScrollLocked = false;

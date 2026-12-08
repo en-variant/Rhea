@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { LandingExperience } from '@/components/LandingExperience';
 import { PageTwoBackdrop } from '@/components/PageTwoBackdrop';
 import { useWorkspaceTransition } from '@/components/TransitionProvider';
@@ -11,6 +11,7 @@ import { useRheaStore } from '@/lib/store';
 
 export default function ChoosePage() {
   const router = useRouter();
+  const pathname = usePathname();
   const startWorkspaceTransition = useWorkspaceTransition();
   const user = useRheaStore((state) => state.user);
   const setUser = useRheaStore((state) => state.setUser);
@@ -22,6 +23,48 @@ export default function ChoosePage() {
   const authenticatedInThisPage = useRef(false);
   const enteringRef = useRef(false);
   const demoRequestRef = useRef(false);
+  const demoRequestIdRef = useRef(0);
+  const sessionRequestIdRef = useRef(0);
+  const previousPathnameRef = useRef(pathname);
+
+  const resetEntryFlags = useCallback(() => {
+    enteringRef.current = false;
+    demoRequestRef.current = false;
+    demoRequestIdRef.current += 1;
+    setEntering(false);
+    setDemoLoading(false);
+    setDemoError(null);
+  }, []);
+
+  const refreshSession = useCallback(async () => {
+    const requestId = ++sessionRequestIdRef.current;
+    try {
+      const response = await fetch('/api/auth/session');
+      const data: { user?: AuthUser | null } = response.ok
+        ? await response.json()
+        : { user: null };
+      if (
+        requestId !== sessionRequestIdRef.current ||
+        authenticatedInThisPage.current
+      ) {
+        return;
+      }
+      setUser(data.user ?? null);
+      setAuthChecked(true);
+      setSessionReady(true);
+      if (data.user) router.replace('/workspace');
+    } catch {
+      if (
+        requestId !== sessionRequestIdRef.current ||
+        authenticatedInThisPage.current
+      ) {
+        return;
+      }
+      setUser(null);
+      setAuthChecked(true);
+      setSessionReady(true);
+    }
+  }, [router, setAuthChecked, setUser]);
 
   useEffect(() => {
     document.body.classList.add('p2');
@@ -29,29 +72,44 @@ export default function ChoosePage() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    fetch('/api/auth/session')
-      .then((response) =>
-        response.ok ? response.json() : { user: null },
-      )
-      .then((data: { user?: AuthUser | null }) => {
-        if (cancelled || authenticatedInThisPage.current) return;
-        setUser(data.user ?? null);
-        setAuthChecked(true);
-        setSessionReady(true);
-        if (data.user) router.replace('/workspace');
-      })
-      .catch(() => {
-        if (cancelled || authenticatedInThisPage.current) return;
-        setUser(null);
-        setAuthChecked(true);
-        setSessionReady(true);
-      });
-
+    const request = window.setTimeout(() => void refreshSession(), 0);
     return () => {
-      cancelled = true;
+      window.clearTimeout(request);
+      sessionRequestIdRef.current += 1;
     };
-  }, [router, setAuthChecked, setUser]);
+  }, [refreshSession]);
+
+  useEffect(() => {
+    if (previousPathnameRef.current === pathname) return;
+    previousPathnameRef.current = pathname;
+    resetEntryFlags();
+    if (pathname === '/choose') {
+      authenticatedInThisPage.current = false;
+      const request = window.setTimeout(() => void refreshSession(), 0);
+      return () => window.clearTimeout(request);
+    }
+  }, [pathname, refreshSession, resetEntryFlags]);
+
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      resetEntryFlags();
+      authenticatedInThisPage.current = false;
+      void refreshSession();
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, [refreshSession, resetEntryFlags]);
+
+  useEffect(() => {
+    if (!entering) return;
+    const safetyReset = window.setTimeout(() => {
+      if (pathname !== '/choose') return;
+      enteringRef.current = false;
+      setEntering(false);
+    }, 3000);
+    return () => window.clearTimeout(safetyReset);
+  }, [entering, pathname]);
 
   const handleAuthSuccess = useCallback(
     (signedInUser: AuthUser) => {
@@ -69,6 +127,7 @@ export default function ChoosePage() {
   const handleDemo = useCallback(async () => {
     if (enteringRef.current || demoRequestRef.current) return;
     demoRequestRef.current = true;
+    const requestId = ++demoRequestIdRef.current;
     setDemoError(null);
     setDemoLoading(true);
     try {
@@ -78,16 +137,20 @@ export default function ChoosePage() {
         name: 'Maya (Client)',
         role: 'client',
       });
+      if (requestId !== demoRequestIdRef.current) return;
       handleAuthSuccess(demoUser);
     } catch (cause) {
+      if (requestId !== demoRequestIdRef.current) return;
       setDemoError(
         cause instanceof Error
           ? cause.message
           : 'Could not open the demo. Please try again.',
       );
     } finally {
-      demoRequestRef.current = false;
-      setDemoLoading(false);
+      if (requestId === demoRequestIdRef.current) {
+        demoRequestRef.current = false;
+        setDemoLoading(false);
+      }
     }
   }, [handleAuthSuccess]);
 
