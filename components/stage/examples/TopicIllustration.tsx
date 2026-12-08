@@ -7,6 +7,7 @@ import type { ChecklistOption, ChecklistTopic } from '@/lib/schemas';
 import { illustrationFrames, type IllustrationFrame } from '@/lib/preview/illustrations';
 import { BrowserBar, Picture } from './PreviewVisuals';
 import { brandingGraphic } from './BrandingIllustration';
+import { MediaAssetIllustration } from './MediaAssetIllustration';
 
 const button = 'rounded-md border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-800';
 const surface = 'rounded-lg border border-neutral-200 bg-white p-3';
@@ -129,6 +130,9 @@ function StyleExample({expressive, contentView, onNavigate}: {expressive:boolean
 
 function Graphic({frame,topic,option,editor,setEditor,onNavigate}: {frame: IllustrationFrame;topic: ChecklistTopic;option: ChecklistOption;editor: EditorState;setEditor: (value: EditorState)=>void;onNavigate:()=>void}) {
   const {graphic,items,heading} = frame;
+  if (topic.id === 'media_provider' && (graphic === 'gallery' || graphic === 'layout')) {
+    return <MediaAssetIllustration frame={frame} supplied={option.id === 'A'} />;
+  }
   const brand = brandingGraphic(topic, option, frame);
   if (brand !== null) return brand;
   if (graphic==='editor'||graphic==='static') return <EditableExample editable={graphic==='editor'} previewOnly={frame.label==='Publish preview'} editor={editor} setEditor={setEditor} />;
