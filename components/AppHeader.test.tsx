@@ -57,7 +57,7 @@ describe('AppHeader sign-out confirmation', () => {
     const onLogout = vi.fn().mockResolvedValue(undefined);
     renderHeader(onLogout);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open sign-out confirmation' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open sign-out confirmation/ }));
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(onLogout).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ describe('AppHeader sign-out confirmation', () => {
     const onLogout = vi.fn().mockRejectedValue(new Error('Request failed'));
     renderHeader(onLogout);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open sign-out confirmation' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open sign-out confirmation/ }));
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' }),
     );

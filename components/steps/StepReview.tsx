@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, CircleDashed, FileText, LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react';
+import Link from 'next/link';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { CountUp } from '@/components/anim/CountUp';
 import { CursorTooltip } from '@/components/anim/CursorTooltip';
@@ -13,6 +14,8 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { STEP_INTROS, pickCopy } from '@/lib/copy';
 import type { Item, Label } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
+import { aiRequestHash } from '@/lib/ai/requestHash';
+import { fetchAiQuestions } from '@/lib/ai/browser';
 
 interface TextSegment {
   type: 'plain' | 'quote';
@@ -64,6 +67,14 @@ export function StepReview() {
   const hoveredItemId = useRheaStore((s) => s.hoveredItemId);
   const setHoveredItemId = useRheaStore((s) => s.setHoveredItemId);
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
+  const aiConsent = useRheaStore((s) => s.aiConsent);
+  const aiEnabled = useRheaStore((s) => s.aiEnabled);
+  const aiQuestions = useRheaStore((s) => s.aiQuestions);
+  const aiRegeneratedHash = useRheaStore((s) => s.aiRegeneratedHash);
+  const decisionSessionStarted = useRheaStore((s) => s.ui.sessionTopicIds.length > 0);
+  const setAiConsent = useRheaStore((s) => s.setAiConsent);
+  const startAiQuestions = useRheaStore((s) => s.startAiQuestions);
+  const completeAiQuestions = useRheaStore((s) => s.completeAiQuestions);
 
   const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 });
   const [tooltipItem, setTooltipItem] = useState<Item | null>(null);
@@ -81,6 +92,16 @@ export function StepReview() {
     missing: analysis.items.filter((i) => i.label === 'missing').length,
   };
   const openCount = counts.unclear + counts.missing;
+  const currentAiHash = aiRequestHash(analysis.text, analysis.projectType);
+  const aiStateIsCurrent = aiQuestions.requestHash === currentAiHash;
+
+  function regenerateAiQuestions() {
+    if (!analysis) return;
+    if (!aiEnabled || !startAiQuestions(currentAiHash, true)) return;
+    void fetchAiQuestions(analysis, currentAiHash).then((result) => {
+      completeAiQuestions(currentAiHash, result.status, result.questions);
+    });
+  }
 
   return (
     <motion.section
@@ -125,6 +146,39 @@ export function StepReview() {
           </div>
         </div>
       </div>
+
+      {(aiConsent === 'unset' || (aiConsent === 'accepted' && aiEnabled && aiStateIsCurrent)) && (
+        <section aria-label="Extra AI questions" className="mb-6 rounded-2xl border border-forest/20 bg-creamSoft/90 p-4 sm:p-5">
+          {aiConsent === 'unset' ? (
+            <>
+              <div className="flex items-start gap-3">
+                <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-forest" aria-hidden="true" />
+                <p className="text-sm leading-relaxed text-forestDeep">Get a few extra questions about your business? Your request, with emails and phone numbers hidden, is sent to an AI service.</p>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2 pl-8">
+                <button type="button" onClick={() => setAiConsent('accepted')} className="rounded-xl bg-forest px-4 py-2 text-sm font-medium text-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Yes, ask the AI</button>
+                <button type="button" onClick={() => setAiConsent('declined')} className="rounded-xl border border-forest/25 bg-cream px-4 py-2 text-sm font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">No thanks</button>
+              </div>
+              <Link href="/privacy" className="mt-3 inline-block pl-8 text-xs text-forestDeep underline underline-offset-2">Read the AI privacy notice</Link>
+            </>
+          ) : aiQuestions.status === 'idle' ? (
+            <p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CircleDashed className="h-4 w-4" aria-hidden="true" />AI questions status: Not requested</p>
+          ) : aiQuestions.status === 'loading' ? (
+            <p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />Preparing extra questions…</p>
+          ) : aiQuestions.status === 'ready' && aiQuestions.questions.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CheckCircle2 className="h-4 w-4 text-forest" aria-hidden="true" />{aiQuestions.questions.length} extra question{aiQuestions.questions.length === 1 ? '' : 's'} ready</p>
+              {aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</button>}
+            </div>
+          ) : aiQuestions.status === 'ready' ? (
+            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CircleDashed className="h-4 w-4" aria-hidden="true" />AI questions status: No questions available</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</button>}</div>
+          ) : aiQuestions.status === 'failed' ? (
+            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><TriangleAlert className="h-4 w-4 text-coral" aria-hidden="true" />AI questions could not be prepared</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</button>}</div>
+          ) : aiQuestions.status === 'disabled' ? (
+            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CircleDashed className="h-4 w-4" aria-hidden="true" />AI questions are unavailable right now</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</button>}</div>
+          ) : null}
+        </section>
+      )}
 
       {/* Count-up Summary Strip */}
       <div className="grid grid-cols-3 gap-3 mb-6">

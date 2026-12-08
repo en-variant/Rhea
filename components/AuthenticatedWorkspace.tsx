@@ -7,8 +7,11 @@ import { StepDecide } from '@/components/steps/StepDecide';
 import { StepPaste } from '@/components/steps/StepPaste';
 import { StepReview } from '@/components/steps/StepReview';
 import { useLayoutEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { AuthUser } from '@/lib/auth';
 import { useRheaStore } from '@/lib/store';
+import { aiRequestHash } from '@/lib/ai/requestHash';
+import { fetchAiQuestions } from '@/lib/ai/browser';
 
 interface AuthenticatedWorkspaceProps {
   user: AuthUser;
@@ -27,6 +30,26 @@ export default function AuthenticatedWorkspace({
   const resetFlow = useRheaStore((state) => state.resetFlow);
   const setUser = useRheaStore((state) => state.setUser);
   const setAuthChecked = useRheaStore((state) => state.setAuthChecked);
+  const aiConsent = useRheaStore((state) => state.aiConsent);
+  const aiEnabled = useRheaStore((state) => state.aiEnabled);
+  const startAiQuestions = useRheaStore((state) => state.startAiQuestions);
+  const completeAiQuestions = useRheaStore((state) => state.completeAiQuestions);
+  const cancelAiQuestions = useRheaStore((state) => state.cancelAiQuestions);
+  const setAiEnabled = useRheaStore((state) => state.setAiEnabled);
+  const requestHash = useMemo(() => analysis ? aiRequestHash(analysis.text, analysis.projectType) : null, [analysis]);
+
+  useEffect(() => {
+    if (!analysis || !requestHash || aiConsent !== 'accepted' || !aiEnabled) return;
+    if (!startAiQuestions(requestHash)) return;
+    const controller = new AbortController();
+    void fetchAiQuestions(analysis, requestHash, controller.signal).then((result) => {
+      completeAiQuestions(requestHash, result.status, result.questions);
+    });
+    return () => {
+      controller.abort();
+      cancelAiQuestions(requestHash);
+    };
+  }, [analysis, aiConsent, aiEnabled, requestHash, startAiQuestions, completeAiQuestions, cancelAiQuestions]);
 
   useLayoutEffect(() => {
     setUser(user);
@@ -52,6 +75,9 @@ export default function AuthenticatedWorkspace({
         onSelectStep={setCurrentStep}
         onReset={resetFlow}
         onLogout={onLogout}
+        aiConsent={aiConsent}
+        aiEnabled={aiEnabled}
+        onSetAiEnabled={setAiEnabled}
       />
       <main
         className={

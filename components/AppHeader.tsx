@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { LogOut, RotateCcw } from 'lucide-react';
+import { ChevronDown, LogOut, RotateCcw, Settings2, Sparkles } from 'lucide-react';
 import { Logo, LogoIcon } from '@/components/Logo';
 import { ProgressPath } from '@/components/steps/ProgressPath';
 import type { AuthUser } from '@/lib/auth';
@@ -15,6 +15,9 @@ interface AppHeaderProps {
   onSelectStep: (step: WorkflowStep) => void;
   onReset: () => void;
   onLogout: () => Promise<void>;
+  aiConsent?: 'unset' | 'accepted' | 'declined';
+  aiEnabled?: boolean;
+  onSetAiEnabled?: (enabled: boolean) => void;
 }
 
 export function AppHeader({
@@ -25,6 +28,9 @@ export function AppHeader({
   onSelectStep,
   onReset,
   onLogout,
+  aiConsent = 'unset',
+  aiEnabled = false,
+  onSetAiEnabled = () => {},
 }: AppHeaderProps) {
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -64,20 +70,20 @@ export function AppHeader({
             setLogoutError(null);
             setLogoutDialogOpen(true);
           }}
-          aria-label="Open sign-out confirmation"
           className="flex items-center gap-2.5 min-w-0 rounded-lg transition-colors hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest cursor-pointer"
         >
-          <span className="sm:hidden">
+          <span aria-hidden="true" className="sm:hidden">
             <LogoIcon size={32} />
           </span>
-          <span className="hidden sm:block">
+          <span aria-hidden="true" className="hidden sm:block">
             <Logo variant="light" width={132} />
           </span>
-          <div className="hidden items-baseline gap-2 min-w-0 xl:flex">
+          <div aria-hidden="true" className="hidden items-baseline gap-2 min-w-0 xl:flex">
             <span className="hidden 2xl:inline-block font-hand text-base text-coralInk truncate">
               receipts for every requirement
             </span>
           </div>
+          <span className="sr-only">Open sign-out confirmation</span>
         </button>
 
         <div className="order-3 md:order-2 w-full md:w-auto flex justify-center shrink-0">
@@ -95,6 +101,29 @@ export function AppHeader({
               {user.role}
             </span>
           </span>
+
+          <details className="group relative">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+              <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Options</span>
+              <ChevronDown className="h-3 w-3" aria-hidden="true" />
+            </summary>
+            <div className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-forest/20 bg-cream p-4 shadow-xl">
+              <label className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium text-forestDeep">
+                <span className="inline-flex items-center gap-2"><Sparkles className="h-4 w-4" aria-hidden="true" />AI questions</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label="AI questions"
+                  checked={aiEnabled}
+                  disabled={aiConsent !== 'accepted'}
+                  onChange={(event) => onSetAiEnabled(event.target.checked)}
+                  className="h-4 w-4 accent-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                />
+              </label>
+              {aiConsent !== 'accepted' && <p className="mt-2 text-xs text-forestDeep/70">Choose “Yes, ask the AI” on Review to enable this option.</p>}
+            </div>
+          </details>
 
           {canReset && (
             <button
