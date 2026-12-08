@@ -48,7 +48,8 @@ export interface ChecklistOption {
     waitsOn?: 'client' | 'freelancer' | null;
   };
   effort: 1 | 2 | 3;
-  typicalHours: [number, number];
+  typicalHours?: [number, number];
+  aiDrafted?: boolean;
   hoursVerified: boolean;
 }
 
@@ -90,7 +91,8 @@ export const ChecklistOptionSchema = z.object({
     waitsOn: z.enum(['client', 'freelancer']).nullable().optional(),
   }).optional(),
   effort: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-  typicalHours: z.tuple([z.number().positive(), z.number().positive()]).refine(([min, max]) => min <= max),
+  typicalHours: z.tuple([z.number().positive(), z.number().positive()]).refine(([min, max]) => min <= max).optional(),
+  aiDrafted: z.boolean().optional(),
   hoursVerified: z.boolean(),
 });
 export const ChecklistTopicSchema = z.object({
@@ -120,7 +122,9 @@ export interface Question {
   text: string;
   whyItMatters: string;
   options: ChecklistOption[];
-  recommended: OptionId;
+  recommended?: OptionId;
+  origin?: 'checklist' | 'ai';
+  basis?: { quote: string };
 }
 
 export interface Answer {

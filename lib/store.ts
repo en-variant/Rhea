@@ -47,6 +47,8 @@ interface RheaState {
   hoveredItemId: string | null;
   editedBriefValues: Record<string, string>;
   rewordedQuestions: Record<string, Question>;
+  aiQuestions: Question[];
+  aiRequestHash: string | null;
   questionIndex: number;
   customDrafts: Record<string, string>;
   revision: number;
@@ -70,6 +72,7 @@ interface RheaState {
   setEditedBriefValue: (topicId: string, value: string) => void;
   clearEditedBriefValue: (topicId: string) => void;
   setRewordedQuestion: (itemId: string, question: Question, revision: number) => void;
+  setAiQuestions: (questions: Question[], requestHash: string, revision: number) => void;
   setQuestionIndex: (index: number) => void;
   setCustomDraft: (topicId: string, value: string) => void;
   addChangeRequest: (change: ChangeRequest) => void;
@@ -111,7 +114,12 @@ export function hasDraftWork(state: Pick<RheaState, 'answers' | 'editedBriefValu
 
 function canEdit(state: RheaState) { return hasCurrentAnalysis(state); }
 function openItem(state: RheaState, topicId: string) {
-  return state.analysis?.items.find((item) => item.topicId === topicId && item.label !== 'confirmed');
+  return state.analysis?.items.find((item) => item.topicId === topicId && item.label !== 'confirmed') ??
+    (state.aiQuestions.some((question) => question.topicId === topicId) ? {
+      id: state.aiQuestions.find((question) => question.topicId === topicId)!.itemId,
+      topicId, topic: state.aiQuestions.find((question) => question.topicId === topicId)!.topicId,
+      label: 'missing' as const, reason: 'AI generated follow-up question.', priority: 2 as const, blocksWork: false,
+    } : undefined);
 }
 
 export const useRheaStore = create<RheaState>()(persist((set, get) => ({
@@ -125,6 +133,8 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
   hoveredItemId: null,
   editedBriefValues: {},
   rewordedQuestions: {},
+  aiQuestions: [],
+  aiRequestHash: null,
   questionIndex: 0,
   customDrafts: {},
   revision: 0,
@@ -139,7 +149,7 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
   setUser: (user) => set((state) => {
     if (!user || !state.user || user.email !== state.user.email || user.role !== state.user.role) {
       return { ...state, user, text: '', projectType: 'website', analysis: null, answers: [], currentStep: 1, hoveredItemId: null,
-        editedBriefValues: {}, rewordedQuestions: {}, questionIndex: 0, customDrafts: {}, revision: state.revision + 1 };
+        editedBriefValues: {}, rewordedQuestions: {}, aiQuestions: [], aiRequestHash: null, questionIndex: 0, customDrafts: {}, revision: state.revision + 1 };
     }
     return { user };
   }),
@@ -160,6 +170,8 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
       hoveredItemId: null,
       editedBriefValues: {},
       rewordedQuestions: {},
+      aiQuestions: [],
+      aiRequestHash: null,
       activeTopicId: null,
       previewOption: null,
       currentStep: 2,
@@ -191,6 +203,11 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     const base = state.analysis && getQuestion(item, state.analysis.projectType);
     if (!base || !validRewordedText(question.text)) return state;
     return { rewordedQuestions: { ...state.rewordedQuestions, [itemId]: { ...base, text: question.text } } };
+  }),
+  setAiQuestions: (questions, requestHash, revision) => set((state) => {
+    if (!canEdit(state) || state.currentStep !== 3 || state.revision !== revision || state.aiRequestHash === requestHash) return state;
+    if (questions.some((question) => question.origin !== 'ai' || !question.itemId.startsWith('ai-') || question.options.length !== 2)) return state;
+    return { aiQuestions: questions, aiRequestHash: requestHash };
   }),
   setQuestionIndex: (questionIndex) => set((state) => { const count = state.analysis?.items.filter((i) => i.label !== 'confirmed').length ?? 0; return !canEdit(state) || !Number.isInteger(questionIndex) || questionIndex < 0 || questionIndex >= count ? state : { questionIndex }; }),
   setCustomDraft: (topicId, value) => set((state) => !canEdit(state) || !openItem(state, topicId) ? state : { customDrafts: { ...state.customDrafts, [topicId]: value } }),
@@ -311,9 +328,12 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     })),
 
   startDecisionSession: (sessionTopicIds) =>
-    set((state) => state.ui.sessionTopicIds.length
-      ? state
-      : { ui: { ...state.ui, sessionTopicIds, deferredTopicIds: [] } }),
+    set((state) => {
+      const combined = Array.from(new Set([...state.ui.sessionTopicIds, ...sessionTopicIds]));
+      return combined.length === state.ui.sessionTopicIds.length ? state : {
+        ui: { ...state.ui, sessionTopicIds: combined, deferredTopicIds: state.ui.sessionTopicIds.length ? state.ui.deferredTopicIds : [] },
+      };
+    }),
 
   deferDecisionTopic: (topicId) =>
     set((state) => ({
@@ -364,6 +384,8 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
       hoveredItemId: null,
       editedBriefValues: {},
       rewordedQuestions: {},
+      aiQuestions: [],
+      aiRequestHash: null,
       questionIndex: 0,
       customDrafts: {},
       revision: state.revision + 1,

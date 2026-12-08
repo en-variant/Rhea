@@ -358,6 +358,7 @@ export function OptionExample({ option }: { option: ChecklistOption | undefined 
           Effort: {effortLabels[option.effort - 1]}
         </span>
         {option.typicalHours && <span>Typical {option.typicalHours[0]} to {option.typicalHours[1]} hours</span>}
+        {!option.typicalHours && <span>No estimate yet. Ask your freelancer.</span>}
         {option.hoursVerified === false && <span className="border border-[#D9A441] bg-[#FFF8E7] px-2 py-1 font-medium text-[#14352A]">Draft estimate</span>}
       </div>
     </section>

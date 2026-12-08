@@ -29,6 +29,7 @@ export function StepBrief() {
   const prefersReduced = useReducedMotion();
   const analysis = useRheaStore((s) => s.analysis);
   const answers = useRheaStore((s) => s.answers);
+  const aiQuestions = useRheaStore((s) => s.aiQuestions);
   const editedBriefValues = useRheaStore((s) => s.editedBriefValues);
   const setEditedBriefValue = useRheaStore((s) => s.setEditedBriefValue);
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
@@ -41,8 +42,14 @@ export function StepBrief() {
 
   const baseBrief = useMemo(() => {
     if (!analysis) return null;
-    return buildBrief(analysis, answers);
-  }, [analysis, answers]);
+    const brief = buildBrief(analysis, answers);
+    const aiSections: BriefSection[] = aiQuestions.map((question) => {
+      const answer = answers.find((entry) => entry.topicId === question.topicId && entry.status === 'confirmed');
+      const topic = question.topicId.replace(/^ai-/, '').replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+      return { topicId: question.topicId, topic, value: answer?.value ?? null, source: answer ? 'answer' : 'tbc' };
+    });
+    return { ...brief, sections: [...brief.sections, ...aiSections] };
+  }, [analysis, answers, aiQuestions]);
 
   const liveBrief: Brief | null = useMemo(() => {
     if (!baseBrief) return null;
@@ -76,11 +83,14 @@ export function StepBrief() {
     const unresolvedTopics = new Set(
       liveBrief.sections.filter((s) => s.value === null).map((s) => s.topicId)
     );
-    return analysis.items
+    const checklistQuestions = analysis.items
       .filter((item) => unresolvedTopics.has(item.topicId))
       .map((item) => getQuestion(item, analysis.projectType))
       .filter((q): q is Question => q !== null);
-  }, [analysis, liveBrief]);
+    const aiOpenQuestions = aiQuestions.filter((question) =>
+      !answers.some((answer) => answer.topicId === question.topicId && answer.status === 'confirmed'));
+    return [...checklistQuestions, ...aiOpenQuestions];
+  }, [analysis, answers, aiQuestions, liveBrief]);
 
   if (!analysis || !liveBrief) return null;
 
