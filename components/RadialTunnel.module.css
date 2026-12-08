@@ -1,0 +1,44 @@
+.overlay {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  overflow: hidden;
+  background: #f7f1e3;
+  opacity: 1;
+  isolation: isolate;
+}
+
+.canvas,
+.veil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.canvas {
+  display: block;
+}
+
+.veil {
+  z-index: 1;
+  background: #f7f1e3;
+  opacity: var(--veil-opacity, 0);
+  pointer-events: none;
+}
+
+.brand {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  transition: transform 400ms ease, opacity 400ms ease;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas {
+    display: none;
+  }
+}

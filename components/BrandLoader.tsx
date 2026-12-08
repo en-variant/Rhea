@@ -2,38 +2,99 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
+import { Logo } from '@/components/Logo';
 
 interface BrandLoaderProps {
   onComplete: () => void;
 }
 
-const LOADER_DURATION = 2200;
+const MIN_VISIBLE_MS = 600;
+const MAX_VISIBLE_MS = 2500;
 const PROGRESS_MESSAGES = [
-  { threshold: 0, message: 'Opening your notebook' },
-  { threshold: 35, message: 'Gathering project details' },
+  { threshold: 0, message: 'Gathering project details' },
   { threshold: 70, message: 'Almost ready' },
   { threshold: 100, message: 'Ready' },
 ] as const;
 
-const LIQUID_WAVE =
-  'M 0 62 C 60 40 120 40 180 62 S 300 84 360 62 S 480 40 540 62 S 660 84 720 62 L 720 140 L 0 140 Z';
-
 export function BrandLoader({ onComplete }: BrandLoaderProps) {
   const prefersReducedMotion = useReducedMotion();
-  const [skipped, setSkipped] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [fading, setFading] = useState(false);
   const intervalRef = useRef<number | null>(null);
+  const fadeTimeoutRef = useRef<number | null>(null);
+  const readinessTimeoutRef = useRef<number | null>(null);
+  const minimumTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (prefersReducedMotion) {
-      onComplete();
-      return;
-    }
-
+    const reducedMotion = prefersReducedMotion ?? false;
+    const fadeDuration = reducedMotion ? 150 : 400;
     const startedAt = performance.now();
+    let assetsReady = false;
+    let completed = false;
+
+    const finish = () => {
+      if (completed) return;
+      completed = true;
+      if (intervalRef.current !== null) {
+        window.clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+      if (readinessTimeoutRef.current !== null) {
+        window.clearTimeout(readinessTimeoutRef.current);
+        readinessTimeoutRef.current = null;
+      }
+      if (minimumTimeoutRef.current !== null) {
+        window.clearTimeout(minimumTimeoutRef.current);
+        minimumTimeoutRef.current = null;
+      }
+      setProgress(100);
+      setFading(true);
+      fadeTimeoutRef.current = window.setTimeout(onComplete, fadeDuration);
+    };
+
+    const finishWhenReady = () => {
+      if (assetsReady && performance.now() - startedAt >= MIN_VISIBLE_MS) finish();
+    };
+
+    const images = Array.from(
+      document.querySelectorAll<HTMLImageElement>('img[data-hero-asset]'),
+    );
+    const readinessChecks: Promise<unknown>[] = [
+      Promise.resolve(document.fonts?.ready),
+      ...images.map((image) =>
+        image.decode().then(
+          () => undefined,
+          (error: unknown) => {
+            console.error('Unable to decode a landing hero image.', error);
+          },
+        ),
+      ),
+    ];
+    void Promise.allSettled(readinessChecks).then((results) => {
+      results.forEach((result) => {
+        if (result.status === 'rejected') {
+          console.error('A landing hero asset did not become ready.', result.reason);
+        }
+      });
+      assetsReady = true;
+      finishWhenReady();
+    });
+
+    minimumTimeoutRef.current = window.setTimeout(finishWhenReady, MIN_VISIBLE_MS);
+    readinessTimeoutRef.current = window.setTimeout(
+      () => {
+        assetsReady = true;
+        finishWhenReady();
+      },
+      Math.max(MIN_VISIBLE_MS, MAX_VISIBLE_MS - fadeDuration),
+    );
+
     const intervalId = window.setInterval(() => {
       const elapsed = performance.now() - startedAt;
-      const linearProgress = Math.min(elapsed / LOADER_DURATION, 1);
+      const linearProgress = Math.min(
+        elapsed / Math.max(1, MAX_VISIBLE_MS - fadeDuration),
+        0.96,
+      );
       const nextProgress = Math.round(
         linearProgress < 0.3
           ? linearProgress * 1.4 * 100
@@ -44,27 +105,29 @@ export function BrandLoader({ onComplete }: BrandLoaderProps) {
               : (0.905 + (linearProgress - 0.8) * 0.475) * 100,
       );
       setProgress(nextProgress);
-
-      if (linearProgress >= 1) {
-        window.clearInterval(intervalId);
-        intervalRef.current = null;
-        onComplete();
-      }
+      finishWhenReady();
     }, 40);
     intervalRef.current = intervalId;
 
     return () => {
       if (intervalRef.current !== null) window.clearInterval(intervalRef.current);
+      if (fadeTimeoutRef.current !== null) window.clearTimeout(fadeTimeoutRef.current);
+      if (readinessTimeoutRef.current !== null) {
+        window.clearTimeout(readinessTimeoutRef.current);
+      }
+      if (minimumTimeoutRef.current !== null) {
+        window.clearTimeout(minimumTimeoutRef.current);
+      }
     };
   }, [onComplete, prefersReducedMotion]);
 
-  const animationComplete = skipped || progress === 100;
+  const animationComplete = progress === 100 || fading;
   const currentMessage = [...PROGRESS_MESSAGES]
     .reverse()
     .find((item) => progress >= item.threshold)?.message ?? PROGRESS_MESSAGES[0].message;
 
   return (
-    <div className={`rhea-brand-loader fixed inset-0 z-[100] flex min-h-dvh items-center justify-center bg-cream px-5 ${animationComplete ? 'rhea-brand-loader--complete' : ''}`}>
+    <div className={`rhea-brand-loader fixed inset-0 z-[100] flex min-h-dvh items-center justify-center bg-cream px-5 ${animationComplete ? 'rhea-brand-loader--complete' : ''} ${fading ? 'rhea-brand-loader--fading' : ''}`}>
       <div
         role="progressbar"
         aria-label="Loading Rhea Notebook"
@@ -74,46 +137,7 @@ export function BrandLoader({ onComplete }: BrandLoaderProps) {
         aria-valuetext={`${currentMessage}: ${progress}%`}
         className="flex w-full max-w-4xl flex-col items-center"
       >
-        <svg className="h-auto w-full" viewBox="0 0 720 140" aria-hidden="true">
-          <defs>
-            <clipPath id="rhea-loader-wordmark">
-              <text
-                x="360"
-                y="100"
-                textAnchor="middle"
-                className="font-display"
-                fontSize="82"
-                fontWeight="600"
-                letterSpacing="-2"
-              >
-                Rhea Notebook
-              </text>
-            </clipPath>
-          </defs>
-          <text
-            x="360"
-            y="100"
-            textAnchor="middle"
-            className="font-display"
-            fill="none"
-            stroke="#1F4D3A"
-            strokeWidth="1.5"
-            fontSize="82"
-            fontWeight="600"
-            letterSpacing="-2"
-          >
-            Rhea Notebook
-          </text>
-          <g clipPath="url(#rhea-loader-wordmark)">
-            <g className="rhea-brand-liquid-rise">
-              <rect width="720" height="140" fill="#1F4D3A" />
-              <g className="rhea-brand-liquid-wave">
-                <path d={LIQUID_WAVE} fill="#76A77A" />
-                <path d={LIQUID_WAVE} fill="#76A77A" transform="translate(720 0)" />
-              </g>
-            </g>
-          </g>
-        </svg>
+        <Logo variant="light" width={180} title="Rhea Notebook" className="rhea-brand-loader-logo" />
         <div className="mt-5 flex w-full max-w-3xl items-baseline justify-between gap-4 text-forest">
           <p aria-live="polite" className="font-mono text-[10px] uppercase tracking-[0.14em] sm:text-xs">
             {currentMessage}
@@ -125,21 +149,6 @@ export function BrandLoader({ onComplete }: BrandLoaderProps) {
         <div aria-hidden="true" className="mt-3 h-px w-full max-w-3xl overflow-hidden bg-forest/15">
           <div className="h-full origin-left bg-forest" style={{ transform: `scaleX(${progress / 100})` }} />
         </div>
-        {!animationComplete && (
-          <button
-            type="button"
-            onClick={() => {
-              if (intervalRef.current !== null) window.clearInterval(intervalRef.current);
-              intervalRef.current = null;
-              setProgress(100);
-              setSkipped(true);
-              onComplete();
-            }}
-            className="mt-8 rounded-full border border-forest/30 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-forest transition-colors hover:border-forest hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest"
-          >
-            Skip animation
-          </button>
-        )}
       </div>
     </div>
   );

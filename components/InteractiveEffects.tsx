@@ -85,9 +85,14 @@ export function InteractiveEffects() {
       clone.style.color = getComputedStyle(original).color;
     };
 
+    let arrowPositionFrame = 0;
     const syncArrowPositions = () => {
-      arrowClones.forEach(({ clone }, original) => {
-        if (original.isConnected) updateArrowPosition(original, clone);
+      if (arrowPositionFrame) return;
+      arrowPositionFrame = window.requestAnimationFrame(() => {
+        arrowPositionFrame = 0;
+        arrowClones.forEach(({ clone }, original) => {
+          if (original.isConnected) updateArrowPosition(original, clone);
+        });
       });
     };
 
@@ -97,7 +102,7 @@ export function InteractiveEffects() {
 
         if (active) {
           original.dataset.interactiveArrowActive = 'true';
-          if (target.dataset.interactiveCard === 'role') {
+          if (target.closest('[data-interactive-card="role"]')) {
             if (record) {
               if (record.timeout !== null) window.clearTimeout(record.timeout);
               record.clone.remove();
@@ -221,6 +226,15 @@ export function InteractiveEffects() {
       }
     };
 
+    const resetAll = () => {
+      managedTargets.forEach((target) => {
+        delete target.dataset.interactiveFocus;
+        setHover(target, false);
+        setPressed(target, false);
+      });
+      pendingKeyboardActivation.clear();
+    };
+
     const addRipple = (event: MouseEvent) => {
       const target = collectTargets(event.target)[0];
       if (!target) return;
@@ -286,6 +300,7 @@ export function InteractiveEffects() {
     const onPointerUp = () => {
       [...pressedTargets].forEach((target) => setPressed(target, false));
     };
+    const onPointerCancel = () => resetAll();
 
     const onFocusIn = (event: FocusEvent) => {
       collectTargets(event.target).forEach((target) => {
@@ -339,12 +354,14 @@ export function InteractiveEffects() {
     document.addEventListener('pointermove', onPointerMove);
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('pointerup', onPointerUp);
-    document.addEventListener('pointercancel', onPointerUp);
+    document.addEventListener('pointercancel', onPointerCancel);
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('keyup', onKeyUp);
     document.addEventListener('click', onClick);
+    window.addEventListener('blur', resetAll);
+    window.addEventListener('rhea:interactive-reset', resetAll);
     window.addEventListener('scroll', syncArrowPositions, true);
     window.addEventListener('resize', syncArrowPositions);
 
@@ -354,14 +371,17 @@ export function InteractiveEffects() {
       document.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('pointerup', onPointerUp);
-      document.removeEventListener('pointercancel', onPointerUp);
+      document.removeEventListener('pointercancel', onPointerCancel);
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusout', onFocusOut);
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('keyup', onKeyUp);
       document.removeEventListener('click', onClick);
+      window.removeEventListener('blur', resetAll);
+      window.removeEventListener('rhea:interactive-reset', resetAll);
       window.removeEventListener('scroll', syncArrowPositions, true);
       window.removeEventListener('resize', syncArrowPositions);
+      if (arrowPositionFrame) window.cancelAnimationFrame(arrowPositionFrame);
 
       clickTimeouts.forEach((timeout) => window.clearTimeout(timeout));
       rippleTimeouts.forEach((timeout) => window.clearTimeout(timeout));
