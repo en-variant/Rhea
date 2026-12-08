@@ -104,6 +104,7 @@ export async function POST(request: NextRequest) {
         model: pipeline.meta.model,
         ms: pipeline.meta.ms,
         reasons: pipeline.dropped.map(({ stage, reason }) => `${stage}:${reason}`),
+        validationErrors: pipeline.debug.validation.flatMap((entry) => entry.schemaError ? [entry.schemaError] : []),
       });
     }
     return NextResponse.json({
