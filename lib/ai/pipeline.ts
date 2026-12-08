@@ -2,7 +2,7 @@ import { AiClientError, aiConfigured, chatJson } from './client';
 import { reviewQuestions } from './critic';
 import { QUESTION_SYSTEM_PROMPT, questionUserPrompt, retryUserPrompt } from './prompts';
 import { AiGenerationSchema, type AiQuestion } from './schemas';
-import { normalized, stripCodeFences, validateQuestions, type DroppedQuestion } from './validate';
+import { stripCodeFences, validateQuestions, type DroppedQuestion } from './validate';
 
 export type AiFeatureStatus = 'ok' | 'disabled' | 'unsupported_language' | 'failed';
 export interface AiPipelineResult {
@@ -93,6 +93,3 @@ export async function generateAiQuestions(input: {
   return { status: 'ok', questions: questions.slice(0, 5), dropped, meta: { model, ms: Date.now() - startedAt, critic }, debug };
 }
 
-export function normalizeRequestHash(text: string): string {
-  return normalized(text);
-}

@@ -16,7 +16,7 @@ export function CompareView({ options, onUnpin, onChoose }: CompareViewProps) {
   const reducedMotion = useReducedMotion() ?? false;
   const [first, second] = options;
   const difference = differenceHours(first.typicalHours, second.typicalHours);
-  let differenceCopy = 'Typical hours are not available for both options.';
+  let differenceCopy = 'No estimate yet. Ask your freelancer.';
   if (difference) {
     if (Math.abs(difference.low) < 1 && Math.abs(difference.high) < 1) {
       differenceCopy = `Option ${second.id} takes about the same time as Option ${first.id}.`;
