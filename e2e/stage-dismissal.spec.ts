@@ -1,13 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { enterDecide } from './helpers';
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 800, height: 800 }]) {
   test(`preview dismissal and interaction stability at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/');
-    await page.getByRole('button', { name: /Freelancer Demo/i }).click();
-    await page.getByLabel('Client project request').fill('Build a website.');
-    await page.getByRole('button', { name: 'Review my request' }).click();
-    await page.getByRole('button', { name: /Ask me the right questions/ }).click();
+    await enterDecide(page, 'Build a website.');
 
     const panel = page.locator('[data-stage-open]');
     const first = page.getByRole('button', { name: /One scrolling page/ });
@@ -38,11 +35,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 800, height: 800 
 
 test('click toggles a single preview lock; hover resumes after unlock; comparison is explicit', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
-  await page.getByRole('button', { name: /Freelancer Demo/i }).click();
-  await page.getByLabel('Client project request').fill('Build a website.');
-  await page.getByRole('button', { name: 'Review my request' }).click();
-  await page.getByRole('button', { name: /Ask me the right questions/ }).click();
+  await enterDecide(page, 'Build a website.');
 
   const panel = page.locator('[data-stage-open]');
   const first = page.getByRole('button', { name: /One scrolling page/ });

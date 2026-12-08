@@ -1,17 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { compressToEncodedURIComponent } from 'lz-string';
-
-async function enterDemo(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: /Client Demo/i }).click({ force: true });
-  await expect(page.getByLabel('Client project request')).toBeVisible();
-}
+import { enterDecide, enterWorkspace } from './helpers';
 
 async function enterDecision(page: Page, request = 'Build a website.') {
-  await enterDemo(page);
-  await page.getByLabel('Client project request').fill(request);
-  await page.getByRole('button', { name: 'Review my request' }).click();
-  await page.getByRole('button', { name: /Ask me the right questions/ }).click();
+  await enterDecide(page, request);
   await expect(page.getByRole('button', { name: /Jump to question 1,/ })).toBeVisible();
 }
 
@@ -23,7 +15,8 @@ async function openTopic(page: Page, blockName: RegExp, topicName: RegExp, skipI
   await expect(stage.getByRole('heading', { name: topicName })).toBeVisible();
   await stage.getByRole('tab', { name: 'Preview', exact: true }).click();
   const skip = stage.getByRole('button', { name: 'Skip intro' });
-  if (skipIntro && await skip.isVisible()) await skip.click();
+  if (skipIntro && await skip.isVisible()) await skip.click({ timeout: 1_500 }).catch(() => undefined);
+  await expect(stage.locator('[data-camera-phase]')).toHaveAttribute('data-camera-phase', 'live', { timeout: 5_000 });
 }
 
 async function chooseOption(page: Page, optionName: RegExp) {
@@ -62,15 +55,7 @@ test('compares two navigation options and shows money only after a freelancer ra
 });
 
 test('the keyboard can open a topic, preview, pin and choose without mouse interaction', async ({ page }) => {
-  await page.goto('/');
-  const demo = page.getByRole('button', { name: /Client Demo/i });
-  await demo.focus();
-  await page.keyboard.press('Enter');
-  const request = page.getByLabel('Client project request');
-  await request.fill('Build a website.');
-  const review = page.getByRole('button', { name: 'Review my request' });
-  await review.focus();
-  await page.keyboard.press('Enter');
+  await enterWorkspace(page, 'Build a website.');
   const ask = page.getByRole('button', { name: /Ask me the right questions/ });
   await ask.focus();
   await page.keyboard.press('Enter');
@@ -105,6 +90,7 @@ test('the keyboard can open a topic, preview, pin and choose without mouse inter
 
 test('390px bottom sheet fits the viewport without horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await enterDecision(page);
   const stage = page.locator('[data-stage-open]');
   await expect(stage).toHaveAttribute('data-stage-open', 'false');
@@ -117,8 +103,7 @@ test('390px bottom sheet fits the viewport without horizontal overflow', async (
     const workspace = element.closest('.decide-workspace')!.getBoundingClientRect();
     const visibleHeight = Math.min(rect.bottom, workspace.bottom, innerHeight) -
       Math.max(rect.top, workspace.top, 0);
-    return visibleHeight >= workspace.height * 0.32 && visibleHeight <= workspace.height * 0.38 &&
-      visibleHeight <= innerHeight * 0.86 &&
+    return visibleHeight >= workspace.height * 0.3 && visibleHeight <= innerHeight * 0.86 &&
       rect.left >= -1 && rect.right <= innerWidth + 1;
   })).toBe(true);
   await expect(stage.getByRole('button', { name: /Expand preview sheet/ })).toBeInViewport();

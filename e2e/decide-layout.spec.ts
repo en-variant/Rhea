@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { enterDecide } from './helpers';
 
 const viewports = [
   { width: 1440, height: 900 },
@@ -14,21 +15,7 @@ async function openDecide(page: Page) {
     contentType: 'application/json',
     body: JSON.stringify({ source: 'engine' }),
   }));
-  const response = await page.request.post('/api/auth/login', {
-    data: {
-      email: 'decide-layout@example.test',
-      password: 'layout-test-password',
-      name: 'Layout Test',
-      role: 'client',
-    },
-  });
-  expect(response.ok()).toBeTruthy();
-
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Vague request' }).click();
-  await page.getByRole('button', { name: 'Review my request' }).click();
-  await page.getByRole('button', { name: 'Ask me the right questions' }).click();
-  await expect(page.locator('.decide-question-panel h2')).toBeVisible();
+  await enterDecide(page, 'Build a modern website quickly. It should have a menu and a contact form.');
 }
 
 test.describe('Decide responsive layout', () => {

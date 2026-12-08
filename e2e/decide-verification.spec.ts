@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { openWorkspace } from './helpers';
 
 const viewports = {
   'viewport-1440x900': { width: 1440, height: 900 },
@@ -23,17 +24,8 @@ async function enterPaste(page: Page) {
     contentType: 'application/json',
     body: JSON.stringify({ source: 'engine' }),
   }));
-  const response = await page.request.post('/api/auth/login', {
-    data: {
-      email: 'decide-verification@example.test',
-      password: 'decide-verification-password',
-      name: 'Verification',
-      role: 'client',
-    },
-  });
-  expect(response.ok()).toBeTruthy();
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Vague request' }).click();
+  await openWorkspace(page);
+  await page.getByLabel('Client project request').fill('Build a modern website quickly. It should have a menu and a contact form.');
   await expect(page.getByLabel('Client project request')).toBeVisible();
 }
 

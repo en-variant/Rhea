@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { enterDecide } from './helpers';
 
 async function openDecide(page: Page) {
   await page.route('**/api/questions', (route) => route.fulfill({
@@ -7,20 +8,7 @@ async function openDecide(page: Page) {
     contentType: 'application/json',
     body: JSON.stringify({ source: 'engine' }),
   }));
-  const response = await page.request.post('/api/auth/login', {
-    data: {
-      email: 'stage-camera@example.test',
-      password: 'stage-camera-test-password',
-      name: 'Stage Camera Test',
-      role: 'client',
-    },
-  });
-  expect(response.ok()).toBeTruthy();
-
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Vague request' }).click();
-  await page.getByRole('button', { name: 'Review my request' }).click();
-  await page.getByRole('button', { name: 'Ask me the right questions' }).click();
+  await enterDecide(page, 'Build a modern website quickly. It should have a menu and a contact form.');
   await expect(page.locator('.decide-question-panel h2')).toContainText('pages');
 }
 
