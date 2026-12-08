@@ -1,0 +1,114 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
+import { getTopicsForProject } from '@/lib/engine';
+import type { Question, ChecklistOption } from '@/lib/schemas';
+import { redact } from '@/lib/llm/redact';
+import { AiRequestSchema } from '@/lib/ai/schemas';
+import { generateAiQuestions } from '@/lib/ai/pipeline';
+
+const WINDOW_MS = 60_000;
+const MAX_CALLS = 5;
+const MAX_BODY_BYTES = 20_000;
+const requests = new Map<string, { start: number; count: number }>();
+
+function reserve(ip: string): boolean {
+  const now = Date.now();
+  if (requests.size > 1000) {
+    for (const [key, value] of requests) if (now - value.start >= WINDOW_MS || now < value.start) requests.delete(key);
+  }
+  const row = requests.get(ip);
+  if (!row || now - row.start >= WINDOW_MS || now < row.start) {
+    requests.set(ip, { start: now, count: 1 });
+    return true;
+  }
+  if (row.count >= MAX_CALLS) return false;
+  row.count += 1;
+  return true;
+}
+
+async function readBoundedJson(request: Request): Promise<unknown> {
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error('Missing body');
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let size = 0;
+  let body = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY_BYTES) {
+        void reader.cancel().catch(() => {});
+        throw new Error('Body too large');
+      }
+      body += decoder.decode(value, { stream: true });
+    }
+    body += decoder.decode();
+    return JSON.parse(body);
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function optionText(value: string): string {
+  return ({ shorter: 'Usually shorter', similar: 'Usually similar', longer: 'Usually longer', depends: 'Depends on the freelancer' })[value] ?? 'Depends on the freelancer';
+}
+
+function toQuestion(ai: import('@/lib/ai/schemas').AiQuestion): Question {
+  const options: ChecklistOption[] = ai.options.map((option, index) => ({
+    id: index === 0 ? 'A' : 'B',
+    title: option.title,
+    time: optionText(option.time),
+    work: `${option.plain} ${option.whatChanges}`.trim(),
+    cost: optionText(option.cost),
+    effort: option.effort,
+    ...(option.reference && 'component' in option.reference ? { preview: { component: option.reference.component, props: option.reference.props } } : {}),
+    ...(option.reference && 'kind' in option.reference && option.reference.kind === 'process' ? { process: option.reference } : {}),
+    typicalHours: undefined,
+    hoursVerified: false,
+    aiDrafted: true,
+  }));
+  return {
+    itemId: ai.id,
+    topicId: ai.id,
+    text: ai.question,
+    whyItMatters: ai.whyItMatters,
+    options,
+    origin: 'ai',
+    basis: ai.basis,
+  };
+}
+
+export async function POST(request: NextRequest) {
+  if (!verifySessionToken(request.cookies.get(SESSION_COOKIE_NAME)?.value)) {
+    return NextResponse.json({ status: 'failed', questions: [], dropped: [], meta: { model: null, ms: 0, critic: 'skipped' }, error: 'Sign in required' }, { status: 401 });
+  }
+  if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    return NextResponse.json({ status: 'failed', questions: [], dropped: [], meta: { model: null, ms: 0, critic: 'skipped' } }, { status: 415 });
+  }
+  const contentLength = Number(request.headers.get('content-length') || 0);
+  if (contentLength > MAX_BODY_BYTES) return failedResponse();
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  if (!reserve(ip)) return NextResponse.json({ status: 'failed', questions: [], dropped: [{ index: -1, stage: 'request', reason: 'rate_limited' }], meta: { model: null, ms: 0, critic: 'skipped' } }, { status: 429 });
+  try {
+    const body = await readBoundedJson(request);
+    const parsed = AiRequestSchema.safeParse(body);
+    if (!parsed.success) return failedResponse();
+    const safeRequest = redact(parsed.data.text);
+    const existingTopics = getTopicsForProject(parsed.data.projectType).map(({ id, topic, question }) => ({ id, topic, question }));
+    const pipeline = await generateAiQuestions({ request: safeRequest, existingTopics });
+    return NextResponse.json({
+      status: pipeline.status,
+      questions: pipeline.questions.map(toQuestion),
+      dropped: pipeline.dropped,
+      meta: pipeline.meta,
+      ...(process.env.NODE_ENV !== 'production' ? { debug: pipeline.debug } : {}),
+    }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    return NextResponse.json({ status: 'failed', questions: [], dropped: [{ index: -1, stage: 'request', reason: 'invalid_request' }], meta: { model: null, ms: 0, critic: 'skipped' } });
+  }
+}
+
+function failedResponse() {
+  return NextResponse.json({ status: 'failed', questions: [], dropped: [{ index: -1, stage: 'request', reason: 'invalid_request' }], meta: { model: null, ms: 0, critic: 'skipped' } }, { status: 400 });
+}
