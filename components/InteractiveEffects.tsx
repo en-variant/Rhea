@@ -3,7 +3,14 @@
 import { useEffect } from 'react';
 
 const interactiveSelector =
-  'a, button, [role="button"], [role="tab"], [role="option"], [role="switch"], [data-cursor], [data-interactive-card], input[type="checkbox"], input[type="radio"], select';
+  'a, button, article, [role="button"], [role="tab"], [role="option"], [role="switch"], [data-cursor], [data-interactive-card], [class~="cursor-pointer"], .paper-card, input[type="checkbox"], input[type="radio"], select';
+const arrowSelector =
+  'svg.lucide-arrow-right, svg.lucide-arrow-up-right, svg.lucide-chevron-right';
+
+interface ArrowClone {
+  clone: SVGSVGElement;
+  timeout: number | null;
+}
 
 export function InteractiveEffects() {
   useEffect(() => {
@@ -12,6 +19,7 @@ export function InteractiveEffects() {
     const managedTargets = new Set<HTMLElement>();
     const pressedTargets = new Set<HTMLElement>();
     const pendingKeyboardActivation = new Map<HTMLElement, string>();
+    const activeArrows = new Set<SVGSVGElement>();
     const clickTimeouts = new Map<HTMLElement, number>();
 
     const asElement = (target: EventTarget | null): Element | null => {
@@ -65,6 +73,29 @@ export function InteractiveEffects() {
       }
 
       return targets;
+    };
+
+    const setArrowActive = (target: HTMLElement, active: boolean) => {
+      target.querySelectorAll<SVGSVGElement>(arrowSelector).forEach((original) => {
+        if (active) {
+          original.classList.add('rhea-interactive-arrow-origin');
+          original.dataset.interactiveArrowActive = 'true';
+          activeArrows.add(original);
+        } else {
+          delete original.dataset.interactiveArrowActive;
+          activeArrows.delete(original);
+        }
+      });
+    };
+
+    const syncArrowActive = (target: HTMLElement) => {
+      setArrowActive(
+        target,
+        (target.dataset.interactiveHover === 'true' ||
+          target.dataset.interactiveFocus === 'true') &&
+          finePointer.matches &&
+          !reducedMotion.matches,
+      );
     };
 
     const setHover = (target: HTMLElement, active: boolean) => {
@@ -263,6 +294,13 @@ export function InteractiveEffects() {
       window.removeEventListener('rhea:interactive-reset', resetAll);
 
       clickTimeouts.forEach((timeout) => window.clearTimeout(timeout));
+      rippleTimeouts.forEach((timeout) => window.clearTimeout(timeout));
+      activeArrows.forEach((original) => {
+        delete original.dataset.interactiveArrowActive;
+        original.classList.remove('rhea-interactive-arrow-origin');
+      });
+      activeArrows.clear();
+      rippleLayers.forEach((layer) => layer.remove());
       pressedTargets.forEach((target) => delete target.dataset.interactivePressed);
       managedTargets.forEach((target) => {
         delete target.dataset.interactiveKind;

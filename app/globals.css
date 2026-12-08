@@ -544,6 +544,47 @@ button[data-interactive-selected="true"] {
   box-shadow: 0 18px 36px -22px rgb(20 53 42 / 70%);
 }
 
+.rhea-interactive-arrow-origin {
+  transition: translate 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rhea-interactive-arrow-clone {
+  position: fixed;
+  z-index: 2147483646;
+  pointer-events: none;
+  opacity: 0;
+  translate: -10px 0;
+  transition:
+    opacity 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    translate 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rhea-interactive-arrow-clone.is-visible {
+  opacity: 1;
+  translate: 10px 0;
+}
+
+.rhea-interactive-ripple-layer {
+  position: fixed;
+  z-index: 2147483645;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.rhea-interactive-ripple {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgb(255 111 89 / 20%);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0);
+}
+
+.rhea-interactive-ripple.is-active {
+  animation: rhea-interactive-ripple 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 [data-interactive-clicked="true"] {
   animation: rhea-interactive-spring 440ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: scale;
@@ -574,6 +615,14 @@ button[data-interactive-selected="true"] {
   [data-interactive-kind="button"][data-interactive-hover="true"],
   [data-interactive-kind="button"][data-interactive-focus="true"] {
     box-shadow: 0 12px 26px -18px rgb(20 53 42 / 70%);
+    will-change: translate, box-shadow;
+  }
+
+  [data-interactive-kind="button"][data-interactive-hover="true"]::before,
+  [data-interactive-kind="button"][data-interactive-focus="true"]::before,
+  button[data-interactive-kind="card"][data-interactive-hover="true"]::before,
+  button[data-interactive-kind="card"][data-interactive-focus="true"]::before {
+    clip-path: inset(0);
   }
 
   [data-interactive-kind="nav"][data-interactive-hover="true"],
