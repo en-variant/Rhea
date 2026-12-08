@@ -12,6 +12,9 @@ import {
   SkipForward,
   Sparkles,
   Wrench,
+  CircleCheck,
+  Info,
+  LoaderCircle,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { EMPTY_STATES } from '@/lib/copy';
@@ -22,15 +25,19 @@ import { useRheaStore } from '@/lib/store';
 import { OptionStage } from '@/components/stage/OptionStage';
 import { describeOption } from '@/lib/preview/describe';
 import { DecideWorkspace } from '@/components/layout/DecideWorkspace';
+import { aiRequestHash as createAiRequestHash } from '@/lib/ai/requestHash';
+
+const FRIENDLY_AI_LINES = ['Finding useful follow-ups…', 'Checking what your brief may have missed…', 'Grounding each question in your words…'];
 
 export function StepDecide() {
   const prefersReduced = useReducedMotion();
   const analysis = useRheaStore((s) => s.analysis);
   const answers = useRheaStore((s) => s.answers);
   const rewordedQuestions = useRheaStore((s) => s.rewordedQuestions);
-  const aiQuestions = useRheaStore((s) => s.aiQuestions);
-  const aiRequestHash = useRheaStore((s) => s.aiRequestHash);
-  const setAiQuestions = useRheaStore((s) => s.setAiQuestions);
+  const aiQuestionState = useRheaStore((s) => s.aiQuestions);
+  const aiEnabled = useRheaStore((s) => s.aiEnabled);
+  const markAiQuestionOpened = useRheaStore((s) => s.markAiQuestionOpened);
+  const currentStep = useRheaStore((s) => s.currentStep);
   const saveAnswer = useRheaStore((s) => s.saveAnswer);
   const clearAnswer = useRheaStore((s) => s.clearAnswer);
   const setRewordedQuestion = useRheaStore((s) => s.setRewordedQuestion);
@@ -56,6 +63,11 @@ export function StepDecide() {
   const compareDecideOptions = useRheaStore((s) => s.compareDecideOptions);
   const stageOpenerRef = useRef<HTMLElement | null>(null);
 
+  const aiGenerationHash = useMemo(() => analysis ? createAiRequestHash(analysis.text, analysis.projectType) : null, [analysis]);
+  const aiQuestions = useMemo(() => aiEnabled && aiQuestionState.status === 'ready' && aiQuestionState.requestHash === aiGenerationHash
+    ? aiQuestionState.questions
+    : [], [aiEnabled, aiGenerationHash, aiQuestionState]);
+
   const initialTopicIds = useMemo(() => {
     if (!analysis) return [];
     const confirmedTopics = new Set(answers.filter((answer) => answer.status === 'confirmed').map((answer) => answer.topicId));
@@ -74,7 +86,7 @@ export function StepDecide() {
       const aiQuestion = aiQuestions.find((question) => question.topicId === topicId);
       return aiQuestion ? [{
         id: aiQuestion.itemId, topicId: aiQuestion.topicId,
-        topic: aiQuestion.topicId.replace(/^ai-/, '').replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
+        topic: aiQuestion.topic ?? aiQuestion.topicId.replace(/^ai-/, '').replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
         label: 'missing' as const, reason: aiQuestion.whyItMatters, priority: 2 as const, blocksWork: false,
       }] : [];
     });
@@ -88,6 +100,11 @@ export function StepDecide() {
   const [index, setIndex] = useState(0);
   const [reviewTopicId, setReviewTopicId] = useState<string | null>(null);
   const [customDrafts, setCustomDrafts] = useState<Record<string, string>>({});
+  const [waitingForAi, setWaitingForAi] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [friendlyLineIndex, setFriendlyLineIndex] = useState(0);
+  const [showReceiptContext, setShowReceiptContext] = useState(false);
+  const previousAiStatus = useRef(aiQuestionState.status);
 
   const safeIndex = Math.min(index, Math.max(0, openItems.length - 1));
   const currentItem: Item | undefined = reviewTopicId
@@ -127,32 +144,24 @@ export function StepDecide() {
     startDecisionSession(initialTopicIds);
   }, [initialTopicIds, startDecisionSession]);
 
-  const aiGenerationHash = useMemo(() => {
-    const value = `${analysis?.projectType ?? ''}:${analysis?.text ?? ''}`;
-    let hash = 2166136261;
-    for (let index = 0; index < value.length; index += 1) hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
-    return `rhea-${(hash >>> 0).toString(16)}`;
-  }, [analysis?.projectType, analysis?.text]);
+  useEffect(() => {
+    if (currentItem && aiQuestions.some((question) => question.topicId === currentItem.topicId)) markAiQuestionOpened(currentItem.topicId);
+  }, [aiQuestions, currentItem, markAiQuestionOpened]);
 
   useEffect(() => {
-    if (!analysis || aiRequestHash === aiGenerationHash) return;
-    const controller = new AbortController();
-    fetch('/api/ai/questions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: analysis.text,
-        projectType: analysis.projectType,
-        requestHash: aiGenerationHash,
-        existingTopics: getTopicsForProject(analysis.projectType).map(({ id, topic, question }) => ({ id, topic, question })),
-      }),
-      signal: controller.signal,
-    }).then((response) => response.ok ? response.json() : null)
-      .then((data: { questions?: Question[] } | null) => {
-        if (data) setAiQuestions(data.questions ?? [], aiGenerationHash, revision);
-      }).catch(() => {});
-    return () => controller.abort();
-  }, [aiGenerationHash, aiRequestHash, analysis, revision, setAiQuestions]);
+    const wasLoading = previousAiStatus.current === 'loading';
+    previousAiStatus.current = aiQuestionState.status;
+    if (currentStep !== 3 || !wasLoading || aiQuestionState.status !== 'ready' || !aiQuestions.length) return;
+    setToast(`Added ${aiQuestions.length} questions about your business`);
+    const timer = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [aiQuestionState.status, aiQuestions.length, currentStep]);
+
+  useEffect(() => {
+    if (prefersReduced || aiQuestionState.status !== 'loading') return;
+    const timer = window.setInterval(() => setFriendlyLineIndex((index) => (index + 1) % FRIENDLY_AI_LINES.length), 2200);
+    return () => window.clearInterval(timer);
+  }, [aiQuestionState.status, prefersReduced]);
 
   const currentTopicId = currentItem?.topicId;
   useEffect(() => {
@@ -221,6 +230,19 @@ export function StepDecide() {
 
   if (!analysis) return null;
 
+  if (waitingForAi && aiQuestionState.status === 'loading') {
+    return (
+      <section className="flex h-full min-h-0 items-center justify-center overflow-y-auto p-4">
+        <div role="status" className="w-full max-w-xl rounded-3xl border border-forest/15 bg-cream p-7 text-center shadow-sm">
+          <LoaderCircle className="mx-auto mb-3 h-6 w-6 text-forest motion-safe:animate-spin" aria-hidden="true" />
+          <h2 className="font-display text-2xl font-semibold text-forestDeep">About your business</h2>
+          <p className="mt-2 text-sm text-forestDeep/75">{FRIENDLY_AI_LINES[friendlyLineIndex]}</p>
+
+        </div>
+      </section>
+    );
+  }
+
   if (openItems.length === 0 || !currentItem || !displayQuestion) {
     return (
       <section className="flex h-full min-h-0 items-center justify-center overflow-y-auto p-4 text-center">
@@ -250,6 +272,9 @@ export function StepDecide() {
     const nextIndex = safeIndex + 1;
     if (nextIndex < openItems.length) {
       setIndex(nextIndex);
+    } else if (aiQuestionState.status === 'loading' && aiEnabled) {
+      setIndex(nextIndex);
+      setWaitingForAi(true);
     } else {
       clearStage();
       setCurrentStep(4);
@@ -278,6 +303,7 @@ export function StepDecide() {
 
   function handleSaveCustom() {
     if (!currentItem || !customDraft.trim()) return;
+    const aiQuestion = displayQuestion?.origin === 'ai' ? displayQuestion : null;
     const answer: Answer = {
       itemId: currentItem.id,
       topicId: currentItem.topicId,
@@ -285,6 +311,7 @@ export function StepDecide() {
       value: customDraft.trim(),
       status: 'confirmed',
       at: new Date().toISOString(),
+      ...(aiQuestion ? { origin: 'ai' as const, snapshot: { topic: currentItem.topic, question: aiQuestion.text, optionTitle: customDraft.trim(), quote: aiQuestion.basis?.quote ?? '' } } : {}),
     };
     saveAnswer(answer);
     resolveDeferredDecisionTopic(currentItem.topicId);
@@ -292,14 +319,16 @@ export function StepDecide() {
       topicId: currentItem.topicId,
       from: existingAnswer?.status === 'confirmed' ? 'confirmed' : existingAnswer?.status === 'suggested' || currentItem.label === 'unclear' ? 'half' : 'empty',
       to: 'confirmed',
-      source: 'custom',
+      source: aiQuestion ? 'client' : 'custom',
       at: answer.at,
+      ...(aiQuestion ? { origin: 'ai' as const } : {}),
     });
     goNextOrFinish();
   }
 
   function handleChooseOption(option: ChecklistOption) {
     if (!currentItem) return;
+    const aiQuestion = displayQuestion?.origin === 'ai' ? displayQuestion : null;
     const value = option.preview ? describeOption(option.preview) : option.title;
     const answer: Answer = {
       itemId: currentItem.id,
@@ -308,6 +337,7 @@ export function StepDecide() {
       value,
       status: 'confirmed',
       at: new Date().toISOString(),
+      ...(aiQuestion ? { origin: 'ai' as const, snapshot: { topic: currentItem.topic, question: aiQuestion.text, optionTitle: option.title, quote: aiQuestion.basis?.quote ?? '' } } : {}),
     };
     saveAnswer(answer);
     resolveDeferredDecisionTopic(currentItem.topicId);
@@ -317,6 +347,7 @@ export function StepDecide() {
       to: 'confirmed',
       source: 'client',
       at: answer.at,
+      ...(aiQuestion ? { origin: 'ai' as const } : {}),
     });
     goNextOrFinish();
   }
@@ -378,6 +409,7 @@ export function StepDecide() {
       className="relative h-full min-h-0 w-full overflow-hidden"
     >
       <DecideWorkspace stageOpen={stageOpen} stageWidthPercent={stageWidthPercent}>
+        {toast && <div role="status" aria-live="polite" className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl border border-forest/20 bg-forestDeep px-4 py-3 text-sm text-cream shadow-xl"><CircleCheck className="h-4 w-4" aria-hidden="true" />{toast}</div>}
         <p className="sr-only" aria-live="polite">
           Preview stage {stageOpen ? 'open' : 'closed'}
         </p>
@@ -388,6 +420,13 @@ export function StepDecide() {
                 Question {safeIndex + 1} of {progress.total}
               </p>
             </div>
+
+            {displayQuestion.origin === 'ai' && currentItem.id === openItems.find((item) => item.id.startsWith('ai-'))?.id && (
+              <div className="mb-4 flex items-center gap-2 border-y border-forest/15 py-2 text-sm font-semibold text-forestDeep">
+                <Sparkles className="h-4 w-4 text-forest" aria-hidden="true" />
+                <span>About your business</span>
+              </div>
+            )}
             <div className="mb-4 flex flex-wrap items-center gap-1.5" aria-label="Question progress">
               {openItems.map((item, i) => {
                 const ans = answers.find((a) => a.topicId === item.topicId);
@@ -436,6 +475,14 @@ export function StepDecide() {
               Blocks work most
             </span>
           )}
+          {displayQuestion.origin === 'ai' && (
+            <details className="group relative">
+              <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full border border-forest/20 bg-forest/5 px-2.5 py-1 text-[11px] font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />AI-suggested
+              </summary>
+              <span className="absolute right-0 top-full z-30 mt-2 w-64 rounded-xl border border-forest/15 bg-cream p-3 text-xs font-normal leading-relaxed text-forestDeep shadow-lg">Written by an AI from your own words. Effects are general. Your freelancer confirms them.</span>
+            </details>
+          )}
         </div>
 
         <h2 className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep leading-snug mb-2">
@@ -446,9 +493,21 @@ export function StepDecide() {
           Why it matters: {displayQuestion.whyItMatters}
         </p>
         {displayQuestion.basis && (
-          <blockquote className="mb-6 rounded-xl border-l-4 border-gold bg-gold/10 px-4 py-3 text-sm text-forestDeep">
-            From your request: “{displayQuestion.basis.quote}”
-          </blockquote>
+          <div className="relative mb-6">
+            <button type="button" aria-expanded={showReceiptContext} onMouseEnter={() => setShowReceiptContext(true)} onMouseLeave={(event) => { if (!event.currentTarget.matches(':focus')) setShowReceiptContext(false); }} onFocus={() => setShowReceiptContext(true)} onBlur={() => setShowReceiptContext(false)} onClick={() => setShowReceiptContext((value) => !value)} className="w-full rounded-xl border-l-4 border-gold bg-gold/10 px-4 py-3 text-left text-sm text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
+              Because you wrote: “{displayQuestion.basis.quote}”
+            </button>
+            {showReceiptContext && (
+              <div className="absolute left-0 right-0 top-full z-30 mt-2 max-h-40 overflow-y-auto rounded-xl border border-forest/15 bg-cream p-3 text-xs leading-relaxed text-forestDeep shadow-lg">
+                <p className="mb-1 font-semibold">Original request</p>
+                {(() => {
+                  const quote = displayQuestion.basis?.quote ?? '';
+                  const offset = analysis.text.toLocaleLowerCase().indexOf(quote.toLocaleLowerCase());
+                  return offset < 0 ? analysis.text : <>{analysis.text.slice(0, offset)}<mark className="rounded bg-gold/70 px-0.5">{analysis.text.slice(offset, offset + quote.length)}</mark>{analysis.text.slice(offset + quote.length)}</>;
+                })()}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Suggested Banner */}
@@ -488,7 +547,7 @@ export function StepDecide() {
 
         {/* Two Option Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
-          {displayQuestion.options.map((opt) => {
+        {displayQuestion.options.map((opt) => {
             const isSelected =
               existingAnswer?.status === 'confirmed' && existingAnswer.choice === opt.id;
             return (
@@ -543,6 +602,13 @@ export function StepDecide() {
           })}
         </div>
 
+        {aiQuestionState.status === 'loading' && aiEnabled && !aiQuestions.length && displayQuestion.origin !== 'ai' && safeIndex === openItems.length - 1 && (
+          <div role="status" className="mb-5 border-y border-forest/15 py-3">
+            <p className="inline-flex items-center gap-2 text-sm font-medium text-forestDeep"><Sparkles className="h-4 w-4" aria-hidden="true" />About your business</p>
+            <div className="mt-2 flex items-center gap-2 text-xs text-forestDeep/70"><LoaderCircle className="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden="true" />{FRIENDLY_AI_LINES[friendlyLineIndex]}</div>
+          </div>
+        )}
+
         <p className="text-[11px] font-mono text-forestDeep/80 mb-6">
           Rhea does not quote prices — cost lines are relative indications only, and the final price is agreed with the freelancer.
         </p>
@@ -587,6 +653,7 @@ export function StepDecide() {
                 <Sparkles className="w-3.5 h-3.5 text-forestDeep" aria-hidden="true" />
                 <span>Recommend for me</span>
               </button>}
+              {displayQuestion.origin === 'ai' && <button type="button" aria-disabled="true" aria-label="Recommend for me is unavailable" title="Not available for AI-suggested questions" className="group relative inline-flex cursor-not-allowed items-center gap-1 rounded-xl px-2 py-2 text-xs text-forestDeep/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"><Info className="h-3.5 w-3.5" aria-hidden="true" /><span className="pointer-events-none absolute bottom-full left-0 mb-2 hidden w-56 rounded-lg bg-forestDeep px-3 py-2 text-left text-xs text-cream shadow group-hover:block group-focus-visible:block">Not available for AI-suggested questions</span></button>}
 
               <button
                 type="button"

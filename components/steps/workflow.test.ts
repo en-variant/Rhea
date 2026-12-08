@@ -40,6 +40,19 @@ describe('Rhea workflow state', () => {
     expect(state().currentStep).toBe(1);
   });
 
+  it('preserves persisted consent and ready AI results when restoring the authenticated user', () => {
+    const { analysis } = startRequest();
+    state().setAiConsent('accepted');
+    const question = { itemId: 'ai-follow-up', topicId: 'ai-follow-up', topic: 'Follow-up', text: 'Question?', whyItMatters: 'Reason', origin: 'ai' as const, basis: { quote: 'modern website' }, options: [
+      { id: 'A' as const, title: 'A', time: 'Usually similar', work: 'A', cost: 'Usually similar', effort: 1 as const, hoursVerified: false, aiDrafted: true },
+      { id: 'B' as const, title: 'B', time: 'Usually similar', work: 'B', cost: 'Usually similar', effort: 1 as const, hoursVerified: false, aiDrafted: true },
+    ] };
+    useRheaStore.setState({ aiQuestions: { status: 'ready', questions: [question], requestHash: 'hash' } });
+    useRheaStore.setState({ user: null });
+    state().setUser(user);
+    expect(state()).toMatchObject({ analysis, aiConsent: 'accepted', aiQuestions: { status: 'ready', requestHash: 'hash', questions: [question] } });
+  });
+
   it('preserves answers, edits, drafts and question position on unchanged navigation', () => {
     const { analysis, item } = startRequest();
     state().setCurrentStep(3);
