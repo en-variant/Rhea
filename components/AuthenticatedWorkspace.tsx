@@ -6,6 +6,7 @@ import { StepBrief } from '@/components/steps/StepBrief';
 import { StepDecide } from '@/components/steps/StepDecide';
 import { StepPaste } from '@/components/steps/StepPaste';
 import { StepReview } from '@/components/steps/StepReview';
+import { useLayoutEffect } from 'react';
 import type { AuthUser } from '@/lib/auth';
 import { useRheaStore } from '@/lib/store';
 
@@ -24,6 +25,13 @@ export default function AuthenticatedWorkspace({
   const projectType = useRheaStore((state) => state.projectType);
   const setCurrentStep = useRheaStore((state) => state.setCurrentStep);
   const resetFlow = useRheaStore((state) => state.resetFlow);
+  const setUser = useRheaStore((state) => state.setUser);
+  const setAuthChecked = useRheaStore((state) => state.setAuthChecked);
+
+  useLayoutEffect(() => {
+    setUser(user);
+    setAuthChecked(true);
+  }, [setAuthChecked, setUser, user]);
 
   return (
     <div

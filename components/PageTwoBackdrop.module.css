@@ -1,0 +1,64 @@
+.backdrop {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  perspective: 1000px;
+  opacity: 0;
+  transition: opacity 600ms ease;
+  pointer-events: none;
+}
+
+:global(body.p2) .backdrop {
+  opacity: 1;
+}
+
+.backdrop::after {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgb(244 239 223 / 55%),
+    rgb(244 239 223 / 92%) 78%
+  );
+  content: '';
+}
+
+.wall {
+  position: absolute;
+  top: -35%;
+  left: -25%;
+  display: grid;
+  width: 150%;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 18px;
+  opacity: 0.34;
+  transform: rotateX(58deg) rotateZ(-14deg);
+  transform-style: preserve-3d;
+  animation: drift 60s linear infinite;
+}
+
+.tile {
+  width: 100%;
+  aspect-ratio: 1.55;
+  border-radius: 10px;
+  background-position: center;
+  background-size: cover;
+  box-shadow: 0 10px 24px rgb(30 60 40 / 18%);
+}
+
+@keyframes drift {
+  to {
+    transform: rotateX(58deg) rotateZ(-14deg) translateY(-18%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop {
+    transition: none;
+  }
+
+  .wall {
+    animation: none;
+  }
+}

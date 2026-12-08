@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
@@ -14,18 +14,21 @@ import {
 } from 'lucide-react';
 import { SplitText } from '@/components/anim/SplitText';
 import type { AuthUser, UserRole } from '@/lib/auth';
+import { loginWithCredentials } from '@/lib/auth-client';
 import { AUTH_NOTES, ERROR_STATES, pickCopy } from '@/lib/copy';
 
 interface AuthScreenProps {
   onSuccess: (user: AuthUser) => void;
   embedded?: boolean;
   showWorkspaceSelection?: boolean;
+  entering?: boolean;
 }
 
 export function AuthScreen({
   onSuccess,
   embedded = false,
   showWorkspaceSelection = true,
+  entering = false,
 }: AuthScreenProps) {
   const prefersReduced = useReducedMotion();
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -35,6 +38,7 @@ export function AuthScreen({
   const [role, setRole] = useState<UserRole>('client');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const submissionStarted = useRef(false);
 
   async function submitCredentials(payload: {
     email: string;
@@ -42,24 +46,22 @@ export function AuthScreen({
     name?: string;
     role?: UserRole;
   }) {
+    if (submissionStarted.current || entering) return;
+    submissionStarted.current = true;
     setError(null);
     setLoading(true);
+    let succeeded = false;
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = (await res.json()) as { user?: AuthUser; error?: string };
-      if (!res.ok || !data.user) {
-        setError(data.error || ERROR_STATES[2]);
-        return;
-      }
-      onSuccess(data.user);
-    } catch {
-      setError('Could not complete sign in. Please try again.');
+      const user = await loginWithCredentials(payload);
+      onSuccess(user);
+      succeeded = true;
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : ERROR_STATES[2],
+      );
     } finally {
       setLoading(false);
+      if (!succeeded) submissionStarted.current = false;
     }
   }
 
@@ -315,7 +317,7 @@ export function AuthScreen({
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || entering}
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-4 py-3 text-sm font-medium text-cream hover:bg-forestDeep transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
             >
               <span>{loading ? 'Opening notebook…' : mode === 'login' ? 'Sign in' : 'Create & enter'}</span>
@@ -331,7 +333,7 @@ export function AuthScreen({
               <div className="grid grid-cols-1 gap-2">
                 <button
                   type="button"
-                  disabled={loading}
+                  disabled={loading || entering}
                   onClick={() =>
                     void submitCredentials({
                       email: 'client@bakery.co',

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUpRight, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import styles from './welcome.module.css';
 
 function requestIntroExit() {
@@ -27,7 +27,7 @@ export default function Home() {
           className={styles.primaryAction}
           onClick={requestIntroExit}
         >
-          Get started <ArrowUpRight size={16} aria-hidden="true" />
+          Get started
         </button>
       </section>
 

@@ -99,6 +99,9 @@ describe('LandingExperience', () => {
     expect(sectionIds).toEqual(['choose-role', 'receipt', 'how-it-works', 'questions']);
     expect(screen.getByRole('link', { name: 'Rhea Notebook home' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('heading', { name: 'Two sides. One shared understanding.' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Choose your side' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Explore the client experience' })).toHaveAttribute('href', '/client');
+    expect(screen.getByRole('link', { name: 'Explore the freelancer experience' })).toHaveAttribute('href', '/freelancer');
     expect(container.querySelector('[data-thread-story-cards]')).toBeInTheDocument();
     expect(container.querySelector('[data-thread-end]')).toHaveTextContent('See your path');
   });
@@ -196,6 +199,7 @@ describe('LandingExperience', () => {
     fireEvent.mouseLeave(roleChoices);
     fireEvent.focus(clientButton);
     expect(await screen.findByRole('region', { name: 'Client role preview' })).toBeInTheDocument();
+    expect(container.querySelector('#choose-role')?.querySelector('[data-keyboard-open="true"]')).toBeInTheDocument();
   });
 
   it('keeps the role pop-up open when the landing experience rerenders', () => {

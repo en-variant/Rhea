@@ -2,13 +2,14 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion';
-import { ArrowDown, ArrowRight, BookOpen, Check, CircleHelp, UserRound, UsersRound, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, CircleHelp, UsersRound, X } from 'lucide-react';
 import Link from 'next/link';
 import { getLandingRevealProps } from '@/components/anim/LandingReveal';
 import { AuthScreen } from '@/components/AuthScreen';
+import { ChooseYourSide, type SideRole } from '@/components/ChooseYourSide';
 import type { AuthUser } from '@/lib/auth';
 
-type Role = 'client' | 'freelancer';
+type Role = SideRole;
 
 const ROLE_QUESTIONS: Record<Role, { intro: string; questions: { text: string; note: string }[] }> = {
   client: {
@@ -54,14 +55,22 @@ const STORY_STEPS = [
 
 interface LandingExperienceProps {
   onSuccess: (user: AuthUser) => void;
+  onDemo?: () => void;
+  entering?: boolean;
+  demoLoading?: boolean;
+  demoError?: string | null;
 }
 
-export function LandingExperience({ onSuccess }: LandingExperienceProps) {
+export function LandingExperience({
+  onSuccess,
+  onDemo,
+  entering = false,
+  demoLoading = false,
+  demoError = null,
+}: LandingExperienceProps) {
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalRole, setModalRole] = useState<Role | null>(null);
-  const [hoveredRole, setHoveredRole] = useState<Role | null>(null);
-  const [focusedRole, setFocusedRole] = useState<Role | null>(null);
   const [activeStory, setActiveStory] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const roleTriggerRef = useRef<HTMLButtonElement>(null);
@@ -188,9 +197,14 @@ export function LandingExperience({ onSuccess }: LandingExperienceProps) {
     setModalRole(null);
   }
 
-  const roleContent = selectedRole ? ROLE_QUESTIONS[selectedRole] : null;
-  const previewRole = hoveredRole ?? focusedRole;
+  function openSignIn() {
+    const role = selectedRole ?? 'client';
+    setSelectedRole(role);
+    setModalRole(role);
+    setModalOpen(true);
+  }
 
+  const roleContent = selectedRole ? ROLE_QUESTIONS[selectedRole] : null;
   return (
     <main
       ref={mainRef}
@@ -222,150 +236,16 @@ export function LandingExperience({ onSuccess }: LandingExperienceProps) {
         </div>
       </header>
 
-      <section id="choose-role" aria-labelledby="role-title" className="landing-section relative z-10 flex min-h-[calc(100svh-4rem)] scroll-mt-20 items-center">
-        <div className="site-container">
-          <motion.div {...getLandingRevealProps('down', reducedMotion, loaderDone, { distance: 80 })} className="mx-auto mb-12 max-w-3xl text-center sm:mb-16">
-            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-coralInk">01 / Choose your side</p>
-            <h2 id="role-title" className="mt-3 font-display text-4xl font-semibold leading-tight tracking-tight text-forestDeep sm:text-6xl">Two sides. One shared understanding.</h2>
-            <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-forestDeep/75 sm:text-base">Choose a perspective. Rhea brings both people back to the same clear project story.</p>
-          </motion.div>
-          <div
-            data-role-choices
-            data-selected={selectedRole ?? undefined}
-            className="grid grid-cols-1 gap-6 sm:grid-cols-2"
-            onMouseLeave={() => setHoveredRole(null)}
-            onBlur={(event) => {
-              const nextTarget = event.relatedTarget;
-              if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) {
-                setFocusedRole(null);
-              }
-            }}
-          >
-            <motion.button
-              {...getLandingRevealProps('left', reducedMotion, loaderDone)}
-              type="button"
-              aria-label="Choose Client"
-              aria-pressed={selectedRole === 'client'}
-              data-interactive-card="role"
-              data-interactive-tilt=""
-              data-interactive-selected={selectedRole === 'client' ? 'true' : undefined}
-              onClick={(event) => chooseRole('client', event.currentTarget)}
-              onMouseEnter={() => setHoveredRole('client')}
-              onFocus={() => setFocusedRole('client')}
-              className="group relative flex h-full min-h-[22rem] flex-col items-start overflow-hidden rounded-[2rem] border border-forest/20 bg-creamSoft p-8 text-left shadow-sm transition-shadow duration-500 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest motion-reduce:transition-none"
-            >
-              <span aria-hidden="true" data-interactive-decoration="" className="pointer-events-none absolute -right-10 -top-14 h-56 w-56 rounded-full border border-forest/15 transition-transform duration-700 group-hover:rotate-12">
-                <span data-interactive-decoration="" className="absolute inset-8 rounded-full border border-gold/30" />
-                <span data-interactive-decoration="" className="absolute inset-16 rounded-full border border-coral/25" />
-              </span>
-              <div data-interactive-surface="" className="relative z-10 flex w-full flex-1 flex-col items-start">
-                <span data-interactive-decoration="" className="flex h-12 w-12 items-center justify-center rounded-2xl bg-forest text-cream"><UserRound className="h-5 w-5" aria-hidden="true" /></span>
-                <span className="mt-6 font-mono text-[10px] uppercase tracking-[0.15em] text-forestDeep/60">For the person with the idea</span>
-                <span className="mt-2 flex w-full items-center justify-between font-display text-3xl font-semibold text-forestDeep sm:text-4xl">Client <ArrowRight className="h-6 w-6 text-forest transition-transform" aria-hidden="true" /></span>
-                <span className="mt-3 max-w-sm text-sm leading-relaxed text-forestDeep/75">Share what you need. See what is understood, and what still needs your voice.</span>
-              </div>
-              {selectedRole === 'client' && (
-                <motion.span
-                  aria-hidden="true"
-                  data-role-check=""
-                  initial={reducedMotion ? false : { opacity: 0, scale: 0.6 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: reducedMotion ? 0 : 0.35, ease: [0.34, 1.56, 0.64, 1] }}
-                  className="absolute right-8 top-8 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-coral text-cream"
-                >
-                  <Check className="h-4 w-4" aria-hidden="true" />
-                </motion.span>
-              )}
-            </motion.button>
-
-            <motion.button
-              {...getLandingRevealProps('right', reducedMotion, loaderDone)}
-              type="button"
-              aria-label="Choose Freelancer"
-              aria-pressed={selectedRole === 'freelancer'}
-              data-interactive-card="role"
-              data-interactive-tilt=""
-              data-interactive-selected={selectedRole === 'freelancer' ? 'true' : undefined}
-              onClick={(event) => chooseRole('freelancer', event.currentTarget)}
-              onMouseEnter={() => setHoveredRole('freelancer')}
-              onFocus={() => setFocusedRole('freelancer')}
-              className="group relative flex h-full min-h-[22rem] flex-col items-start overflow-hidden rounded-[2rem] border border-forest/20 bg-creamSoft p-8 text-left shadow-sm transition-shadow duration-500 hover:shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest motion-reduce:transition-none"
-            >
-              <span aria-hidden="true" data-interactive-decoration="" className="pointer-events-none absolute -right-10 -top-14 h-56 w-56 rounded-full border border-coral/25 transition-transform duration-700 group-hover:-rotate-12">
-                <span data-interactive-decoration="" className="absolute inset-8 rounded-full border border-forest/15" />
-                <span data-interactive-decoration="" className="absolute inset-16 rounded-full border border-gold/30" />
-              </span>
-              <div data-interactive-surface="" className="relative z-10 flex w-full flex-1 flex-col items-start">
-                <span data-interactive-decoration="" className="flex h-12 w-12 items-center justify-center rounded-2xl bg-coral/20 text-coralInk"><UsersRound className="h-5 w-5" aria-hidden="true" /></span>
-                <span className="mt-6 font-mono text-[10px] uppercase tracking-[0.15em] text-forestDeep/60">For the person doing the work</span>
-                <span className="mt-2 flex w-full items-center justify-between font-display text-3xl font-semibold text-forestDeep sm:text-4xl">Freelancer <ArrowRight className="h-6 w-6 text-forest transition-transform" aria-hidden="true" /></span>
-                <span className="mt-3 max-w-sm text-sm leading-relaxed text-forestDeep/75">Align on scope, timing, and client decisions before work begins.</span>
-              </div>
-              {selectedRole === 'freelancer' && (
-                <motion.span
-                  aria-hidden="true"
-                  data-role-check=""
-                  initial={reducedMotion ? false : { opacity: 0, scale: 0.6 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: reducedMotion ? 0 : 0.35, ease: [0.34, 1.56, 0.64, 1] }}
-                  className="absolute right-8 top-8 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-coral text-cream"
-                >
-                  <Check className="h-4 w-4" aria-hidden="true" />
-                </motion.span>
-              )}
-            </motion.button>
-          </div>
-          <AnimatePresence mode="wait">
-            {previewRole && (
-              <motion.aside
-                key={previewRole}
-                role="region"
-                aria-label={`${previewRole === 'client' ? 'Client' : 'Freelancer'} role preview`}
-                aria-live="polite"
-                aria-atomic="true"
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 14, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={prefersReducedMotion ? undefined : { opacity: 0, y: 10, scale: 0.98 }}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.22, ease: 'easeOut' }}
-                className="pointer-events-none fixed bottom-5 left-4 right-4 z-40 overflow-hidden rounded-2xl border border-forest/20 bg-cream shadow-2xl sm:bottom-6 sm:left-auto sm:right-6 sm:w-80"
-              >
-                <div className="landing-dialog__chrome flex items-center gap-2.5 border-b border-forest/15 bg-creamSoft/90 px-4 py-2.5">
-                  <span aria-hidden="true" className="flex gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-coral" />
-                    <span className="h-2 w-2 rounded-full bg-gold" />
-                    <span className="h-2 w-2 rounded-full bg-forest" />
-                  </span>
-                  <span className="font-mono text-[9px] uppercase tracking-[0.13em] text-forestDeep/70">
-                    Rhea / {previewRole === 'client' ? 'Client' : 'Freelancer'} preview
-                  </span>
-                </div>
-                <div className="p-4">
-                  <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-coralInk">
-                    {previewRole === 'client' ? 'For the person with the idea' : 'For the person doing the work'}
-                  </p>
-                  <p className="mt-2 text-xs leading-relaxed text-forestDeep/75">
-                    {ROLE_QUESTIONS[previewRole].intro}
-                  </p>
-                  <div className="mt-3 rounded-xl border border-forest/10 bg-creamSoft/80 p-3">
-                    <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-forestDeep/55">
-                      First question · 01 / 03
-                    </p>
-                    <p className="mt-1 text-sm font-medium leading-snug text-forestDeep">
-                      {ROLE_QUESTIONS[previewRole].questions[0].text}
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-forestDeep/65">
-                      {ROLE_QUESTIONS[previewRole].questions[0].note}
-                    </p>
-                  </div>
-                </div>
-              </motion.aside>
-            )}
-          </AnimatePresence>
-          <motion.a {...getLandingRevealProps('up', reducedMotion, loaderDone)} href="#receipt" className="mx-auto mt-10 flex w-fit items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/60 hover:text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">
-            Follow the thread <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-          </motion.a>
-        </div>
-      </section>
+      <ChooseYourSide
+        roleContent={ROLE_QUESTIONS}
+        selectedRole={selectedRole}
+        onChooseRole={chooseRole}
+        onOpenSignIn={openSignIn}
+        onDemo={onDemo ?? (() => undefined)}
+        entering={entering}
+        demoLoading={demoLoading}
+        demoError={demoError}
+      />
 
       <section id="receipt" aria-labelledby="receipt-title" className="landing-section relative z-10 scroll-mt-20 border-y border-forest/10 bg-creamSoft/55">
         <div className="site-container grid items-center gap-6 md:grid-cols-2">
@@ -651,6 +531,7 @@ export function LandingExperience({ onSuccess }: LandingExperienceProps) {
                   closeDialog();
                   onSuccess(user);
                 }}
+                entering={entering}
                 embedded
                 showWorkspaceSelection={false}
               />

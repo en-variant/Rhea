@@ -1,0 +1,726 @@
+'use client';
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+import * as THREE from 'three';
+import Link from 'next/link';
+import { ArrowRight, UserRound, UsersRound } from 'lucide-react';
+import {
+  clamp,
+  easeInOutCubic,
+  seg,
+  useSmoothedScrollProgress,
+} from '@/lib/scroll';
+import styles from './ChooseYourSide.module.css';
+
+export type SideRole = 'client' | 'freelancer';
+
+interface SideRoleContent {
+  intro: string;
+  questions: { text: string; note: string }[];
+}
+
+interface ChooseYourSideProps {
+  roleContent: Record<SideRole, SideRoleContent>;
+  selectedRole: SideRole | null;
+  onChooseRole: (role: SideRole, trigger: HTMLButtonElement) => void;
+  onOpenSignIn: () => void;
+  onDemo: () => void;
+  entering: boolean;
+  demoLoading: boolean;
+  demoError: string | null;
+}
+
+interface ThreeScene {
+  camera: THREE.PerspectiveCamera;
+  group: THREE.Group;
+  materials: THREE.MeshBasicMaterial[];
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  textures: THREE.Texture[];
+}
+
+const PANEL_COUNT = 14;
+const PANEL_ANGLE = 0.36;
+const SCREENSHOT_CARDS = [
+  '/shots/cards/c0.jpg',
+  '/shots/cards/c4.jpg',
+  '/shots/cards/c5.jpg',
+  '/shots/cards/c7.jpg',
+] as const;
+const FLOATING_CARD_POSITIONS = [
+  [1, 14],
+  [2, 56],
+  [8, 32],
+  [85, 10],
+  [86, 50],
+  [78, 62],
+  [89, 22],
+  [10, 70],
+] as const;
+
+function loadScreenshotTexture(
+  loader: THREE.TextureLoader,
+  source: string,
+): Promise<THREE.Texture | null> {
+  return new Promise((resolve) => {
+    loader.load(
+      source,
+      (texture) => resolve(texture),
+      undefined,
+      () => resolve(null),
+    );
+  });
+}
+
+function revealStyle(
+  element: HTMLElement | null,
+  opacity: number,
+  y: number,
+  blur: number,
+  rotate = 0,
+): void {
+  if (!element) return;
+  element.style.setProperty('--reveal-opacity', String(clamp(opacity, 0, 1)));
+  element.style.setProperty('--reveal-y', `${y}px`);
+  element.style.setProperty('--reveal-blur', `${blur}px`);
+  element.style.setProperty('--reveal-rotate', `${rotate}deg`);
+  element.style.setProperty(
+    '--card-pointer-events',
+    opacity > 0.98 ? 'auto' : 'none',
+  );
+}
+
+function updateThreeScene(
+  threeScene: ThreeScene,
+  ringProgress: number,
+  time: number,
+  opacity: number,
+): void {
+  threeScene.group.rotation.y = ringProgress * Math.PI * 2 * 0.9;
+  threeScene.group.position.y = (0.5 - ringProgress) * 14;
+  threeScene.camera.position.z = 9 - Math.sin(ringProgress * Math.PI) * 2;
+  threeScene.group.children.forEach((child, index) => {
+    child.rotation.z = Math.sin(time * 0.0005 + index) * 0.02;
+  });
+  threeScene.materials.forEach((material) => {
+    material.opacity = opacity;
+  });
+  threeScene.renderer.render(threeScene.scene, threeScene.camera);
+}
+
+function hideThreeScene(threeScene: ThreeScene | null): void {
+  threeScene?.materials.forEach((material) => {
+    material.opacity = 0;
+  });
+}
+
+export function ChooseYourSide({
+  roleContent,
+  selectedRole,
+  onChooseRole,
+  onOpenSignIn,
+  onDemo,
+  entering,
+  demoLoading,
+  demoError,
+}: ChooseYourSideProps) {
+  const wrapperRef = useRef<HTMLElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const introRef = useRef<HTMLDivElement | null>(null);
+  const optionsRef = useRef<HTMLDivElement | null>(null);
+  const titleWordsRef = useRef<Array<HTMLSpanElement | null>>([]);
+  const cardRefs = useRef<Array<HTMLElement | null>>([]);
+  const fallbackPanelRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const floatingCardRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const threeSceneRef = useRef<ThreeScene | null>(null);
+  const [isOn, setIsOn] = useState(false);
+  const [previewRoleCurrent, setPreviewRoleCurrent] =
+    useState<SideRole | null>(null);
+  const isOnRef = useRef(false);
+  const reducedMotionRef = useRef(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updateReducedMotion = () => {
+      reducedMotionRef.current = mediaQuery.matches;
+      stageRef.current?.setAttribute(
+        'data-reduced-motion',
+        String(mediaQuery.matches),
+      );
+    };
+    updateReducedMotion();
+    mediaQuery.addEventListener('change', updateReducedMotion);
+    return () => mediaQuery.removeEventListener('change', updateReducedMotion);
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    let renderer: THREE.WebGLRenderer | null = null;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      stageRef.current?.setAttribute('data-webgl', 'unavailable');
+      return () => {
+        disposed = true;
+      };
+    }
+
+    const scene = new THREE.Scene();
+    const group = new THREE.Group();
+    const materials: THREE.MeshBasicMaterial[] = [];
+    const textures: THREE.Texture[] = [];
+    const geometry = new THREE.CylinderGeometry(
+      4,
+      4,
+      2.6,
+      32,
+      1,
+      true,
+      0,
+      PANEL_ANGLE,
+    );
+    const camera = new THREE.PerspectiveCamera(
+      50,
+      window.innerWidth / Math.max(1, window.innerHeight),
+      0.1,
+      100,
+    );
+    camera.position.z = 9;
+    group.rotation.x = -0.21;
+    scene.background = null;
+    scene.fog = new THREE.Fog('#f5f0e1', 12, 28);
+    scene.add(group);
+
+    const setUnavailable = () => {
+      if (!disposed) {
+        stageRef.current?.setAttribute('data-webgl', 'unavailable');
+      }
+    };
+    const hasWebGL =
+      typeof window.WebGLRenderingContext !== 'undefined' ||
+      typeof window.WebGL2RenderingContext !== 'undefined';
+
+    if (!hasWebGL || !stageRef.current) {
+      setUnavailable();
+      geometry.dispose();
+      return () => {
+        disposed = true;
+      };
+    }
+
+    try {
+      renderer = new THREE.WebGLRenderer({
+        alpha: true,
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.setClearColor(0x000000, 0);
+      renderer.domElement.className = styles.canvas;
+      renderer.domElement.setAttribute('aria-hidden', 'true');
+      stageRef.current.appendChild(renderer.domElement);
+
+      for (let i = 0; i < PANEL_COUNT; i += 1) {
+        const material = new THREE.MeshBasicMaterial({
+          map: null,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        });
+        const panel = new THREE.Mesh(geometry, material);
+        panel.rotation.y = (i / PANEL_COUNT) * Math.PI * 2;
+        panel.position.y = ((i % 3) - 1) * 2.6;
+        panel.userData.panelIndex = i;
+        group.add(panel);
+        materials.push(material);
+      }
+
+      threeSceneRef.current = {
+        camera,
+        group,
+        materials,
+        renderer,
+        scene,
+        textures,
+      };
+
+      const anisotropy = Math.min(
+        8,
+        renderer.capabilities.getMaxAnisotropy(),
+      );
+      const loader = new THREE.TextureLoader();
+      loader.setCrossOrigin('anonymous');
+      void Promise.all(
+        SCREENSHOT_CARDS.map((source) =>
+          loadScreenshotTexture(loader, source),
+        ),
+      ).then((loaded) => {
+        const screenshots = loaded.filter(
+          (texture): texture is THREE.Texture => texture !== null,
+        );
+        if (disposed) {
+          screenshots.forEach((texture) => texture.dispose());
+          return;
+        }
+        if (!screenshots.length) {
+          setUnavailable();
+          return;
+        }
+
+        screenshots.forEach((texture) => {
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.generateMipmaps = true;
+          texture.minFilter = THREE.LinearMipmapLinearFilter;
+          texture.magFilter = THREE.LinearFilter;
+          texture.anisotropy = anisotropy;
+          textures.push(texture);
+        });
+        materials.forEach((material, index) => {
+          material.map = textures[index % textures.length];
+          material.needsUpdate = true;
+        });
+        renderer?.render(scene, camera);
+      });
+
+      const resize = () => {
+        if (!renderer) return;
+        const width = window.innerWidth;
+        const height = Math.max(1, window.innerHeight);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(width, height, false);
+        const mobileScale = width < 720 ? 0.86 : 1;
+        const ringRadius = Math.min(width * 0.28, 380) + 120;
+        group.scale.setScalar((ringRadius / 500) * mobileScale);
+      };
+
+      resize();
+      window.addEventListener('resize', resize, { passive: true });
+      if (!disposed) {
+        stageRef.current?.setAttribute('data-webgl', 'ready');
+      }
+
+      return () => {
+        disposed = true;
+        window.removeEventListener('resize', resize);
+        threeSceneRef.current = null;
+        geometry.dispose();
+        materials.forEach((material) => material.dispose());
+        textures.forEach((texture) => texture.dispose());
+        renderer?.dispose();
+        renderer?.domElement.remove();
+      };
+    } catch (error) {
+      console.warn(
+        'ChooseYourSide is using its CSS fallback because WebGL setup failed.',
+        error,
+      );
+      setUnavailable();
+      geometry.dispose();
+      materials.forEach((material) => material.dispose());
+      textures.forEach((texture) => texture.dispose());
+      renderer?.dispose();
+      renderer?.domElement.remove();
+      return () => {
+        disposed = true;
+      };
+    }
+  }, []);
+
+  const updateScene = useCallback((progress: number, time: number) => {
+    const reducedMotion = reducedMotionRef.current;
+    const keyboardOpen =
+      stageRef.current?.dataset.keyboardOpen === 'true';
+    const sceneAOpacity = keyboardOpen
+      ? 0
+      :
+      1 -
+      easeInOutCubic(
+        seg(progress, reducedMotion ? 0 : 0.22, reducedMotion ? 0.2 : 0.42),
+      );
+    const sceneBOpacity = keyboardOpen
+      ? 1
+      : easeInOutCubic(
+          seg(progress, reducedMotion ? 0.2 : 0.55, reducedMotion ? 0.4 : 0.72),
+        );
+    const introProgress = easeInOutCubic(
+      seg(progress, 0, reducedMotion ? 0.2 : 0.22),
+    );
+    const intro = introRef.current;
+    if (intro) {
+      intro.style.opacity = String(sceneAOpacity);
+      intro.style.visibility =
+        sceneAOpacity < 0.01 ? 'hidden' : 'visible';
+      intro.style.pointerEvents = 'none';
+      intro.style.setProperty(
+        '--intro-blur',
+        `${reducedMotion ? 0 : introProgress * 10}px`,
+      );
+      intro.style.setProperty(
+        '--intro-transform',
+        reducedMotion
+          ? 'none'
+          : `perspective(1000px) translateZ(${-300 * introProgress}px) scale(${1 - introProgress * 0.08})`,
+      );
+    }
+
+    const options = optionsRef.current;
+    if (options) {
+      options.style.opacity = String(sceneBOpacity);
+      options.style.visibility = 'visible';
+      options.style.pointerEvents =
+        keyboardOpen || (sceneBOpacity > 0.98 && progress > 0.8)
+          ? 'auto'
+          : 'none';
+    }
+
+    const active = progress > 0.8;
+    if (active !== isOnRef.current) {
+      isOnRef.current = active;
+      setIsOn(active);
+    }
+    stageRef.current?.setAttribute('data-on', String(active));
+
+    const titleStart = reducedMotion ? 0.2 : 0.59;
+    titleWordsRef.current.forEach((word, index) => {
+      const reveal = easeInOutCubic(
+        seg(progress, titleStart + index * 0.035, titleStart + 0.1 + index * 0.035),
+      );
+      const visibleReveal = keyboardOpen ? 1 : reveal;
+      revealStyle(
+        word,
+        visibleReveal,
+        (1 - visibleReveal) * 30,
+        (1 - visibleReveal) * 6,
+      );
+    });
+
+    const ringProgress = seg(progress, 0.1, 0.8);
+    const cardStart = reducedMotion ? 0.4 : 0.83;
+    cardRefs.current.forEach((card, index) => {
+      const start = cardStart + index * (reducedMotion ? 0.05 : 0.04);
+      const enter = keyboardOpen
+        ? 1
+        : easeInOutCubic(
+            seg(progress, start, start + (reducedMotion ? 0.18 : 0.14)),
+          );
+      revealStyle(
+        card,
+        enter,
+        (1 - enter) * 60,
+        0,
+        (1 - enter) * 18,
+      );
+    });
+
+    const floatingOpacity = reducedMotion
+      ? 0
+      : seg(progress, 0.04, 0.2) * (1 - seg(progress, 0.4, 0.52));
+    floatingCardRefs.current.forEach((card, index) => {
+      if (!card) return;
+      const phase = time / 1000 + index * 1.3;
+      const [x, y] = FLOATING_CARD_POSITIONS[index];
+      card.style.left = `${x}%`;
+      card.style.top = `${y}%`;
+      card.style.opacity = String(floatingOpacity * 0.95);
+      card.style.visibility =
+        floatingOpacity < 0.01 ? 'hidden' : 'visible';
+      card.style.transform =
+        `translate3d(${Math.sin(phase * 0.6) * 18}px,${Math.cos(phase * 0.5) * 22}px,${Math.sin(phase * 0.4) * 120}px)` +
+        ` rotateX(${12 + Math.sin(phase) * 10}deg) rotateY(${-24 + Math.cos(phase * 0.7) * 18}deg) rotateZ(${Math.sin(phase * 0.5) * 8}deg)`;
+    });
+
+    if (reducedMotion) {
+      hideThreeScene(threeSceneRef.current);
+    } else {
+      const fadeIn = seg(progress, 0.1, 0.25);
+      const fadeOut = seg(progress, 0.62, 0.8);
+      const opacity = Math.min(fadeIn, 1 - fadeOut);
+      const threeScene = threeSceneRef.current;
+      if (threeScene) updateThreeScene(threeScene, ringProgress, time, opacity);
+
+      const ringRadius =
+        Math.min(window.innerWidth * 0.28, 380) + 120;
+      const worldToPixels =
+        window.innerHeight /
+        (2 * 9 * Math.tan(THREE.MathUtils.degToRad(50 / 2)));
+      const fallbackOpacity = Math.min(fadeIn, 1 - fadeOut);
+      fallbackPanelRefs.current.forEach((panel, index) => {
+        if (!panel) return;
+        const angle =
+          (index / PANEL_COUNT) * Math.PI * 2 +
+          ringProgress * Math.PI * 2 * 0.9;
+        const y =
+          -(((index % 3) - 1) * 2.6 + (0.5 - ringProgress) * 14) *
+          worldToPixels;
+        panel.style.opacity = String(fallbackOpacity);
+        panel.style.transform =
+          `translate(-50%, -50%) rotateY(${angle}rad) translateY(${y}px) ` +
+          `translateZ(${ringRadius}px) rotateX(-12deg) rotateZ(${Math.sin(time * 0.0005 + index) * 1.2}deg)`;
+      });
+    }
+  }, []);
+
+  useSmoothedScrollProgress(wrapperRef, updateScene);
+
+  const setPreviewRole = (role: SideRole | null) => {
+    setPreviewRoleCurrent(role);
+  };
+  const renderCard = (
+    role: SideRole,
+    label: string,
+    description: string,
+    index: number,
+  ) => {
+    const isClient = role === 'client';
+    const Icon = isClient ? UserRound : UsersRound;
+    const question = roleContent[role].questions[0];
+    return (
+      <article
+        key={role}
+        ref={(element) => {
+          cardRefs.current[index] = element;
+        }}
+        className={`${styles.card} ${isClient ? styles.cardClient : styles.cardFreelancer}`}
+        data-interactive-card="role"
+        data-role={role}
+      >
+        <div className={styles.cardFace}>
+          <button
+            type="button"
+            className={styles.cardButton}
+            aria-label={`Choose ${isClient ? 'Client' : 'Freelancer'}`}
+            aria-pressed={selectedRole === role}
+            disabled={entering}
+            onClick={(event) => onChooseRole(role, event.currentTarget)}
+            onMouseEnter={() => {
+              setPreviewRole(role);
+            }}
+            onFocus={() => {
+              setPreviewRole(role);
+            }}
+            onBlur={(event) => {
+              if (!event.currentTarget.closest('article')?.contains(event.relatedTarget)) {
+                setPreviewRole(null);
+              }
+            }}
+          >
+            <span className={styles.iconTile}>
+              <Icon size={20} aria-hidden="true" />
+            </span>
+            <span className={styles.cardLabel}>{label}</span>
+            <span className={styles.cardName}>{isClient ? 'Client' : 'Freelancer'}</span>
+            <span className={styles.cardDescription}>{description}</span>
+          </button>
+          <Link
+            className={styles.cardLink}
+            href={isClient ? '/client' : '/freelancer'}
+            prefetch={false}
+            aria-label={`Explore the ${role} experience`}
+            aria-disabled={entering}
+            tabIndex={entering ? -1 : undefined}
+            onClick={(event) => {
+              if (entering) event.preventDefault();
+            }}
+            onMouseEnter={() => {
+              setPreviewRole(role);
+            }}
+            onFocus={() => {
+              setPreviewRole(role);
+            }}
+            onBlur={() => {
+              setPreviewRole(null);
+            }}
+          >
+            Explore <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+          {previewRoleCurrent === role && selectedRole !== role && (
+            <aside
+              className={styles.preview}
+              role="region"
+              aria-label={`${isClient ? 'Client' : 'Freelancer'} role preview`}
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              <p className={styles.previewLabel}>{label}</p>
+              <p className={styles.previewQuestion}>{question.text}</p>
+            </aside>
+          )}
+        </div>
+      </article>
+    );
+  };
+
+  const words = ['Who', 'are', 'you', 'today?'];
+
+  return (
+    <section
+      ref={wrapperRef}
+      id="choose-role"
+      className={styles.wrapper}
+      aria-label="Choose your side"
+    >
+      <div
+        ref={stageRef}
+        className={styles.stage}
+        data-on={String(isOn)}
+        data-webgl="unavailable"
+        data-reduced-motion="false"
+      >
+        <div className={styles.fallbackRing} aria-hidden="true">
+          {Array.from({ length: PANEL_COUNT }, (_, index) => (
+            <div
+              key={index}
+              ref={(element) => {
+                fallbackPanelRefs.current[index] = element;
+              }}
+              className={styles.fallbackPanel}
+              style={
+                {
+                  backgroundImage: `url(${SCREENSHOT_CARDS[index % SCREENSHOT_CARDS.length]})`,
+                } as CSSProperties
+              }
+            />
+          ))}
+        </div>
+        <div className={styles.floatingCards} aria-hidden="true">
+          {FLOATING_CARD_POSITIONS.map((_, index) => (
+            <div
+              key={index}
+              ref={(element) => {
+                floatingCardRefs.current[index] = element;
+              }}
+              className={styles.floatingCard}
+              style={
+                {
+                  backgroundImage: `url(${SCREENSHOT_CARDS[index % SCREENSHOT_CARDS.length]})`,
+                  left: `${FLOATING_CARD_POSITIONS[index][0]}%`,
+                  top: `${FLOATING_CARD_POSITIONS[index][1]}%`,
+                } as CSSProperties
+              }
+            />
+          ))}
+        </div>
+        <div
+          ref={introRef}
+          className={styles.intro}
+          style={
+            {
+              opacity: 1,
+              visibility: 'visible',
+              '--intro-blur': '0px',
+              '--intro-transform': 'none',
+            } as CSSProperties
+          }
+        >
+          <p className={styles.introEyebrow}>01 / Choose your side</p>
+          <h2 className={styles.introTitle} id="role-title">
+            Two sides. One shared understanding.
+          </h2>
+          <p className={styles.introDescription}>
+            Choose a perspective. Rhea brings both people back to the same clear
+            project story.
+          </p>
+        </div>
+        <div
+          ref={optionsRef}
+          className={styles.options}
+          style={{ opacity: 0, visibility: 'visible' }}
+          onFocusCapture={() => {
+            stageRef.current?.setAttribute('data-keyboard-open', 'true');
+          }}
+          onBlurCapture={(event) => {
+            if (
+              !(event.relatedTarget instanceof Node) ||
+              !event.currentTarget.contains(event.relatedTarget)
+            ) {
+              stageRef.current?.setAttribute('data-keyboard-open', 'false');
+            }
+          }}
+        >
+          <h2 className={styles.optionsTitle} aria-label="Who are you today?">
+            {words.map((word, index) => (
+              <span
+                key={word}
+                ref={(element) => {
+                  titleWordsRef.current[index] = element;
+                }}
+                aria-hidden="true"
+                className={styles.titleWord}
+                style={
+                  {
+                    '--reveal-opacity': 0,
+                    '--reveal-y': '30px',
+                    '--reveal-blur': '6px',
+                  } as CSSProperties
+                }
+              >
+                {word}
+              </span>
+            ))}
+          </h2>
+          <div
+            className={styles.cards}
+            data-role-choices
+            data-selected={selectedRole ?? undefined}
+            onMouseLeave={() => {
+              setPreviewRole(null);
+            }}
+            onBlur={(event) => {
+              if (
+                !(event.relatedTarget instanceof Node) ||
+                !event.currentTarget.contains(event.relatedTarget)
+              ) {
+                setPreviewRole(null);
+              }
+            }}
+          >
+            {renderCard(
+              'client',
+              'For the person with the idea',
+              'Share what you need. See what is understood, and what still needs your voice.',
+              0,
+            )}
+            {renderCard(
+              'freelancer',
+              'For the person doing the work',
+              'Align on scope, timing, and client decisions before work begins.',
+              1,
+            )}
+          </div>
+          <div className={styles.actions}>
+            <button
+              type="button"
+              className={styles.signInButton}
+              onClick={onOpenSignIn}
+              disabled={entering}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              className={styles.demoButton}
+              onClick={onDemo}
+              disabled={entering || demoLoading}
+            >
+              {demoLoading ? 'Opening demo…' : 'Try the demo'}
+            </button>
+          </div>
+          {demoError && (
+            <p className={styles.demoError} role="alert">
+              {demoError}
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -50,7 +50,7 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
   }, [pathname]);
 
   useEffect(() => {
-    if (pathname === '/') router.prefetch('/page2');
+    if (pathname === '/') router.prefetch('/choose');
   }, [pathname, router]);
 
   useEffect(() => {
@@ -75,7 +75,7 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
         document.body.style.overflow = previousBodyOverflow;
         bodyScrollLocked = false;
       }
-      startTransition(() => router.push('/page2'));
+      startTransition(() => router.push('/choose'));
     };
 
     const beginExit = (target: string | null) => {

@@ -1,0 +1,34 @@
+.overlay {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  overflow: hidden;
+  background: #fff;
+  opacity: 1;
+  isolation: isolate;
+}
+
+.canvas,
+.veil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.canvas {
+  display: block;
+}
+
+.veil {
+  z-index: 1;
+  background: #fff;
+  opacity: var(--veil-opacity, 0);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas {
+    display: none;
+  }
+}

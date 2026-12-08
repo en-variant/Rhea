@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Caveat, DM_Sans, Fraunces, JetBrains_Mono } from 'next/font/google';
 import { InteractiveEffects } from '@/components/InteractiveEffects';
 import IntroOverlayHost from '@/components/intro/IntroOverlayHost';
+import { TransitionProvider } from '@/components/TransitionProvider';
 import './globals.css';
 
 const fraunces = Fraunces({
@@ -50,9 +51,11 @@ export default function RootLayout({
       className={`${fraunces.variable} ${dmSans.variable} ${jetbrainsMono.variable} ${caveat.variable} h-full antialiased`}
     >
       <body className="paper-grain min-h-full flex flex-col text-forestDeep font-sans selection:bg-coral/25 selection:text-forestDeep">
-        <div className="relative flex flex-1 flex-col">{children}</div>
-        <InteractiveEffects />
-        <IntroOverlayHost />
+        <TransitionProvider>
+          <div className="relative flex flex-1 flex-col">{children}</div>
+          <InteractiveEffects />
+          <IntroOverlayHost />
+        </TransitionProvider>
       </body>
     </html>
   );

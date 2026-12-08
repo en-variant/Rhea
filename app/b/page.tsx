@@ -51,7 +51,7 @@ export default function SharedBriefPage() {
         <div className="paper-card rounded-2xl border border-coral/40 p-8">
           <p className="font-hand text-2xl text-coralText">This receipt could not be opened.</p>
           <h1 className="mt-2 font-display text-2xl font-semibold text-forestDeep">{error}</h1>
-          <Link href="/page2" className="mt-5 inline-block rounded-xl bg-forest px-4 py-2 text-sm text-cream">Start a new brief</Link>
+          <Link href="/choose" className="mt-5 inline-block rounded-xl bg-forest px-4 py-2 text-sm text-cream">Start a new brief</Link>
         </div>
       </main>
     );
