@@ -63,6 +63,11 @@ describe('AI question validation hard gates', () => {
     expect(validateQuestions(data, request, []).dropped[0].reason).toBe('unsafe_number');
   });
 
+  it('rejects markdown formatting', () => {
+    const data = generation(); data.questions[0].question = 'How can customers *browse* cakes?';
+    expect(validateQuestions(data, request, []).dropped[0].reason).toBe('markup');
+  });
+
   it('covers every registered preview example with a strict prop schema', () => {
     const data = [...websiteTopics, ...brandingTopics] as Array<{ options: Array<{ preview?: { component: string; props: Record<string, unknown> } }> }>;
     for (const topic of data) for (const option of topic.options) {

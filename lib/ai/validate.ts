@@ -7,7 +7,7 @@ export interface ValidationResult { questions: AiQuestion[]; dropped: DroppedQue
 const STOPWORDS = new Set(('a an and are as at be been being but by can could did do does for from had has have he her hers him his how i if in into is it its may me might my no nor not of on or our ours she should so than that the their theirs them then there these they this those through to too under up us was we were what when where which who will with would you your yours need want website business client project make').split(' '));
 const MONEY_OR_DURATION = /(?:\b\d[\d,.]*\s*(?:%|hours?|hrs?|days?|weeks?|months?|years?)\b|\b(?:hours?|hrs?|days?|weeks?|months?|years?)\s*\d|\d[\d,.]*\s*%|\b(?:rs\.?|inr|usd|eur|lakh|lakhs|dollars?|rupees?|pounds?|yen)\b|\b(?:hours?|hrs?|days?|weeks?)\b|[$€£₹])/i;
 const UNSAFE_CLAIM = /\b(?:guarantee|always)\b/i;
-const MARKUP = /<|\bhttp|\bwww\.|\[[^\]]+\]\([^)]*\)|```|(?:^|\s)#{1,6}\s|(?:^|\n)\s*(?:[-*+]\s+|\d+\.\s+)|(?:^|\s)>|(?:\*\*|__)[^*_]+(?:\*\*|__)/m;
+const MARKUP = /<|\bhttp|\bwww\.|\[[^\]]+\]\([^)]*\)|`[^`\n]+`|(?:^|\s)#{1,6}\s|(?:^|\n)\s*(?:[-*+]\s+|\d+\.\s+)|(?:^|\s)>|(?:\*[^*\n]+\*|_[^_\n]+_|~~[^~\n]+~~)/m;
 
 export function normalized(value: string): string {
   return value.normalize('NFKC').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().toLocaleLowerCase('en');
@@ -39,7 +39,7 @@ function includesNonStopword(quote: string): boolean {
 }
 function hasUnsafeText(question: AiQuestion): ValidationReason | null {
   const text = JSON.stringify(question);
-  if (MONEY_OR_DURATION.test(text)) return /[$€£₹]|\b(?:rs\.?|inr|usd|eur|lakh|lakhs)\b/i.test(text) ? 'currency' : 'unsafe_number';
+  if (MONEY_OR_DURATION.test(text)) return /[$€£₹]|\b(?:rs\.?|inr|usd|eur|lakh|lakhs|dollars?|rupees?|pounds?|yen)\b/i.test(text) ? 'currency' : 'unsafe_number';
   if (UNSAFE_CLAIM.test(text)) return 'unsafe_claim';
   if (MARKUP.test(text)) return 'markup';
   return null;
