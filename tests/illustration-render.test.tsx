@@ -20,7 +20,16 @@ describe('neutral option illustration rendering', () => {
     const markup = renderToStaticMarkup(<TopicIllustration topic={topic} option={option} />);
     const frames = illustrationFrames(topic,option);
     expect(markup).toContain(frames[0].heading);
-    expect(markup).toContain('Neutral example, not a final design.');
+    const isWebsiteBudget = topic.id === 'budget' && [
+      'Lean starter build focused on essentials only',
+      'Full custom build with tailored design and polish',
+    ].includes(option.title);
+
+    expect(markup).toContain(
+      isWebsiteBudget
+        ? 'Illustrative design only; colours, page count and price are not agreed.'
+        : 'Neutral example, not a final design.'
+    );
     expect(markup).toContain('Next view');
   });
 });
