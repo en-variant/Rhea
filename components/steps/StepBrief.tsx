@@ -25,6 +25,7 @@ import { briefToMarkdown, buildBrief, getQuestion, hasDraftEstimates as hasDraft
 import type { Brief, BriefSection, Question } from '@/lib/schemas';
 import { encodeShareState } from '@/lib/share';
 import { useRheaStore } from '@/lib/store';
+import { appendOpenedAiBriefSections } from './aiBrief';
 
 export function StepBrief() {
   const prefersReduced = useReducedMotion();
@@ -46,13 +47,7 @@ export function StepBrief() {
   const baseBrief = useMemo(() => {
     if (!analysis) return null;
     const brief = buildBrief(analysis, answers);
-    const aiSections: BriefSection[] = openedAiQuestionIds.map((topicId) => {
-      const question = aiQuestions.find((entry) => entry.topicId === topicId);
-      const answer = answers.find((entry) => entry.topicId === topicId && entry.status === 'confirmed' && entry.origin === 'ai');
-      const topic = answer?.snapshot?.topic ?? question?.topicId.replace(/^ai-/, '').replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()) ?? 'Business question';
-      return { topicId, topic, value: answer?.snapshot?.optionTitle ?? null, source: answer ? 'answer' : 'tbc', origin: 'ai', receiptQuote: answer?.snapshot?.quote ?? question?.basis?.quote };
-    });
-    return { ...brief, sections: [...brief.sections, ...aiSections] };
+    return appendOpenedAiBriefSections(brief, openedAiQuestionIds, aiQuestions, answers);
   }, [analysis, answers, aiQuestions, openedAiQuestionIds]);
 
   const liveBrief: Brief | null = useMemo(() => {

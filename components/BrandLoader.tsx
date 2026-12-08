@@ -8,8 +8,8 @@ interface BrandLoaderProps {
   onComplete: () => void;
 }
 
-const MIN_VISIBLE_MS = 600;
-const MAX_VISIBLE_MS = 2500;
+const MIN_VISIBLE_MS = 1600;
+const MAX_VISIBLE_MS = 3000;
 const PROGRESS_MESSAGES = [
   { threshold: 0, message: 'Gathering project details' },
   { threshold: 70, message: 'Almost ready' },

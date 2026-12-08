@@ -85,18 +85,25 @@ describe('AI question generation pipeline', () => {
       return provider(JSON.stringify(candidates));
     }));
     const result = await generateAiQuestions(input);
-    expect(result.questions).toHaveLength(1); expect(result.dropped.filter((item) => item.stage === 'critic')).toHaveLength(2);
+    expect(result.status).toBe('failed');
+    expect(result.questions).toHaveLength(0);
+    expect(result.dropped.filter((item) => item.stage === 'critic')).toHaveLength(2);
   });
 
-  it('returns the surviving questions without padding after hard validation drops', async () => {
+  it('retries once, then fails rather than returning fewer than three valid questions', async () => {
     configure(); const invalid = structuredClone(candidates);
     invalid.questions[1].basis.quote = 'not in the request'; invalid.questions[2].basis.quote = 'also absent';
+    let generationCalls = 0;
     server.use(http.post(endpoint, async ({ request }) => {
       const body = await request.json() as { messages: Array<{ content: string }> };
-      return provider(body.messages[0].content.includes('Review candidate') ? JSON.stringify([pass[0]]) : JSON.stringify(invalid));
+      if (body.messages[0].content.includes('Review candidate')) return provider(JSON.stringify([pass[0]]));
+      generationCalls += 1;
+      return provider(JSON.stringify(invalid));
     }));
     const result = await generateAiQuestions(input);
-    expect(result.questions).toHaveLength(1);
+    expect(generationCalls).toBe(2);
+    expect(result.status).toBe('failed');
+    expect(result.questions).toHaveLength(0);
   });
 
   it('ignores an injected instruction unless it is grounded by the user text', async () => {

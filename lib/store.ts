@@ -246,8 +246,9 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     if (state.aiQuestions.requestHash !== requestHash || state.aiQuestions.status !== 'loading') return state;
     const safeQuestions = status === 'ready' ? questions.filter((question) =>
       question.origin === 'ai' && question.itemId.startsWith('ai-') && question.options.length === 2
-    ) : [];
-    return { aiQuestions: { status, questions: safeQuestions, requestHash } };
+    ).slice(0, 5) : [];
+    const finalStatus = status === 'ready' && safeQuestions.length < 3 ? 'failed' : status;
+    return { aiQuestions: { status: finalStatus, questions: finalStatus === 'ready' ? safeQuestions : [], requestHash } };
   }),
   cancelAiQuestions: (requestHash) => set((state) => state.aiQuestions.requestHash !== requestHash || state.aiQuestions.status !== 'loading'
     ? state : { aiQuestions: { status: 'idle', questions: [], requestHash } }),
@@ -457,9 +458,9 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     aiRegeneratedHash: state.aiRegeneratedHash,
     openedAiQuestionIds: state.openedAiQuestionIds,
     aiQuestions: {
-      status: state.aiQuestions.status === 'loading' ? 'failed' : state.aiQuestions.status,
+      status: state.aiQuestions.status === 'loading' || (state.aiQuestions.status === 'ready' && state.aiQuestions.questions.length < 3) ? 'failed' : state.aiQuestions.status,
       requestHash: state.aiQuestions.requestHash,
-      questions: state.aiQuestions.status === 'ready' ? state.aiQuestions.questions : [],
+      questions: state.aiQuestions.status === 'ready' && state.aiQuestions.questions.length >= 3 ? state.aiQuestions.questions.slice(0, 5) : [],
     },
     ui: {
       stageWidthPercent: state.ui.stageWidthPercent,
@@ -474,7 +475,15 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
       ...currentState,
       ...persisted,
       aiQuestions: persisted.aiQuestions
-        ? { ...persisted.aiQuestions, status: persisted.aiQuestions.status === 'loading' ? 'failed' : persisted.aiQuestions.status }
+        ? {
+            ...persisted.aiQuestions,
+            status: persisted.aiQuestions.status === 'loading' || (persisted.aiQuestions.status === 'ready' && (persisted.aiQuestions.questions?.length ?? 0) < 3)
+              ? 'failed'
+              : persisted.aiQuestions.status,
+            questions: persisted.aiQuestions.status === 'ready' && (persisted.aiQuestions.questions?.length ?? 0) >= 3
+              ? persisted.aiQuestions.questions!.slice(0, 5)
+              : [],
+          }
         : currentState.aiQuestions,
       ui: { ...currentState.ui, ...persisted.ui, stageOpen: false },
     };

@@ -66,6 +66,11 @@ export async function generateAiQuestions(input: {
       debug.validation.push(result);
       questions = result.questions;
       dropped = result.dropped;
+      if (questions.length < 3 && attempt === 0) {
+        const rejectedTopics = dropped.map(({ index, reason }) => `${parsed.data.questions[index]?.topic ?? `question ${index + 1}`} (${reason})`);
+        lastError = `Only ${questions.length} questions passed validation. Return exactly 5 new, distinct questions with valid ai- prefixed ids and exact quotes, so at least 3 survive validation. Avoid these rejected topics: ${rejectedTopics.join('; ') || 'too few valid questions'}.`;
+        continue;
+      }
       break;
     } catch (error) {
       if (error instanceof AiClientError && error.code === 'disabled') return empty('disabled');
@@ -74,7 +79,9 @@ export async function generateAiQuestions(input: {
     }
   }
 
-  if (!questions.length) return { ...empty('ok', dropped), debug };
+  if (questions.length < 3) {
+    return { ...empty('failed', dropped.length ? dropped : [{ index: -1, stage: 'validate', reason: 'fewer_than_three_valid_questions' }]), debug };
+  }
   let critic: 'passed' | 'skipped' = 'skipped';
   try {
     const verdicts = await reviewQuestions(input.request, input.existingTopics, questions);
@@ -89,6 +96,9 @@ export async function generateAiQuestions(input: {
     critic = 'passed';
   } catch {
     critic = 'skipped';
+  }
+  if (questions.length < 3) {
+    return { status: 'failed', questions: [], dropped, meta: { model, ms: Date.now() - startedAt, critic }, debug };
   }
   return { status: 'ok', questions: questions.slice(0, 5), dropped, meta: { model, ms: Date.now() - startedAt, critic }, debug };
 }

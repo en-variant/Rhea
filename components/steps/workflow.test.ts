@@ -43,14 +43,30 @@ describe('Rhea workflow state', () => {
   it('preserves persisted consent and ready AI results when restoring the authenticated user', () => {
     const { analysis } = startRequest();
     state().setAiConsent('accepted');
-    const question = { itemId: 'ai-follow-up', topicId: 'ai-follow-up', topic: 'Follow-up', text: 'Question?', whyItMatters: 'Reason', origin: 'ai' as const, basis: { quote: 'modern website' }, options: [
+    const questions = ['one', 'two', 'three'].map((suffix) => ({
+      itemId: `ai-follow-up-${suffix}`, topicId: `ai-follow-up-${suffix}`, topic: 'Follow-up', text: 'Question?', whyItMatters: 'Reason', origin: 'ai' as const, basis: { quote: 'modern website' }, options: [
+        { id: 'A' as const, title: 'A', time: 'Usually similar', work: 'A', cost: 'Usually similar', effort: 1 as const, hoursVerified: false, aiDrafted: true },
+        { id: 'B' as const, title: 'B', time: 'Usually similar', work: 'B', cost: 'Usually similar', effort: 1 as const, hoursVerified: false, aiDrafted: true },
+      ],
+    }));
+    useRheaStore.setState({ aiQuestions: { status: 'ready', questions, requestHash: 'hash' } });
+    useRheaStore.setState({ user: null });
+    state().setUser(user);
+    expect(state()).toMatchObject({ analysis, aiConsent: 'accepted', aiQuestions: { status: 'ready', requestHash: 'hash', questions } });
+  });
+
+  it('never stores a ready AI result with fewer than three questions', () => {
+    const { analysis } = startRequest();
+    state().setAiConsent('accepted');
+    const requestHash = 'minimum-question-count';
+    expect(state().startAiQuestions(requestHash)).toBe(true);
+    const question = { itemId: 'ai-one', topicId: 'ai-one', text: 'Question?', whyItMatters: 'Reason', origin: 'ai' as const, basis: { quote: 'modern website' }, options: [
       { id: 'A' as const, title: 'A', time: 'Usually similar', work: 'A', cost: 'Usually similar', effort: 1 as const, hoursVerified: false, aiDrafted: true },
       { id: 'B' as const, title: 'B', time: 'Usually similar', work: 'B', cost: 'Usually similar', effort: 1 as const, hoursVerified: false, aiDrafted: true },
     ] };
-    useRheaStore.setState({ aiQuestions: { status: 'ready', questions: [question], requestHash: 'hash' } });
-    useRheaStore.setState({ user: null });
-    state().setUser(user);
-    expect(state()).toMatchObject({ analysis, aiConsent: 'accepted', aiQuestions: { status: 'ready', requestHash: 'hash', questions: [question] } });
+    state().completeAiQuestions(requestHash, 'ready', [question]);
+    expect(state().aiQuestions).toMatchObject({ status: 'failed', requestHash, questions: [] });
+    expect(state().analysis).toBe(analysis);
   });
 
   it('preserves answers, edits, drafts and question position on unchanged navigation', () => {

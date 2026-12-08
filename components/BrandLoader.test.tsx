@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 describe('BrandLoader', () => {
-  it('waits at least 600ms for real readiness before fading out', async () => {
+  it('waits at least 1600ms for real readiness before fading out', async () => {
     const onComplete = vi.fn();
     render(<BrandLoader onComplete={onComplete} />);
 
@@ -43,7 +43,7 @@ describe('BrandLoader', () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    act(() => vi.advanceTimersByTime(599));
+    act(() => vi.advanceTimersByTime(1599));
     expect(onComplete).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /skip animation/i })).not.toBeInTheDocument();
 
@@ -58,7 +58,7 @@ describe('BrandLoader', () => {
     ).toHaveClass('rhea-brand-loader--fading');
   });
 
-  it('never waits beyond the 2.5 second maximum', () => {
+  it('never waits beyond the 3 second maximum', () => {
     const originalFonts = Object.getOwnPropertyDescriptor(document, 'fonts');
     Object.defineProperty(document, 'fonts', {
       configurable: true,
@@ -67,7 +67,7 @@ describe('BrandLoader', () => {
     const onComplete = vi.fn();
     render(<BrandLoader onComplete={onComplete} />);
 
-    act(() => vi.advanceTimersByTime(2100));
+    act(() => vi.advanceTimersByTime(2600));
     expect(screen.getByRole('progressbar', { name: 'Loading Rhea Notebook' })).toHaveAttribute('aria-valuenow', '100');
     act(() => vi.advanceTimersByTime(400));
     expect(onComplete).toHaveBeenCalledOnce();
