@@ -43,7 +43,7 @@ export function Typewriter({ text, className = '', speedMs = 18 }: TypewriterPro
         {text.slice(0, visibleLength)}
         {isTyping && (
           <span className="relative inline-block w-0 align-middle">
-            <span className="inline-block w-[2px] h-[0.95em] bg-forest align-middle " />
+            <span className="inline-block w-[2px] h-[0.95em] bg-forest align-middle motion-safe:animate-pulse" />
           </span>
         )}
         {visibleLength < text.length && (

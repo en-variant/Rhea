@@ -1,9 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Button } from '@/components/ui/Button';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
+  ArrowLeft,
   CheckCircle2,
   CircleDashed,
   Copy,
@@ -206,15 +206,14 @@ export function StepBrief() {
               progress={totalSectionsCount > 0 ? confirmedSectionsCount / totalSectionsCount : 1}
               size={68}
             />
-            <Button
+            <button
               type="button"
               onClick={() => setCurrentStep(2)}
-              variant="secondary"
-              icon="back"
-              iconPosition="start"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors cursor-pointer"
             >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Back to review</span>
-            </Button>
+            </button>
           </div>
         </div>
       </div>
@@ -223,7 +222,7 @@ export function StepBrief() {
       <div className="paper-card rounded-2xl border border-forest/15 p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-mono text-forestDeep/70 mr-1">Copy open questions:</span>
-          <Button
+          <button
             type="button"
             onClick={() =>
               void copyToClipboard(questionsToText(openQuestions, 'email'), SUCCESS_TOASTS[2])
@@ -232,8 +231,8 @@ export function StepBrief() {
           >
             <Mail className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Email</span>
-          </Button>
-          <Button
+          </button>
+          <button
             type="button"
             onClick={() =>
               void copyToClipboard(questionsToText(openQuestions, 'chat'), SUCCESS_TOASTS[2])
@@ -242,8 +241,8 @@ export function StepBrief() {
           >
             <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Chat</span>
-          </Button>
-          <Button
+          </button>
+          <button
             type="button"
             onClick={() =>
               void copyToClipboard(questionsToText(openQuestions, 'list'), SUCCESS_TOASTS[2])
@@ -252,42 +251,42 @@ export function StepBrief() {
           >
             <ListOrdered className="w-3.5 h-3.5" aria-hidden="true" />
             <span>List</span>
-          </Button>
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
+          <button
             type="button"
             onClick={handleCopyLink}
             className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep"
           >
             <Copy className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Copy link</span>
-          </Button>
-          <Button
+          </button>
+          <button
             type="button"
             onClick={handleDownloadJson}
             className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Download .json</span>
-          </Button>
-          <Button
+          </button>
+          <button
             type="button"
-            variant="secondary"
             onClick={() => void copyToClipboard(briefToMarkdown(liveBrief, { hasDraftEstimates }), SUCCESS_TOASTS[1])}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-forestDeep cursor-pointer"
           >
             <Copy className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Copy brief</span>
-          </Button>
-          <Button
+          </button>
+          <button
             type="button"
-            variant="primary"
             onClick={handleDownloadMarkdown}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-coral px-4 py-2 text-xs font-medium text-white hover:bg-coral/90 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Download .md</span>
-          </Button>
+          </button>
         </div>
       </div>
 
@@ -398,13 +397,13 @@ export function StepBrief() {
               <p className="font-hand text-lg text-coralText mb-1">
                 {openQuestions.length} item{openQuestions.length === 1 ? '' : 's'} still open
               </p>
-              <Button
+              <button
                 type="button"
                 onClick={() => setCurrentStep(3)}
                 className="text-xs font-medium text-forest underline underline-offset-4 hover:text-forestDeep cursor-pointer"
               >
                 Answer remaining questions
-              </Button>
+              </button>
             </div>
           )}
         </aside>

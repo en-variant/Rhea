@@ -12,6 +12,7 @@ import { OptionContent } from './OptionContent';
 import { previewRegistry } from './registry';
 import { CompareView } from './CompareView';
 import { RateControl } from './CostPanel';
+import { DevFPSCounter } from '@/components/anim/DevFPSCounter';
 
 interface OptionStageProps {
   topic: ChecklistTopic;
@@ -337,6 +338,7 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
         />
       )}
       <p className="sr-only" aria-live="polite">{announcement}</p>
+      {open && <DevFPSCounter />}
       </motion.aside>
     </>
   );

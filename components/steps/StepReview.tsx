@@ -1,9 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Button } from '@/components/ui/Button';
 import { motion, useReducedMotion } from 'framer-motion';
-import { CheckCircle2, CircleDashed, FileText, LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, CircleDashed, FileText, LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { CountUp } from '@/components/anim/CountUp';
@@ -79,7 +78,6 @@ export function StepReview() {
 
   const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 });
   const [tooltipItem, setTooltipItem] = useState<Item | null>(null);
-  const [showAllMissing, setShowAllMissing] = useState(false);
 
   const segments = useMemo(
     () => (analysis ? buildHighlightedSegments(analysis.text, analysis.items) : []),
@@ -126,25 +124,25 @@ export function StepReview() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <Button
+            <button
               type="button"
               onClick={() => setCurrentStep(1)}
-              variant="secondary"
-              icon="back"
-              iconPosition="start"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors cursor-pointer"
             >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Edit request</span>
-            </Button>
+            </button>
 
-            <Button
+            <button
               type="button"
-              variant="primary"
               onClick={() => setCurrentStep(openCount > 0 ? 3 : 4)}
+              className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-coral/90 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
             >
               <span>
                 {openCount > 0 ? 'Ask me the right questions' : 'Build confirmed brief'}
               </span>
-            </Button>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
         </div>
       </div>
@@ -158,26 +156,26 @@ export function StepReview() {
                 <p className="text-sm leading-relaxed text-forestDeep">Get a few extra questions about your business? Your request, with emails and phone numbers hidden, is sent to an AI service.</p>
               </div>
               <div className="mt-4 flex flex-wrap gap-2 pl-8">
-                <Button type="button" variant="secondary" onClick={() => setAiConsent('accepted')}>Yes, ask the AI</Button>
-                <Button type="button" onClick={() => setAiConsent('declined')} className="rounded-xl border border-forest/25 bg-cream px-4 py-2 text-sm font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">No thanks</Button>
+                <button type="button" onClick={() => setAiConsent('accepted')} className="rounded-xl bg-forest px-4 py-2 text-sm font-medium text-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Yes, ask the AI</button>
+                <button type="button" onClick={() => setAiConsent('declined')} className="rounded-xl border border-forest/25 bg-cream px-4 py-2 text-sm font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">No thanks</button>
               </div>
               <Link href="/privacy" className="mt-3 inline-block pl-8 text-xs text-forestDeep underline underline-offset-2">Read the AI privacy notice</Link>
             </>
           ) : aiQuestions.status === 'idle' ? (
             <p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CircleDashed className="h-4 w-4" aria-hidden="true" />AI questions status: Not requested</p>
           ) : aiQuestions.status === 'loading' ? (
-            <p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><LoaderCircle className="h-4 w-4" aria-hidden="true" />Preparing extra questions…</p>
+            <p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />Preparing extra questions…</p>
           ) : aiQuestions.status === 'ready' && aiQuestions.questions.length > 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CheckCircle2 className="h-4 w-4 text-forest" aria-hidden="true" />{aiQuestions.questions.length} extra question{aiQuestions.questions.length === 1 ? '' : 's'} ready</p>
-              {aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <Button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</Button>}
+              {aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</button>}
             </div>
           ) : aiQuestions.status === 'ready' ? (
-            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CircleDashed className="h-4 w-4" aria-hidden="true" />AI questions status: No questions available</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <Button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</Button>}</div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CircleDashed className="h-4 w-4" aria-hidden="true" />AI questions status: No questions available</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</button>}</div>
           ) : aiQuestions.status === 'failed' ? (
-            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><TriangleAlert className="h-4 w-4 text-coral" aria-hidden="true" />AI questions could not be prepared</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <Button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</Button>}</div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><TriangleAlert className="h-4 w-4 text-coral" aria-hidden="true" />AI questions could not be prepared</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</button>}</div>
           ) : aiQuestions.status === 'disabled' ? (
-            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CircleDashed className="h-4 w-4" aria-hidden="true" />AI questions are unavailable right now</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <Button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</Button>}</div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CircleDashed className="h-4 w-4" aria-hidden="true" />AI questions are unavailable right now</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</button>}</div>
           ) : null}
         </section>
       )}
@@ -279,22 +277,23 @@ export function StepReview() {
                 </h2>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {(label === 'missing' && !showAllMissing ? groupItems.slice(0, 3) : groupItems).map((item, idx) => {
+                  {groupItems.map((item, idx) => {
                     const isHovered = hoveredItemId === item.id;
                     return (
                       <motion.article
                         key={item.id}
                         tabIndex={0}
-                        initial={prefersReduced || idx >= 4 ? false : { opacity: 0, y: 12 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true, margin: '0px 0px 24px 0px' }}
-                        transition={{ duration: 0.25, delay: Math.min(idx * 0.06, 0.18) }}
+                        initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.25, delay: Math.min(idx * 0.03, 0.25) }}
                         onMouseEnter={() => setHoveredItemId(item.id)}
                         onMouseLeave={() => setHoveredItemId(null)}
                         onFocus={() => setHoveredItemId(item.id)}
                         onBlur={() => setHoveredItemId(null)}
-                        className={`rounded-2xl border p-4 transition-[border-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-forest motion-reduce:transition-none ${
-                          isHovered ? 'bg-cream/85 border-forest/35 shadow-sm' : 'bg-cream/85 border-forest/15'
+                        className={`rounded-2xl border p-4 transition-all focus-visible:outline-2 focus-visible:outline-forest ${
+                          isHovered
+                            ? 'bg-cream border-forest shadow-md -translate-y-0.5'
+                            : 'bg-cream/85 border-forest/15'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2 mb-2">
@@ -317,11 +316,6 @@ export function StepReview() {
                     );
                   })}
                 </div>
-                {label === 'missing' && groupItems.length > 3 && (
-                  <Button variant="ghost" size="sm" aria-expanded={showAllMissing} onClick={() => setShowAllMissing(value => !value)}>
-                    {showAllMissing ? 'Show fewer missing items' : `Show all ${groupItems.length} missing items`}
-                  </Button>
-                )}
               </div>
             );
           })}

@@ -53,7 +53,7 @@ export function BlockView({ block, active = false, pulsing = false, onActivate, 
       data-topic={block.topicIds.join(' ')}
       transition={prefersReduced ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
       animate={pulsing && !prefersReduced ? { scale: 1.015 } : { scale: 1 }}
-      className={`w-full border-2 ${statusClass} ${active ? 'ring-2 ring-neutral-950 ring-offset-2' : ''}`}
+      className={`w-full border-2 ${statusClass} ${active ? 'ring-2 ring-neutral-950 ring-offset-2' : ''} ${pulsing ? 'canvas-pulse' : ''}`}
     >
       <div className="flex min-h-10 items-center justify-between gap-3 border-b border-neutral-300 px-3 py-2">
         <button

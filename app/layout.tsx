@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Caveat, DM_Sans, Fraunces, JetBrains_Mono } from 'next/font/google';
+import { InteractiveEffects } from '@/components/InteractiveEffects';
 import IntroOverlayHost from '@/components/intro/IntroOverlayHost';
 import { TransitionProvider } from '@/components/TransitionProvider';
 import './globals.css';
@@ -75,6 +76,7 @@ export default function RootLayout({
       <body className="paper-grain min-h-full flex flex-col text-forestDeep font-sans selection:bg-coral/25 selection:text-forestDeep">
         <TransitionProvider>
           <div className="relative flex flex-1 flex-col">{children}</div>
+          <InteractiveEffects />
           <IntroOverlayHost />
         </TransitionProvider>
       </body>

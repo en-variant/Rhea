@@ -78,7 +78,7 @@
   line-height: 0.98;
   text-wrap: balance;
   text-shadow: 0 8px 48px rgba(0, 0, 0, 0.45);
-
+  animation: welcomeFadeIn 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 .hero h1 span {
@@ -150,7 +150,7 @@
   font-size: 0.62rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-
+  animation: hintPulse 2.8s ease-in-out infinite;
 }
 
 .edgeMarks {
@@ -165,7 +165,7 @@
   position: absolute;
   width: 0.9rem;
   height: 0.9rem;
-
+  animation: edgeMarkDrift 7s ease-in-out infinite alternate;
 }
 
 .edgeMark:nth-child(1) {
@@ -176,19 +176,30 @@
 .edgeMark:nth-child(2) {
   top: 32%;
   right: 8%;
-
+  animation-delay: -2s;
 }
 
 .edgeMark:nth-child(3) {
   bottom: 24%;
   left: 12%;
-
+  animation-delay: -4s;
 }
 
 .edgeMark:nth-child(4) {
   right: 14%;
   bottom: 19%;
+  animation-delay: -1s;
+}
 
+@keyframes welcomeFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes heroBackgroundDrift {
@@ -197,6 +208,27 @@
   }
   to {
     transform: translate3d(1.5%, -1%, 0) scale(1.04);
+  }
+}
+
+@keyframes edgeMarkDrift {
+  from {
+    transform: translate3d(0, -4px, 0);
+    opacity: 0.35;
+  }
+  to {
+    transform: translate3d(3px, 5px, 0);
+    opacity: 0.7;
+  }
+}
+
+@keyframes hintPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
   }
 }
 

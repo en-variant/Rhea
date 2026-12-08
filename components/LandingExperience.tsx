@@ -517,7 +517,12 @@ export function LandingExperience({
         >
           <span className="relative">
             <Logo variant="light" width={132} />
-
+            <motion.span
+              aria-hidden="true"
+              className="absolute -inset-1 rounded-[1.55rem] border border-forest/35"
+              animate={prefersReducedMotion ? undefined : { scale: [1, 1.12], opacity: [0.65, 0] }}
+              transition={prefersReducedMotion ? undefined : { duration: 1.6, repeat: Infinity, ease: 'easeOut' }}
+            />
           </span>
           <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.16em] text-forestDeep/55">Receipts for every requirement</p>
           <p className="mt-5 max-w-md text-sm leading-relaxed text-forestDeep/70">A clear project story, with every detail connected to the words that started it.</p>
