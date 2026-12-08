@@ -12,6 +12,11 @@ export async function reviewQuestions(request: string, existingTopics: Array<{ i
     temperature: 0,
   });
   const parsedJson: unknown = JSON.parse(raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim());
-  const rows = Array.isArray(parsedJson) ? parsedJson : parsedJson && typeof parsedJson === 'object' ? (parsedJson as { results?: unknown }).results : undefined;
+  const candidateRows = Array.isArray(parsedJson) ? parsedJson : parsedJson && typeof parsedJson === 'object' ? (parsedJson as { results?: unknown }).results : undefined;
+  const rows = Array.isArray(candidateRows) ? candidateRows.map((row) =>
+    row && typeof row === 'object' && !Array.isArray(row) && typeof (row as { note?: unknown }).note === 'string'
+      ? { ...row, note: (row as { note: string }).note.slice(0, 100) }
+      : row
+  ) : candidateRows;
   return CriticSchema.parse(rows);
 }

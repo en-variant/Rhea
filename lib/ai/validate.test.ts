@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AiGenerationSchema, PreviewPropsSchema } from './schemas';
 import { validateQuestions } from './validate';
-import { QUESTION_SYSTEM_PROMPT } from './prompts';
+import { CRITIC_SYSTEM_PROMPT, QUESTION_SYSTEM_PROMPT } from './prompts';
 import websiteTopics from '@/data/website.json';
 import brandingTopics from '@/data/branding.json';
 import { previewRegistry } from '@/components/stage/registry';
@@ -31,6 +31,11 @@ describe('AI question validation hard gates', () => {
     expect(QUESTION_SYSTEM_PROMPT).toContain('Every id MUST start with "ai-"');
     const data = generation(); data.questions[0].id = 'pickup-method';
     expect(validateQuestions(data, request, []).dropped[0].reason).toBe('invalid_id');
+  });
+
+  it('limits critic notes to the length accepted by its schema', () => {
+    expect(CRITIC_SYSTEM_PROMPT).toContain('100 characters or fewer');
+    expect(CRITIC_SYSTEM_PROMPT).toContain('one result for each candidate question');
   });
 
   it.each([
