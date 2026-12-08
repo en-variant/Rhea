@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, LogOut, RotateCcw } from 'lucide-react';
+import { LogOut, RotateCcw } from 'lucide-react';
+import { Logo, LogoIcon } from '@/components/Logo';
 import { ProgressPath } from '@/components/steps/ProgressPath';
 import type { AuthUser } from '@/lib/auth';
 import type { WorkflowStep } from '@/lib/store';
@@ -66,13 +67,13 @@ export function AppHeader({
           aria-label="Open sign-out confirmation"
           className="flex items-center gap-2.5 min-w-0 rounded-lg transition-colors hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest cursor-pointer"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest text-cream shadow-sm">
-            <BookOpen className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <div className="flex items-baseline gap-2 min-w-0">
-            <span className="font-display text-lg font-semibold tracking-tight text-forestDeep">
-              Rhea
-            </span>
+          <span className="sm:hidden">
+            <LogoIcon size={32} />
+          </span>
+          <span className="hidden sm:block">
+            <Logo variant="light" width={132} />
+          </span>
+          <div className="hidden items-baseline gap-2 min-w-0 xl:flex">
             <span className="hidden 2xl:inline-block font-hand text-base text-coralInk truncate">
               receipts for every requirement
             </span>

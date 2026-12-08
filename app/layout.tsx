@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Caveat, DM_Sans, Fraunces, JetBrains_Mono } from 'next/font/google';
 import { InteractiveEffects } from '@/components/InteractiveEffects';
 import IntroOverlayHost from '@/components/intro/IntroOverlayHost';
@@ -9,34 +9,57 @@ const fraunces = Fraunces({
   subsets: ['latin'],
   variable: '--font-fraunces',
   display: 'swap',
-  preload: false,
+  preload: true,
 });
 
 const dmSans = DM_Sans({
   subsets: ['latin'],
   variable: '--font-dm-sans',
   display: 'swap',
-  preload: false,
+  preload: true,
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   variable: '--font-jetbrains-mono',
   display: 'swap',
-  preload: false,
+  preload: true,
 });
 
 const caveat = Caveat({
   subsets: ['latin'],
   variable: '--font-caveat',
   display: 'swap',
-  preload: false,
+  preload: true,
 });
 
 export const metadata: Metadata = {
-  title: 'Rhea — Receipts for every requirement',
+  metadataBase: new URL('http://localhost:3000'),
+  title: 'Rhea Notebook',
   description:
     'Turn one vague project request into a confirmed brief that never guesses. Built by Team Zenin.',
+  icons: {
+    icon: '/icon.svg',
+    apple: '/apple-touch-icon.png',
+  },
+  manifest: '/manifest.webmanifest',
+  openGraph: {
+    title: 'Rhea Notebook',
+    description:
+      'Turn one vague project request into a confirmed brief that never guesses. Built by Team Zenin.',
+    images: ['/og.png'],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Rhea Notebook',
+    description:
+      'Turn one vague project request into a confirmed brief that never guesses. Built by Team Zenin.',
+    images: ['/og.png'],
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#1f4d38',
 };
 
 export default function RootLayout({

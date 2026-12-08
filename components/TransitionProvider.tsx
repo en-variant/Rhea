@@ -37,6 +37,10 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [active, setActive] = useState(false);
+
+  useEffect(() => {
+    router.prefetch('/workspace');
+  }, [router]);
   const activeRef = useRef(false);
   const coveredRef = useRef(false);
   const pathnameRef = useRef(pathname);

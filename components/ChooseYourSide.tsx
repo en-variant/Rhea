@@ -10,7 +10,7 @@ import {
 } from 'react';
 import * as THREE from 'three';
 import Link from 'next/link';
-import { ArrowRight, UserRound, UsersRound } from 'lucide-react';
+import { ChevronDown, UserRound, UsersRound } from 'lucide-react';
 import {
   clamp,
   easeInOutCubic,
@@ -48,7 +48,7 @@ interface ThreeScene {
   textures: THREE.Texture[];
 }
 
-const PANEL_COUNT = 14;
+const PANEL_COUNT = 10;
 const PANEL_ANGLE = 0.36;
 const SCREENSHOT_CARDS = [
   '/shots/cards/c0.jpg',
@@ -59,12 +59,8 @@ const SCREENSHOT_CARDS = [
 const FLOATING_CARD_POSITIONS = [
   [1, 14],
   [2, 56],
-  [8, 32],
   [85, 10],
   [86, 50],
-  [78, 62],
-  [89, 22],
-  [10, 70],
 ] as const;
 
 function loadScreenshotTexture(
@@ -116,9 +112,11 @@ function updateThreeScene(
 }
 
 function hideThreeScene(threeScene: ThreeScene | null): void {
-  threeScene?.materials.forEach((material) => {
+  if (!threeScene) return;
+  threeScene.materials.forEach((material) => {
     material.opacity = 0;
   });
+  threeScene.renderer.domElement.style.visibility = 'hidden';
 }
 
 export function ChooseYourSide({
@@ -136,6 +134,7 @@ export function ChooseYourSide({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const introRef = useRef<HTMLDivElement | null>(null);
   const optionsRef = useRef<HTMLDivElement | null>(null);
+  const scrollHintRef = useRef<HTMLParagraphElement | null>(null);
   const titleWordsRef = useRef<Array<HTMLSpanElement | null>>([]);
   const cardRefs = useRef<Array<HTMLElement | null>>([]);
   const fallbackPanelRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -144,10 +143,14 @@ export function ChooseYourSide({
   const [isOn, setIsOn] = useState(false);
   const [previewRoleCurrent, setPreviewRoleCurrent] =
     useState<SideRole | null>(null);
+  const [collageVisible, setCollageVisible] = useState(true);
   const isOnRef = useRef(false);
   const reducedMotionRef = useRef(false);
   const modalWasOpenRef = useRef(false);
   const modalRestoreRef = useRef(false);
+  const collageVisibleRef = useRef(true);
+  const navigationBypassRef = useRef(false);
+  const previousTargetProgressRef = useRef(0);
   const transitionActive = useWorkspaceTransitionActive();
 
   useEffect(() => {
@@ -170,6 +173,26 @@ export function ChooseYourSide({
     updateReducedMotion();
     mediaQuery.addEventListener('change', updateReducedMotion);
     return () => mediaQuery.removeEventListener('change', updateReducedMotion);
+  }, []);
+
+  useEffect(() => {
+    let timeout = 0;
+    const highlightOptions = () => {
+      const options = optionsRef.current;
+      if (!options) return;
+      if (timeout) window.clearTimeout(timeout);
+      options.dataset.pathHighlight = 'true';
+      timeout = window.setTimeout(() => {
+        options.removeAttribute('data-path-highlight');
+        timeout = 0;
+      }, 600);
+    };
+
+    window.addEventListener('rhea:highlight-role-options', highlightOptions);
+    return () => {
+      window.removeEventListener('rhea:highlight-role-options', highlightOptions);
+      if (timeout) window.clearTimeout(timeout);
+    };
   }, []);
 
   useLayoutEffect(() => {
@@ -331,7 +354,6 @@ export function ChooseYourSide({
           material.map = textures[index % textures.length];
           material.needsUpdate = true;
         });
-        if (!reducedMotionRef.current) renderer?.render(scene, camera);
       });
 
       const resize = () => {
@@ -385,8 +407,13 @@ export function ChooseYourSide({
     }
   }, []);
 
-  const updateScene = useCallback((progress: number, time: number) => {
+  const updateScene = useCallback((
+    progress: number,
+    time: number,
+    targetProgress = progress,
+  ) => {
     const reducedMotion = reducedMotionRef.current;
+    const finalState = progress >= 0.98 || modalRestoreRef.current;
     const keyboardOpen =
       stageRef.current?.dataset.keyboardOpen === 'true';
     const restoreOptions = modalRestoreRef.current;
@@ -397,7 +424,7 @@ export function ChooseYourSide({
       easeInOutCubic(
         seg(progress, reducedMotion ? 0 : 0.22, reducedMotion ? 0.2 : 0.42),
       );
-    const sceneBOpacity = keyboardOpen || restoreOptions
+    const sceneBOpacity = keyboardOpen || restoreOptions || finalState
       ? 1
       : easeInOutCubic(
           seg(progress, reducedMotion ? 0.2 : 0.55, reducedMotion ? 0.4 : 0.72),
@@ -424,9 +451,12 @@ export function ChooseYourSide({
       options.style.opacity = String(sceneBOpacity);
       options.style.visibility = 'visible';
       options.style.pointerEvents =
-        keyboardOpen || restoreOptions || (sceneBOpacity > 0.98 && progress > 0.8)
+        keyboardOpen || restoreOptions || finalState || (sceneBOpacity > 0.98 && progress > 0.8)
           ? 'auto'
           : 'none';
+    }
+    if (scrollHintRef.current) {
+      scrollHintRef.current.dataset.hidden = String(targetProgress > 0.015);
     }
 
     const active = progress > 0.8;
@@ -441,7 +471,7 @@ export function ChooseYourSide({
       const reveal = easeInOutCubic(
         seg(progress, titleStart + index * 0.035, titleStart + 0.1 + index * 0.035),
       );
-      const visibleReveal = keyboardOpen || restoreOptions ? 1 : reveal;
+      const visibleReveal = keyboardOpen || restoreOptions || finalState ? 1 : reveal;
       revealStyle(
         word,
         visibleReveal,
@@ -450,13 +480,13 @@ export function ChooseYourSide({
     });
 
     const ringProgress = seg(progress, 0.1, 0.8);
-    const cardStart = reducedMotion ? 0.4 : 0.83;
+    const cardStart = reducedMotion ? 0.35 : 0.72;
     cardRefs.current.forEach((card, index) => {
-      const start = cardStart + index * (reducedMotion ? 0.05 : 0.04);
-      const enter = keyboardOpen || restoreOptions
+      const start = cardStart + index * (reducedMotion ? 0.02 : 0.015);
+      const enter = keyboardOpen || restoreOptions || finalState
         ? 1
         : easeInOutCubic(
-            seg(progress, start, start + (reducedMotion ? 0.18 : 0.14)),
+            seg(progress, start, start + (reducedMotion ? 0.1 : 0.12)),
           );
       revealStyle(
         card,
@@ -469,12 +499,14 @@ export function ChooseYourSide({
     const floatingOpacity = reducedMotion
       ? 0
       : seg(progress, 0.04, 0.2) * (1 - seg(progress, 0.4, 0.52));
+    const showCollage = !reducedMotion && progress < 0.52;
+    if (showCollage !== collageVisibleRef.current) {
+      collageVisibleRef.current = showCollage;
+      setCollageVisible(showCollage);
+    }
     floatingCardRefs.current.forEach((card, index) => {
       if (!card) return;
       const phase = time / 1000 + index * 1.3;
-      const [x, y] = FLOATING_CARD_POSITIONS[index];
-      card.style.left = `${x}%`;
-      card.style.top = `${y}%`;
       card.style.opacity = String(floatingOpacity * 0.95);
       card.style.visibility =
         floatingOpacity < 0.01 ? 'hidden' : 'visible';
@@ -490,7 +522,14 @@ export function ChooseYourSide({
       const fadeOut = seg(progress, 0.62, 0.8);
       const opacity = Math.min(fadeIn, 1 - fadeOut);
       const threeScene = threeSceneRef.current;
-      if (threeScene) updateThreeScene(threeScene, ringProgress, time, opacity);
+      if (threeScene) {
+        if (opacity > 0.001) {
+          threeScene.renderer.domElement.style.visibility = 'visible';
+          updateThreeScene(threeScene, ringProgress, time, opacity);
+        } else {
+          hideThreeScene(threeScene);
+        }
+      }
 
       const ringRadius =
         Math.min(window.innerWidth * 0.28, 380) + 120;
@@ -500,6 +539,11 @@ export function ChooseYourSide({
       const fallbackOpacity = Math.min(fadeIn, 1 - fadeOut);
       fallbackPanelRefs.current.forEach((panel, index) => {
         if (!panel) return;
+        if (fallbackOpacity <= 0.001) {
+          panel.style.opacity = '0';
+          panel.style.visibility = 'hidden';
+          return;
+        }
         const angle =
           (index / PANEL_COUNT) * Math.PI * 2 +
           ringProgress * Math.PI * 2 * 0.9;
@@ -510,11 +554,60 @@ export function ChooseYourSide({
         panel.style.transform =
           `translate(-50%, -50%) rotateY(${angle}rad) translateY(${y}px) ` +
           `translateZ(${ringRadius}px) rotateX(-12deg) rotateZ(${Math.sin(time * 0.0005 + index) * 1.2}deg)`;
+        panel.style.visibility = 'visible';
       });
     }
   }, []);
 
-  useSmoothedScrollProgress(wrapperRef, updateScene, transitionActive);
+  const handleScrollProgress = useCallback(
+    (progress: number, time: number, targetProgress: number) => {
+      if (
+        navigationBypassRef.current &&
+        targetProgress < previousTargetProgressRef.current - 0.0005
+      ) {
+        navigationBypassRef.current = false;
+      }
+      previousTargetProgressRef.current = targetProgress;
+      if (navigationBypassRef.current) {
+        updateScene(1, time, 1);
+        return;
+      }
+      updateScene(progress, time, targetProgress);
+    },
+    [updateScene],
+  );
+
+  useEffect(() => {
+    const skipRoleReveal = () => {
+      const wrapper = wrapperRef.current;
+      if (wrapper) {
+        const scrollDistance = Math.max(
+          1,
+          wrapper.offsetHeight - window.innerHeight,
+        );
+        previousTargetProgressRef.current = clamp(
+          -wrapper.getBoundingClientRect().top / scrollDistance,
+          0,
+          1,
+        );
+      }
+      navigationBypassRef.current = true;
+      updateScene(1, performance.now(), 1);
+    };
+    const resetPreview = () => setPreviewRoleCurrent(null);
+    window.addEventListener('rhea:skip-role-reveal', skipRoleReveal);
+    window.addEventListener('blur', resetPreview);
+    window.addEventListener('pointercancel', resetPreview);
+    window.addEventListener('rhea:interactive-reset', resetPreview);
+    return () => {
+      window.removeEventListener('rhea:skip-role-reveal', skipRoleReveal);
+      window.removeEventListener('blur', resetPreview);
+      window.removeEventListener('pointercancel', resetPreview);
+      window.removeEventListener('rhea:interactive-reset', resetPreview);
+    };
+  }, [updateScene]);
+
+  useSmoothedScrollProgress(wrapperRef, handleScrollProgress, transitionActive);
 
   const updateKeyboardVisibility = useCallback(
     (keyboardOpen: boolean) => {
@@ -559,6 +652,7 @@ export function ChooseYourSide({
         className={`${styles.card} ${isClient ? styles.cardClient : styles.cardFreelancer}`}
         data-interactive-card="role"
         data-role={role}
+        data-interactive-selected={selectedRole === role ? 'true' : undefined}
       >
         <div className={styles.cardFace}>
           <button
@@ -587,28 +681,37 @@ export function ChooseYourSide({
             <span className={styles.cardName}>{isClient ? 'Client' : 'Freelancer'}</span>
             <span className={styles.cardDescription}>{description}</span>
           </button>
-          <Link
-            className={styles.cardLink}
-            href={isClient ? '/client' : '/freelancer'}
-            prefetch={false}
-            aria-label={`Explore the ${role} experience`}
-            aria-disabled={entering}
-            tabIndex={entering ? -1 : undefined}
-            onClick={(event) => {
-              if (entering) event.preventDefault();
-            }}
-            onMouseEnter={() => {
-              setPreviewRole(role);
-            }}
-            onFocus={() => {
-              setPreviewRole(role);
-            }}
-            onBlur={() => {
-              setPreviewRole(null);
-            }}
-          >
-            Explore <ArrowRight size={16} aria-hidden="true" />
-          </Link>
+          {isClient ? (
+            <Link
+              className={styles.cardLink}
+              href="/client"
+              prefetch={false}
+              aria-label="Explore the client experience"
+              aria-disabled={entering}
+              tabIndex={entering ? -1 : undefined}
+              onClick={(event) => {
+                if (entering) event.preventDefault();
+              }}
+              onMouseEnter={() => setPreviewRole(role)}
+              onFocus={() => setPreviewRole(role)}
+              onBlur={() => setPreviewRole(null)}
+            >
+              Explore
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className={styles.cardLink}
+              aria-label="Explore the freelancer experience"
+              disabled={entering}
+              onClick={(event) => onChooseRole(role, event.currentTarget)}
+              onMouseEnter={() => setPreviewRole(role)}
+              onFocus={() => setPreviewRole(role)}
+              onBlur={() => setPreviewRole(null)}
+            >
+              Explore
+            </button>
+          )}
           {previewRoleCurrent === role && selectedRole !== role && (
             <aside
               className={styles.preview}
@@ -658,8 +761,9 @@ export function ChooseYourSide({
             />
           ))}
         </div>
+        {collageVisible && (
         <div className={styles.floatingCards} aria-hidden="true">
-          {FLOATING_CARD_POSITIONS.map((_, index) => (
+          {FLOATING_CARD_POSITIONS.map(([x, y], index) => (
             <div
               key={index}
               ref={(element) => {
@@ -669,13 +773,14 @@ export function ChooseYourSide({
               style={
                 {
                   backgroundImage: `url(${SCREENSHOT_CARDS[index % SCREENSHOT_CARDS.length]})`,
-                  left: `${FLOATING_CARD_POSITIONS[index][0]}%`,
-                  top: `${FLOATING_CARD_POSITIONS[index][1]}%`,
+                  left: `${x}%`,
+                  top: `${y}%`,
                 } as CSSProperties
               }
             />
           ))}
         </div>
+        )}
         <div
           ref={introRef}
           className={styles.intro}
@@ -789,6 +894,15 @@ export function ChooseYourSide({
           )}
         </div>
       </div>
+      <p
+        ref={scrollHintRef}
+        className={styles.scrollHint}
+        data-scroll-hint
+        aria-hidden="true"
+        data-hidden="false"
+      >
+        Scroll down <ChevronDown size={14} />
+      </p>
     </section>
   );
 }

@@ -14,6 +14,9 @@ export default async function WorkspacePage() {
     cookieStore.get(SESSION_COOKIE_NAME)?.value,
   );
   if (!user) redirect('/choose');
+  if (user.role === 'freelancer') {
+    redirect('/choose?freelancer=launching-soon');
+  }
 
   return <WorkspaceClient user={user} />;
 }

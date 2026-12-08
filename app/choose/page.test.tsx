@@ -36,7 +36,7 @@ vi.mock('@/components/PageTwoBackdrop', () => ({
 vi.mock('@/components/LandingExperience', () => ({
   LandingExperience: (props: {
     onSuccess: (user: AuthUser) => void;
-    onDemo?: () => void;
+    onDemo?: (role: 'client') => void;
     entering?: boolean;
     demoLoading?: boolean;
   }) => (
@@ -57,7 +57,7 @@ vi.mock('@/components/LandingExperience', () => ({
       <button
         type="button"
         disabled={props.entering || props.demoLoading}
-        onClick={props.onDemo}
+        onClick={() => props.onDemo?.('client')}
       >
         {props.demoLoading ? 'Opening demo…' : 'Try the demo'}
       </button>
@@ -176,5 +176,42 @@ describe('ChoosePage transition recovery', () => {
 
     await waitFor(() => expect(startTransitionMock).toHaveBeenCalledOnce());
     expect(screen.getByTestId('entry-state')).toHaveTextContent('true');
+  });
+
+  it('uses the client demo account', async () => {
+    render(<ChoosePage />);
+    await screen.findByRole('button', { name: 'Try the demo' });
+    fireEvent.click(screen.getByRole('button', { name: 'Try the demo' }));
+
+    await waitFor(() =>
+      expect(loginMock).toHaveBeenCalledWith({
+        email: 'client@bakery.co',
+        password: 'rhea-demo-user',
+        name: 'Maya (Client)',
+        role: 'client',
+      }),
+    );
+  });
+
+  it('clears stale freelancer sessions and opens the launch notice', async () => {
+    globalThis.fetch = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          user: { email: 'old@example.com', name: 'Old user', role: 'freelancer' },
+        }),
+      })
+      .mockResolvedValueOnce({ ok: true });
+
+    render(<ChoosePage />);
+
+    await waitFor(() => {
+      expect(globalThis.fetch).toHaveBeenNthCalledWith(2, '/api/auth/logout', {
+        method: 'POST',
+      });
+      expect(routerMock.replace).toHaveBeenCalledWith(
+        '/choose?freelancer=launching-soon',
+      );
+    });
   });
 });

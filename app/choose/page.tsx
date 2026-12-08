@@ -20,6 +20,7 @@ export default function ChoosePage() {
   const [entering, setEntering] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState<string | null>(null);
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const authenticatedInThisPage = useRef(false);
   const enteringRef = useRef(false);
   const demoRequestRef = useRef(false);
@@ -38,22 +39,33 @@ export default function ChoosePage() {
 
   const refreshSession = useCallback(async () => {
     const requestId = ++sessionRequestIdRef.current;
+    setSessionError(null);
     try {
       const response = await fetch('/api/auth/session');
-      const data: { user?: AuthUser | null } = response.ok
-        ? await response.json()
-        : { user: null };
+      if (!response.ok) throw new Error('Unable to verify your current session.');
+      const data: { user?: AuthUser | null } = await response.json();
       if (
         requestId !== sessionRequestIdRef.current ||
         authenticatedInThisPage.current
       ) {
         return;
       }
+      if (data.user?.role === 'freelancer') {
+        const logoutResponse = await fetch('/api/auth/logout', { method: 'POST' });
+        if (!logoutResponse.ok) {
+          throw new Error('Unable to clear the old freelancer session.');
+        }
+        setUser(null);
+        setAuthChecked(true);
+        setSessionReady(true);
+        router.replace('/choose?freelancer=launching-soon');
+        return;
+      }
       setUser(data.user ?? null);
       setAuthChecked(true);
       setSessionReady(true);
       if (data.user) router.replace('/workspace');
-    } catch {
+    } catch (cause) {
       if (
         requestId !== sessionRequestIdRef.current ||
         authenticatedInThisPage.current
@@ -63,6 +75,11 @@ export default function ChoosePage() {
       setUser(null);
       setAuthChecked(true);
       setSessionReady(true);
+      setSessionError(
+        cause instanceof Error
+          ? cause.message
+          : 'Unable to verify your current session.',
+      );
     }
   }, [router, setAuthChecked, setUser]);
 
@@ -181,6 +198,11 @@ export default function ChoosePage() {
   return (
     <>
       <PageTwoBackdrop />
+      {sessionError && (
+        <p role="alert" className="fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-xl border border-coral/40 bg-cream px-4 py-3 text-sm text-coralInk shadow-lg">
+          {sessionError}
+        </p>
+      )}
       <LandingExperience
         onSuccess={handleAuthSuccess}
         onDemo={handleDemo}

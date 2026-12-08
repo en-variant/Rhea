@@ -67,10 +67,8 @@
   background-color: #fff;
   background-position: center;
   background-size: cover;
-  box-shadow: 0 24px 50px rgb(30 60 40 / 25%);
   opacity: 0;
   transform-style: preserve-3d;
-  will-change: transform, opacity;
   pointer-events: none;
 }
 
@@ -84,10 +82,8 @@
   border-radius: 14px;
   background-position: center;
   background-size: cover;
-  box-shadow: 0 18px 50px rgb(20 57 44 / 12%);
   opacity: 0;
   transform-style: preserve-3d;
-  will-change: transform, opacity;
 }
 
 .intro {
@@ -103,7 +99,6 @@
   transform-style: preserve-3d;
   opacity: 1;
   transform: var(--intro-transform, none);
-  will-change: opacity, transform;
   pointer-events: none;
 }
 
@@ -150,7 +145,22 @@
   opacity: 0;
   visibility: visible;
   pointer-events: none;
-  will-change: opacity;
+}
+
+.options[data-path-highlight='true'] {
+  animation: roleOptionsPulse 600ms ease-out;
+}
+
+@keyframes roleOptionsPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.88;
+    transform: scale(1.015);
+  }
 }
 
 .optionsTitle {
@@ -169,7 +179,6 @@
   margin-inline-end: 0.22em;
   opacity: var(--reveal-opacity, 0);
   transform: translateY(var(--reveal-y, 0.6em));
-  will-change: opacity, transform;
 }
 
 .titleWord:last-child {
@@ -190,6 +199,39 @@
   justify-content: center;
   gap: 0.75rem;
   pointer-events: auto;
+}
+
+.scrollHint {
+  position: fixed;
+  z-index: 20;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: rgb(20 57 44 / 58%);
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition: opacity 220ms ease, transform 220ms ease;
+  pointer-events: none;
+}
+
+.scrollHint[data-hidden='true'] {
+  opacity: 0;
+  transform: translate(-50%, -4px);
+}
+
+.scrollHint svg {
+  animation: scrollHintNudge 1.4s ease-in-out infinite;
+}
+
+@keyframes scrollHintNudge {
+  50% { transform: translateY(3px); }
 }
 
 .signInButton,
@@ -258,7 +300,6 @@
   transform: perspective(1000px) translateY(var(--reveal-y, 60px))
     rotateX(var(--reveal-rotate, 18deg));
   transform-origin: center bottom;
-  will-change: opacity, transform;
 }
 
 .card:focus-within {
@@ -283,15 +324,17 @@
   align-items: flex-start;
   padding: clamp(1.15rem, 3vw, 1.75rem);
   border-radius: inherit;
-  transition:
-    transform 280ms cubic-bezier(0.2, 0.75, 0.25, 1),
-    box-shadow 280ms ease;
+  transition: transform 220ms cubic-bezier(0.2, 0.75, 0.25, 1);
 }
 
-.card:hover .cardFace,
 .card:focus-within .cardFace {
-  transform: translateY(-6px);
-  box-shadow: 0 20px 44px rgb(20 57 44 / 14%);
+  transform: scale(1.015);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .cardFace {
+    transform: scale(1.015);
+  }
 }
 
 .cardButton {
@@ -307,6 +350,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .cardButton:focus-visible,
@@ -402,10 +446,16 @@
     transform 180ms ease;
 }
 
-.card:hover .preview,
 .card:focus-within .preview {
   opacity: 1;
   transform: translateY(0);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .preview {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .previewLabel {
@@ -465,11 +515,17 @@
     display: none;
   }
 
+  .options[data-path-highlight='true'] {
+    animation: none;
+  }
+
   .cardFace,
   .cardLink svg,
   .signInButton,
   .demoButton,
-  .preview {
+  .preview,
+  .scrollHint svg {
     transition: none;
+    animation: none;
   }
 }

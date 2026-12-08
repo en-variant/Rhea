@@ -1,15 +1,21 @@
 'use client';
 
-import { useState } from 'react';
+import dynamic from 'next/dynamic';
+import { useCallback, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { BrandLoader } from '@/components/BrandLoader';
-import IntroOverlay from './IntroOverlay';
+
+const IntroOverlay = dynamic(() => import('./IntroOverlay'), {
+  ssr: false,
+});
 
 export default function IntroOverlayHost() {
   const pathname = usePathname();
   const [visible, setVisible] = useState(pathname === '/');
   const [loading, setLoading] = useState(pathname === '/');
   const [previousPathname, setPreviousPathname] = useState(pathname);
+  const completeLoading = useCallback(() => setLoading(false), []);
+  const completeIntro = useCallback(() => setVisible(false), []);
 
   if (pathname !== previousPathname) {
     setPreviousPathname(pathname);
@@ -23,7 +29,7 @@ export default function IntroOverlayHost() {
   }
 
   if (!visible) return null;
-  if (loading) return <BrandLoader onComplete={() => setLoading(false)} />;
+  if (loading) return <BrandLoader onComplete={completeLoading} />;
 
-  return <IntroOverlay onComplete={() => setVisible(false)} />;
+  return <IntroOverlay onComplete={completeIntro} />;
 }

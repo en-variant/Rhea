@@ -41,7 +41,6 @@
   inset: 0 auto 0 0;
   display: flex;
   z-index: 2;                     /* above the canvas => thread is always behind */
-  will-change: transform;
 }
 
 [data-rts-slide] {
@@ -53,7 +52,6 @@
   display: flex;
   align-items: center;
   padding-top: var(--rts-header);   /* keeps cards out from under your header */
-  will-change: transform;
 }
 
 /* ---- the window (green card / video box) ------------------------------- */
@@ -63,12 +61,8 @@
   overflow: hidden;
   isolation: isolate;
   max-height: calc(100svh - var(--rts-header) - 48px);
-  will-change: transform, opacity;
   backface-visibility: hidden;
-  box-shadow:
-    0 40px 70px -30px rgba(20, 45, 32, .55),
-    0 18px 30px -18px rgba(20, 45, 32, .35),
-    inset 0 1px 0 rgba(255, 255, 255, .08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
 }
 [data-rts-window]::before {
   content: "";
@@ -80,7 +74,6 @@
 .rts-window__media {              /* optional <video>/<img> inside the window */
   position: absolute; inset: -6%; width: 112%; height: 112%;
   object-fit: cover; z-index: -2; opacity: .5;
-  will-change: transform;
 }
 [data-rts-window-inner] { position: relative; z-index: 1; }
 
@@ -89,7 +82,6 @@
   position: absolute; top: -20%; left: 0; width: 45%; height: 140%;
   z-index: 3; pointer-events: none;
   background: linear-gradient(105deg, transparent, rgba(255,255,255,.11), transparent);
-  will-change: transform;
 }
 
 /* ==========================================================================
@@ -107,6 +99,14 @@
 .rts-reveal-on [data-rts-reveal="right"] { transform: translate3d(40px, 0, 0); }
 .rts-reveal-on [data-rts-reveal="scale"] { transform: scale(.9) translate3d(0, 24px, 0); }
 .rts-reveal-on [data-rts-reveal].is-in   { opacity: 1; transform: none; }
+.rts-reveal-on [data-thread-story-cards] [data-rts-reveal] {
+  opacity: 1 !important;
+  transform: none !important;
+}
+.rts-reveal-on [data-rts-window-inner] [data-rts-reveal] {
+  opacity: 1 !important;
+  transform: none !important;
+}
 
 /* word-by-word headline: add data-rts-split to the heading */
 .rts-w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .14em; margin-bottom: -.14em; }

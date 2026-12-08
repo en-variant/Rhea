@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { BookOpen, Check, CircleHelp } from 'lucide-react';
+import { Check, CircleHelp } from 'lucide-react';
+import { LogoIcon } from '@/components/Logo';
 
 const revealDelay = (milliseconds: number): CSSProperties =>
   ({ '--d': `${milliseconds}ms` }) as CSSProperties;
@@ -30,6 +31,7 @@ const STORY_STEPS = [
 export function RheaThreadSlider() {
   const sliderRef = useRef<HTMLElement>(null);
   const [activeStory, setActiveStory] = useState(0);
+  const manualStorySelectionRef = useRef(false);
 
   useEffect(() => {
     const root = sliderRef.current;
@@ -37,6 +39,12 @@ export function RheaThreadSlider() {
 
     let disposed = false;
     let slider: { destroy(): void } | undefined;
+    const onProgress = (event: Event) => {
+      if (manualStorySelectionRef.current) return;
+      const { storyIndex } = (event as CustomEvent<{ storyIndex: number }>).detail;
+      setActiveStory(Math.max(0, Math.min(STORY_STEPS.length - 1, storyIndex)));
+    };
+    root.addEventListener('rhea:rts-progress', onProgress);
 
     void import('./rhea-thread-slider.js')
       .then(() => {
@@ -54,6 +62,7 @@ export function RheaThreadSlider() {
 
     return () => {
       disposed = true;
+      root.removeEventListener('rhea:rts-progress', onProgress);
       slider?.destroy();
     };
   }, []);
@@ -76,14 +85,14 @@ export function RheaThreadSlider() {
                 <h2 id="receipt-title" data-rts-split className="mt-3 font-display text-4xl font-semibold leading-tight tracking-tight text-forestDeep sm:text-6xl">Start with what was actually said.</h2>
                 <p data-rts-reveal style={revealDelay(300)} className="mt-5 max-w-lg text-sm leading-relaxed text-forestDeep/75 sm:text-base">Every confirmed detail has a source. Everything else stays open until both sides decide.</p>
                 <div data-rts-reveal style={revealDelay(450)} className="mt-8 flex items-center gap-3 text-sm text-forestDeep/70">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-forest/10 text-forest"><BookOpen className="h-4 w-4" aria-hidden="true" /></span>
+                  <LogoIcon size={36} />
                   No quiet assumptions. No invented answers.
                 </div>
               </div>
 
               <div
                 data-rts-window
-                className="relative overflow-hidden rounded-[2rem] border border-forest/15 bg-forest p-5 text-cream shadow-[0_28px_80px_-40px_rgba(20,53,42,0.65)] sm:p-8"
+                className="relative overflow-hidden rounded-[2rem] border border-forest/15 bg-forest p-5 text-cream sm:p-8"
               >
                 <div className="rts-window__media" aria-hidden="true" />
                 <div data-rts-window-inner className="relative">
@@ -97,7 +106,7 @@ export function RheaThreadSlider() {
                         <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-cream/60">Sample project · bakery</p>
                         <h3 className="mt-2 font-display text-2xl font-semibold sm:text-3xl">The original request</h3>
                       </div>
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-cream/10 text-coral"><BookOpen className="h-5 w-5" aria-hidden="true" /></span>
+                      <LogoIcon size={44} />
                     </div>
 
                     <blockquote className="py-7 font-display text-2xl leading-snug text-cream sm:py-9 sm:text-3xl">
@@ -148,7 +157,17 @@ export function RheaThreadSlider() {
                       tabIndex={0}
                       onFocus={() => setActiveStory(index)}
                       onMouseEnter={() => setActiveStory(index)}
-                      onClick={() => setActiveStory(index)}
+                      onClick={() => {
+                        manualStorySelectionRef.current = true;
+                        setActiveStory(index);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          manualStorySelectionRef.current = true;
+                          setActiveStory(index);
+                        }
+                      }}
                       className={`h-full rounded-2xl border p-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest sm:p-5 ${
                         activeStory === index
                           ? 'border-forest/30 bg-cream shadow-md'
@@ -163,7 +182,12 @@ export function RheaThreadSlider() {
                         </span>
                         <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/55">0{index + 1} / 03</span>
                       </div>
-                      <h3 className="mt-5 font-display text-2xl font-semibold text-forestDeep sm:text-3xl">{item.title}</h3>
+                      <div className="mt-5 flex items-center justify-between gap-3">
+                        <h3 className="font-display text-2xl font-semibold text-forestDeep sm:text-3xl">{item.title}</h3>
+                        {activeStory === index && (
+                          <Check className="h-5 w-5 shrink-0 text-forest" aria-label="Selected" />
+                        )}
+                      </div>
                       <p className="mt-2 max-w-md text-sm leading-relaxed text-forestDeep/75 sm:text-base">{item.detail}</p>
                     </article>
                   ))}
@@ -174,7 +198,7 @@ export function RheaThreadSlider() {
                 data-rts-window
                 role="region"
                 aria-label="Rhea live receipt"
-                className="relative min-h-[25rem] overflow-hidden rounded-[2rem] border border-forest/15 bg-forest p-5 text-cream shadow-[0_28px_80px_-40px_rgba(20,53,42,0.65)] sm:min-h-[29rem] sm:p-7 lg:min-h-[calc(100svh-8rem)] lg:p-8"
+                className="relative min-h-[25rem] overflow-hidden rounded-[2rem] border border-forest/15 bg-forest p-5 text-cream sm:min-h-[29rem] sm:p-7 lg:min-h-[calc(100svh-8rem)] lg:p-8"
               >
                 <div className="rts-window__media" aria-hidden="true" />
                 <div data-rts-window-inner className="relative flex h-full min-h-[21rem] flex-col justify-between sm:min-h-[24rem] lg:min-h-[calc(100svh-12rem)]">
@@ -183,7 +207,7 @@ export function RheaThreadSlider() {
                     <span className="font-mono text-xs text-coral">0{activeStory + 1} / 03</span>
                   </div>
 
-                  <div className="my-8 rounded-2xl border border-forest/10 bg-cream p-5 text-forestDeep shadow-xl sm:p-7">
+                  <div className="my-8 rounded-2xl border border-forest/10 bg-cream p-5 text-forestDeep sm:p-7">
                     <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/55">Sample client message</p>
                     <p className="mt-5 font-display text-2xl font-medium leading-snug sm:text-3xl">“{STORY_STEPS[activeStory].quote}”</p>
                     <div className="mt-7 border-t border-forest/15 pt-5">

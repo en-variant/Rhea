@@ -19,7 +19,11 @@ export function easeInOutCubic(progress: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-export type ScrollProgressFrame = (progress: number, time: number) => void;
+export type ScrollProgressFrame = (
+  progress: number,
+  time: number,
+  targetProgress: number,
+) => void;
 
 export function useSmoothedScrollProgress<T extends HTMLElement>(
   wrapperRef: RefObject<T | null>,
@@ -62,7 +66,7 @@ export function useSmoothedScrollProgress<T extends HTMLElement>(
         Math.abs(delta) < 0.0005
           ? targetProgress
           : currentProgress + delta * 0.08;
-      onFrame(currentProgress, time);
+      onFrame(currentProgress, time, targetProgress);
 
       if (currentProgress === targetProgress) {
         isRunning = false;
@@ -79,7 +83,7 @@ export function useSmoothedScrollProgress<T extends HTMLElement>(
       if (!hasStarted) {
         currentProgress = targetProgress;
         hasStarted = true;
-        onFrame(currentProgress, performance.now());
+        onFrame(currentProgress, performance.now(), targetProgress);
       }
 
       if (currentProgress === targetProgress) {

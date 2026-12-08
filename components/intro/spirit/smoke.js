@@ -18,6 +18,7 @@ export class Smoke {
       fragmentShader: smokeFragmentShader,
       depthTest: false,
       depthWrite: false,
+      transparent: true,
       toneMapped: false,
     });
     this.mesh = new THREE.Mesh(this.geometry, this.material);

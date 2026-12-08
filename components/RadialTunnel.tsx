@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { Logo } from '@/components/Logo';
 import styles from './RadialTunnel.module.css';
 
 interface RadialTunnelProps {
@@ -300,15 +301,15 @@ export default function RadialTunnel({
         });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
         renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setClearColor(0xffffff, 1);
+        renderer.setClearColor('#f7f1e3', 1);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.domElement.className = styles.canvas;
         renderer.domElement.setAttribute('aria-hidden', 'true');
         host.prepend(renderer.domElement);
 
         scene = new THREE.Scene();
-        scene.background = new THREE.Color(0xffffff);
-        scene.fog = new THREE.Fog(0xffffff, 22, 125);
+        scene.background = new THREE.Color('#f7f1e3');
+        scene.fog = new THREE.Fog('#f7f1e3', 22, 125);
         camera = new THREE.PerspectiveCamera(
           62,
           window.innerWidth / Math.max(1, window.innerHeight),
@@ -398,6 +399,12 @@ export default function RadialTunnel({
       role="status"
       aria-label="Opening your Rhea workspace"
     >
+      <Logo
+        variant="light"
+        width={180}
+        title="Rhea Notebook"
+        className={styles.brand}
+      />
       <div className={styles.veil} aria-hidden="true" />
     </div>
   );

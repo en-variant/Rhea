@@ -5,7 +5,7 @@
   --f: 0px;
   position: fixed;
   inset: 0;
-  z-index: 5;
+  z-index: 1;
   overflow: hidden;
   pointer-events: none;
 }
@@ -19,15 +19,13 @@
     radial-gradient(ellipse at 14% 82%, rgba(20, 72, 54, 0.42), transparent 44%),
     radial-gradient(ellipse at 82% 18%, rgba(16, 55, 42, 0.5), transparent 42%),
     radial-gradient(ellipse at 52% 54%, rgba(8, 24, 19, 0.45), transparent 56%);
-  filter: blur(28px);
   animation: smokeDrift 28s ease-in-out infinite alternate;
 }
 
 .stack {
   position: absolute;
   inset: 0;
-  isolation: isolate;
-  background: #000;
+  background: transparent;
   -webkit-mask-image: radial-gradient(
     circle at var(--cx) var(--cy),
     transparent calc(var(--r) - var(--f)),
@@ -55,7 +53,8 @@
 .spirit {
   z-index: 1;
   mix-blend-mode: screen;
-  transition: opacity 100ms linear;
+  opacity: 0;
+  transition: opacity 400ms ease;
 }
 
 .ring {
@@ -69,7 +68,6 @@
     rgba(46, 158, 123, 0.3) var(--r),
     transparent calc(var(--r) + var(--f))
   );
-  will-change: opacity;
 }
 
 @keyframes smokeDrift {

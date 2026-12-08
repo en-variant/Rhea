@@ -212,7 +212,13 @@ void main() {
       0.1 + (1.0 - life) * 0.1
     ) * uSpeed * (1.0 + uBurst * 3.0);
     vec3 away = normalize(position - uBurstOrigin + vec3(1e-3));
-    position += (away * 18.0 + uCameraDirection * 8.0)
+    float particleSeed = fract(sin(dot(uv, vec2(12.9898, 78.233))) * 43758.5453);
+    vec3 randomDirection = normalize(vec3(
+      sin(particleSeed * 91.7),
+      cos(particleSeed * 173.3),
+      sin(particleSeed * 251.9)
+    ));
+    position += (away * 40.0 + randomDirection * 30.0 + uCameraDirection * 8.0)
       * uBurst * uBurst * uSpeed;
   }
 
@@ -289,6 +295,7 @@ uniform vec3 uColor2;
 uniform vec3 uFogColor;
 uniform float uFogDensity;
 uniform float uShadowDarkness;
+uniform float uBurst;
 varying float vLife;
 varying float vFogDepth;
 
@@ -307,7 +314,7 @@ void main() {
     -uFogDensity * uFogDensity * vFogDepth * vFogDepth
   );
   outgoingLight = mix(outgoingLight, uFogColor, fogFactor);
-  gl_FragColor = vec4(outgoingLight, 1.0);
+  gl_FragColor = vec4(outgoingLight, 1.0 - smoothstep(0.65, 1.0, uBurst));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -394,15 +401,16 @@ void main() {
     fbm(p * 1.5 + vec2(5.2, 1.3) - time)
   );
   float field = fbm(p * 1.3 + 2.0 * warp + vec2(time * 1.6, -time));
-  float edge = smoothstep(0.18, 0.95, length(p * vec2(0.85, 1.05)));
-  float smoke = smoothstep(0.30, 0.90, field) * edge;
-  vec3 color = vec3(0.012, 0.07, 0.05) * smoke * 1.8;
+  float edge = 1.0 - smoothstep(0.42, 0.95, length(p * vec2(0.85, 1.05)));
+  float smoke = smoothstep(0.26, 0.74, field) * (0.65 + edge * 0.35);
   float cursorDistance = length((vUv - uCursor) * vec2(aspect, 1.0));
-  color += vec3(0.05, 0.22, 0.16)
-    * exp(-cursorDistance * 3.2)
+  float cursorGlow = exp(-cursorDistance * 2.9)
     * (0.35 + 0.65 * field)
-    * 0.45;
-  gl_FragColor = vec4(color, 1.0);
+    * 0.5;
+  vec3 color = vec3(0.09, 0.3, 0.21) * smoke
+    + vec3(0.16, 0.46, 0.32) * cursorGlow;
+  float alpha = clamp(smoke * 0.44 + cursorGlow * 0.62, 0.0, 0.58);
+  gl_FragColor = vec4(color, alpha);
   #include <colorspace_fragment>
 }
 `;
@@ -413,12 +421,12 @@ uniform vec2 uDelta;
 varying vec2 vUv;
 
 void main() {
-  vec3 color = texture2D(uTexture, vUv).rgb * 0.227027;
-  color += texture2D(uTexture, vUv + uDelta * 1.384615).rgb * 0.316216;
-  color += texture2D(uTexture, vUv - uDelta * 1.384615).rgb * 0.316216;
-  color += texture2D(uTexture, vUv + uDelta * 3.230769).rgb * 0.070270;
-  color += texture2D(uTexture, vUv - uDelta * 3.230769).rgb * 0.070270;
-  gl_FragColor = vec4(color, 1.0);
+  vec4 color = texture2D(uTexture, vUv) * 0.227027;
+  color += texture2D(uTexture, vUv + uDelta * 1.384615) * 0.316216;
+  color += texture2D(uTexture, vUv - uDelta * 1.384615) * 0.316216;
+  color += texture2D(uTexture, vUv + uDelta * 3.230769) * 0.070270;
+  color += texture2D(uTexture, vUv - uDelta * 3.230769) * 0.070270;
+  gl_FragColor = color;
 }
 `;
 
@@ -429,10 +437,12 @@ uniform float uAmount;
 varying vec2 vUv;
 
 void main() {
-  vec3 base = texture2D(uScene, vUv).rgb;
-  vec3 bloom = texture2D(uBloom, vUv).rgb;
-  vec3 screenBlend = 1.0 - (1.0 - base) * (1.0 - bloom);
-  gl_FragColor = vec4(mix(base, screenBlend, uAmount), 1.0);
+  vec4 scene = texture2D(uScene, vUv);
+  vec4 bloom = texture2D(uBloom, vUv);
+  vec3 base = scene.rgb;
+  vec3 screenBlend = 1.0 - (1.0 - base) * (1.0 - bloom.rgb);
+  float alpha = max(scene.a, min(1.0, bloom.a * uAmount));
+  gl_FragColor = vec4(mix(base, screenBlend, uAmount), alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }

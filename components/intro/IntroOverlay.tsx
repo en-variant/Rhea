@@ -4,7 +4,7 @@ import { startTransition, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import styles from './IntroOverlay.module.css';
 
-const EXIT_MS = 1700;
+const EXIT_MS = 1500;
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 const segment = (time: number, start: number, end: number) =>
   clamp01((time - start) / (end - start));
@@ -45,12 +45,46 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
     if (pathname === '/') {
       exitingRef.current = false;
       pushedRef.current = false;
-      pointerRef.current = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+      const startButton = document.querySelector<HTMLButtonElement>(
+        '.intro-content button',
+      );
+      if (startButton) {
+        const bounds = startButton.getBoundingClientRect();
+        pointerRef.current = {
+          x: bounds.left + bounds.width / 2,
+          y: bounds.top + bounds.height / 2,
+        };
+      } else {
+        pointerRef.current = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+      }
     }
   }, [pathname]);
 
   useEffect(() => {
-    if (pathname === '/') router.prefetch('/choose');
+    if (pathname !== '/') return;
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (
+        callback: IdleRequestCallback,
+        options?: IdleRequestOptions,
+      ) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    let handle = 0;
+    let idleScheduled = false;
+    const prefetch = () => router.prefetch('/choose');
+    const frame = window.requestAnimationFrame(() => {
+      if (typeof idleWindow.requestIdleCallback === 'function') {
+        idleScheduled = true;
+        handle = idleWindow.requestIdleCallback(prefetch, { timeout: 800 });
+      } else {
+        handle = window.setTimeout(prefetch, 80);
+      }
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      if (idleScheduled) idleWindow.cancelIdleCallback?.(handle);
+      else if (handle) window.clearTimeout(handle);
+    };
   }, [pathname, router]);
 
   useEffect(() => {
@@ -59,6 +93,16 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
     let cancelled = false;
     let loading = true;
     let raf = 0;
+    let idleHandle = 0;
+    let idleScheduled = false;
+    let fadeFrame = 0;
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (
+        callback: IdleRequestCallback,
+        options?: IdleRequestOptions,
+      ) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const overlay = overlayRef.current;
     const stack = stackRef.current;
@@ -67,11 +111,9 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
     let bodyScrollLocked = true;
     document.body.style.overflow = 'hidden';
     let queuedExit: ExitRequest | null = null;
-
     const pushPage = () => {
       if (pushedRef.current) return;
       pushedRef.current = true;
-      spiritRef.current?.stop();
       if (bodyScrollLocked) {
         document.body.style.overflow = previousBodyOverflow;
         bodyScrollLocked = false;
@@ -82,7 +124,7 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
     const beginExit = (target: string | null) => {
       const currentSpirit = spiritRef.current;
       const fullEffect = currentSpirit?.mode === 'full';
-      const duration = reducedMotion ? 300 : fullEffect ? EXIT_MS : 400;
+      const duration = reducedMotion ? 300 : EXIT_MS;
       const hasWipe = fullEffect && !reducedMotion;
       const { x, y } = pointerRef.current;
       const width = window.innerWidth;
@@ -96,12 +138,13 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
       exitingRef.current = true;
       currentSpirit?.setOrigin(x, y);
       document.documentElement.classList.add('intro-exiting');
+      if (ring) ring.style.willChange = 'opacity';
       overlay?.style.setProperty('--cx', `${x}px`);
       overlay?.style.setProperty('--cy', `${y}px`);
 
       const tick = (now: number) => {
         const progress = clamp01((now - startedAt) / duration);
-        const burst = hasWipe ? easeInOutCubic(segment(progress, 0, 0.55)) : 0;
+        const burst = hasWipe ? easeInOutCubic(progress) : 0;
         const wipeProgress = hasWipe ? easeInOutCubic(segment(progress, 0.5, 1)) : 0;
         const radius = -40 + (maxRadius + 40) * wipeProgress;
         const feather = Math.max(0, radius * 0.18);
@@ -122,8 +165,12 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
           return;
         }
 
+        currentSpirit?.setBurst(1);
+        currentSpirit?.setCanvasOpacity(0);
         currentSpirit?.dispose();
         spiritRef.current = null;
+        if (overlay) overlay.style.display = 'none';
+        ring?.style.removeProperty('will-change');
         document.documentElement.classList.remove('intro-exiting');
         window.dispatchEvent(
           new CustomEvent('rhea:intro-complete', { detail: { target } }),
@@ -186,34 +233,52 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('rhea:exit-intro', onCustomExit);
 
-    import('./spirit/index.js')
-      .then(({ createSpirit }) => {
-        if (cancelled || !stack) return;
-        const spirit = createSpirit(stack);
-        spiritRef.current = spirit;
-        spirit.start();
-        loading = false;
-        if (queuedExit) {
-          const target = queuedExit.target;
-          queuedExit = null;
-          beginExit(target);
-        }
-      })
-      .catch(() => {
-        if (cancelled) return;
-        spiritRef.current?.dispose();
-        spiritRef.current = null;
-        loading = false;
-        if (stack) {
-          stack.dataset.spiritMode = 'css-smoke';
-          stack.dataset.spiritFallbackReason = 'spirit-module-unavailable';
-        }
-        if (queuedExit) {
-          const target = queuedExit.target;
-          queuedExit = null;
-          beginExit(target);
-        }
-      });
+    const initializeSpirit = () => {
+      if (cancelled) return;
+      import('./spirit/index.js')
+        .then(({ createSpirit }) => {
+          if (cancelled || !stack) return;
+          const spirit = createSpirit(stack);
+          spiritRef.current = spirit;
+          spirit.setOrigin(pointerRef.current.x, pointerRef.current.y);
+          spirit.start();
+          fadeFrame = window.requestAnimationFrame(() => {
+            fadeFrame = 0;
+            if (!cancelled && !exitingRef.current) spirit.setCanvasOpacity(1);
+          });
+          loading = false;
+          if (queuedExit) {
+            const target = queuedExit.target;
+            queuedExit = null;
+            beginExit(target);
+          }
+        })
+        .catch((error: unknown) => {
+          if (cancelled) return;
+          console.error('Unable to load the Spirit intro effect.', error);
+          spiritRef.current?.dispose();
+          spiritRef.current = null;
+          loading = false;
+          if (stack) {
+            stack.dataset.spiritMode = 'css-smoke';
+            stack.dataset.spiritFallbackReason = 'spirit-module-unavailable';
+          }
+          if (queuedExit) {
+            const target = queuedExit.target;
+            queuedExit = null;
+            beginExit(target);
+          }
+        });
+    };
+    raf = window.requestAnimationFrame(() => {
+      raf = 0;
+      if (typeof idleWindow.requestIdleCallback === 'function') {
+        idleScheduled = true;
+        idleHandle = idleWindow.requestIdleCallback(initializeSpirit, { timeout: 500 });
+      } else {
+        idleHandle = window.setTimeout(initializeSpirit, 50);
+      }
+    });
 
     return () => {
       cancelled = true;
@@ -224,8 +289,11 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('rhea:exit-intro', onCustomExit);
       if (bodyScrollLocked) document.body.style.overflow = previousBodyOverflow;
+      if (raf && !exitingRef.current) window.cancelAnimationFrame(raf);
+      if (fadeFrame) window.cancelAnimationFrame(fadeFrame);
+      if (idleScheduled) idleWindow.cancelIdleCallback?.(idleHandle);
+      else if (idleHandle) window.clearTimeout(idleHandle);
       if (!exitingRef.current) {
-        cancelAnimationFrame(raf);
         spiritRef.current?.dispose();
         spiritRef.current = null;
       }
@@ -233,7 +301,12 @@ export default function IntroOverlay({ onComplete }: IntroOverlayProps) {
   }, [onComplete, pathname, router]);
 
   return (
-    <div ref={overlayRef} className={styles.overlay} aria-hidden="true">
+    <div
+      ref={overlayRef}
+      className={styles.overlay}
+      data-testid="intro-overlay"
+      aria-hidden="true"
+    >
       <div ref={stackRef} className={styles.stack}>
         <canvas className={`${styles.canvas} ${styles.smoke} intro-smoke`} />
         <canvas className={`${styles.canvas} ${styles.spirit} intro-spirit`} />

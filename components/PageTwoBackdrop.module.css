@@ -38,13 +38,22 @@
   animation: drift 60s linear infinite;
 }
 
+@media (max-width: 719px) {
+  .wall {
+    top: -8%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    transform: rotateX(12deg) rotateZ(-14deg);
+    animation: none;
+  }
+}
+
 .tile {
   width: 100%;
   aspect-ratio: 1.55;
   border-radius: 10px;
   background-position: center;
   background-size: cover;
-  box-shadow: 0 10px 24px rgb(30 60 40 / 18%);
 }
 
 @keyframes drift {

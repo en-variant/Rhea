@@ -33,24 +33,12 @@ afterEach(() => {
 });
 
 describe('AuthScreen workspace availability', () => {
-  it('defaults to client and blocks freelancer login and registration with a client return action', () => {
+  it('offers client-only sign-in, registration, and demo access', () => {
     render(<AuthScreen onSuccess={() => undefined} />);
 
-    expect(screen.getByRole('button', { name: 'Client' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.queryByRole('button', { name: /Freelancer Demo/ })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Freelancer / Team' }));
-    expect(screen.getByRole('heading', { name: 'Launching Soon' })).toBeInTheDocument();
-    expect(screen.queryByLabelText('Email address')).not.toBeInTheDocument();
-
-    expect(screen.getByRole('heading', { name: 'Launching Soon' })).toBeInTheDocument();
-    expect(screen.queryByLabelText('Your name')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Register' })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
+    expect(screen.queryByRole('button', { name: /Freelancer/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Client Demo/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Email address')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Register' }));
     expect(screen.getByLabelText('Your name')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create & enter' })).toBeInTheDocument();

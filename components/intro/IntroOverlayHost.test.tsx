@@ -11,12 +11,13 @@ vi.mock('next/navigation', () => ({
   usePathname: usePathnameMock,
 }));
 
-vi.mock('./IntroOverlay', () => ({
-  default: ({ onComplete }: { onComplete: () => void }) => (
-    <button type="button" data-testid="intro-overlay" onClick={onComplete}>
-      Continue
-    </button>
-  ),
+vi.mock('next/dynamic', () => ({
+  default: () =>
+    ({ onComplete }: { onComplete: () => void }) => (
+      <button type="button" data-testid="intro-overlay" onClick={onComplete}>
+        Continue
+      </button>
+    ),
 }));
 
 import IntroOverlayHost from './IntroOverlayHost';

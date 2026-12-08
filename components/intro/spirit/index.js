@@ -17,17 +17,34 @@ function releaseRenderer(renderer) {
 }
 
 function createRenderer(canvas, alpha = false, pixelRatioCap = 1.5) {
+  const context = canvas.getContext('webgl2', {
+    alpha,
+    antialias: false,
+    powerPreference: 'high-performance',
+  });
+  if (!context) throw new Error('WebGL 2 is unavailable.');
+
   const renderer = new THREE.WebGLRenderer({
     canvas,
+    context,
     alpha,
     antialias: false,
     powerPreference: 'high-performance',
     premultipliedAlpha: false,
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap));
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  const { width, height } = getCanvasSize(canvas);
+  renderer.setSize(width, height, false);
   renderer.setClearColor(SPIRIT.clearColor, alpha ? 0 : 1);
   return renderer;
+}
+
+function getCanvasSize(canvas) {
+  const bounds = canvas.getBoundingClientRect();
+  return {
+    width: Math.max(1, Math.round(bounds.width || window.innerWidth)),
+    height: Math.max(1, Math.round(bounds.height || window.innerHeight)),
+  };
 }
 
 export function createSpirit(container) {
@@ -112,23 +129,24 @@ export function createSpirit(container) {
   }
 
   function resize() {
-    const width = Math.max(1, window.innerWidth);
-    const height = Math.max(1, window.innerHeight);
     const devicePixelRatio = window.devicePixelRatio || 1;
     if (smokeRenderer) {
+      const { width, height } = getCanvasSize(smokeCanvas);
       smokeRenderer.setPixelRatio(Math.min(devicePixelRatio, 0.75));
       smokeRenderer.setSize(width, height, false);
+      if (smoke) {
+        const size = smokeRenderer.getDrawingBufferSize(new THREE.Vector2());
+        smoke.setSize(size.x, size.y);
+      }
     }
     if (spiritRenderer) {
+      const { width, height } = getCanvasSize(spiritCanvas);
       spiritRenderer.setPixelRatio(Math.min(devicePixelRatio, spiritPixelRatioCap));
       spiritRenderer.setSize(width, height, false);
     }
 
-    if (smokeRenderer && smoke) {
-      const size = smokeRenderer.getDrawingBufferSize(new THREE.Vector2());
-      smoke.setSize(size.x, size.y);
-    }
     if (spiritRenderer && camera && composer && particles) {
+      const { width, height } = getCanvasSize(spiritCanvas);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       const size = spiritRenderer.getDrawingBufferSize(new THREE.Vector2());
@@ -192,7 +210,7 @@ export function createSpirit(container) {
     if (!smokeRenderer || spiritRenderer || state.prefersReducedMotion || disposed) return;
 
     try {
-      spiritRenderer = createRenderer(spiritCanvas, false, spiritPixelRatioCap);
+      spiritRenderer = createRenderer(spiritCanvas, true, spiritPixelRatioCap);
       if (
         !spiritRenderer.capabilities.isWebGL2 ||
         !spiritRenderer.extensions.has('EXT_color_buffer_float')
@@ -211,18 +229,20 @@ export function createSpirit(container) {
       spiritRenderer.shadowMap.enabled = true;
       spiritRenderer.shadowMap.type = THREE.PCFShadowMap;
       scene = new THREE.Scene();
-      scene.background = new THREE.Color(SPIRIT.clearColor);
+      scene.background = null;
       scene.fog = new THREE.FogExp2(SPIRIT.fogColor, SPIRIT.fogDensity);
 
+      const { width, height } = getCanvasSize(spiritCanvas);
       camera = new THREE.PerspectiveCamera(
         SPIRIT.camera.fov,
-        window.innerWidth / window.innerHeight,
+        width / height,
         SPIRIT.camera.near,
         SPIRIT.camera.far,
       );
       camera.position.fromArray(SPIRIT.camera.position);
       camera.lookAt(...SPIRIT.camera.target);
       camera.updateMatrixWorld(true);
+      updatePointer(pointerX, pointerY);
 
       const size = spiritRenderer.getDrawingBufferSize(new THREE.Vector2());
       composer = new EffectComposer(spiritRenderer);
@@ -310,7 +330,7 @@ export function createSpirit(container) {
       if (frameCount < 30) {
         frameCount += 1;
         frameTimeTotal += delta * 1000;
-        if (frameCount === 30 && frameTimeTotal / frameCount > 20) lowerQuality();
+        if (frameCount === 30 && frameTimeTotal / frameCount > 24) lowerQuality();
       }
     } catch (error) {
       running = false;
@@ -366,8 +386,7 @@ export function createSpirit(container) {
     attachListeners();
     if (!smokeRenderer) {
       try {
-        smokeRenderer = createRenderer(smokeCanvas, false, 0.75);
-        smokeRenderer.setClearColor(0x000000, 1);
+        smokeRenderer = createRenderer(smokeCanvas, true, 0.75);
         smoke = new Smoke(smokeRenderer);
         const size = smokeRenderer.getDrawingBufferSize(new THREE.Vector2());
         smoke.setSize(size.x, size.y);
@@ -447,6 +466,10 @@ export function createSpirit(container) {
     composer?.dispose();
     smoke?.dispose();
     lights?.dispose(scene);
+    if (spiritRenderer) {
+      spiritRenderer.setRenderTarget(null);
+      spiritRenderer.clear(true, true, true);
+    }
     releaseRenderer(spiritRenderer);
     releaseRenderer(smokeRenderer);
     scene?.clear();

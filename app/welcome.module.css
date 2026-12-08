@@ -1,15 +1,37 @@
 .root {
   position: relative;
-  z-index: 10;
   display: flex;
   min-height: 100svh;
   flex-direction: column;
-  overflow: hidden;
   color: #eaf7f1;
   background: transparent;
 }
 
+.heroBackground {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  background:
+    radial-gradient(60% 50% at 30% 25%, rgba(46, 125, 96, 0.45), transparent 70%),
+    radial-gradient(50% 45% at 75% 70%, rgba(24, 90, 70, 0.5), transparent 70%),
+    #06241d;
+  pointer-events: none;
+}
+
+.heroBackground::after {
+  position: absolute;
+  inset: -12%;
+  content: '';
+  background:
+    radial-gradient(ellipse at 18% 72%, rgba(72, 143, 111, 0.2), transparent 44%),
+    radial-gradient(ellipse at 76% 28%, rgba(35, 112, 84, 0.25), transparent 48%);
+  animation: heroBackgroundDrift 36s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
 .hero {
+  position: relative;
+  z-index: 3;
   display: flex;
   width: min(100% - 2rem, 1060px);
   flex: 1;
@@ -63,6 +85,12 @@
   color: #a7e8ce;
 }
 
+.hero h1 svg {
+  width: min(370px, 82vw);
+  height: auto;
+  margin-inline: auto;
+}
+
 .description {
   max-width: 38rem;
   margin: 1.7rem 0 0;
@@ -73,6 +101,8 @@
 
 .primaryAction,
 .scrollHint {
+  position: relative;
+  z-index: 3;
   border: 0;
   color: inherit;
   font: inherit;
@@ -123,18 +153,72 @@
   animation: hintPulse 2.8s ease-in-out infinite;
 }
 
+.edgeMarks {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  color: rgba(167, 232, 206, 0.4);
+  pointer-events: none;
+}
+
+.edgeMark {
+  position: absolute;
+  width: 0.9rem;
+  height: 0.9rem;
+  animation: edgeMarkDrift 7s ease-in-out infinite alternate;
+}
+
+.edgeMark:nth-child(1) {
+  top: 18%;
+  left: 7%;
+}
+
+.edgeMark:nth-child(2) {
+  top: 32%;
+  right: 8%;
+  animation-delay: -2s;
+}
+
+.edgeMark:nth-child(3) {
+  bottom: 24%;
+  left: 12%;
+  animation-delay: -4s;
+}
+
+.edgeMark:nth-child(4) {
+  right: 14%;
+  bottom: 19%;
+  animation-delay: -1s;
+}
+
 @keyframes welcomeFadeIn {
   from {
     opacity: 0;
-    letter-spacing: 0.02em;
-    filter: blur(10px);
     transform: translateY(12px);
   }
   to {
     opacity: 1;
-    letter-spacing: -0.055em;
-    filter: blur(0);
     transform: translateY(0);
+  }
+}
+
+@keyframes heroBackgroundDrift {
+  from {
+    transform: translate3d(-1.5%, 1%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(1.5%, -1%, 0) scale(1.04);
+  }
+}
+
+@keyframes edgeMarkDrift {
+  from {
+    transform: translate3d(0, -4px, 0);
+    opacity: 0.35;
+  }
+  to {
+    transform: translate3d(3px, 5px, 0);
+    opacity: 0.7;
   }
 }
 
@@ -162,7 +246,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hero h1,
-  .scrollHint {
+  .scrollHint,
+  .heroBackground::after,
+  .edgeMark {
     animation: none;
   }
 

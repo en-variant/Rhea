@@ -117,13 +117,13 @@
         {
           mobileBreakpoint: 900,
           route: null,        // custom [[x,y,z],…] or null
-          smooth: 6,          // scroll smoothing (higher = snappier)
+          smooth: 1.2,        // longer scrub keeps wheel and trackpad input legible
           maxSkew: 6,         // deg lean while scrolling
           maxTilt: 14,        // deg rotateY on off-centre windows
           holdStart: 0.1,
           holdEnd: 0.14,
           threadStart: 0.2,   // share of thread drawn while the section scrolls into view
-          travel: 0.9,        // scroll distance per slide in viewport widths
+          travel: 1.8,        // twice the scroll distance per slide in viewport widths
           threadWidth: 0,     // px; 0 = auto (≈1.3% of viewport height)
           depth: 0.35,        // perspective strength of the thread
           revealLag: 0.012,   // how far behind the thread tip things appear (0..1 of length)
@@ -165,6 +165,7 @@
       this.pointer = { x: 0, y: 0, tx: 0, ty: 0 };
       this.scrollY = window.scrollY;
       this.visible = true;
+      this.hidden = document.hidden;
       this.running = false;
       this.active = false;
       this.destroyed = false;
@@ -180,13 +181,25 @@
         this.pointer.ty = (e.clientY / this.vh - 0.5) * 2;
         this._wake();
       };
+      this._onSkipNavigation = () => {
+        this.scrollY = this.top;
+        this._snap = true;
+        this._wake();
+      };
+      this._onVisibility = () => {
+        this.hidden = document.hidden;
+        if (this.hidden) this._stop();
+        else this._wake();
+      };
       this._measure = this.measure.bind(this);
 
       window.addEventListener("scroll", this._onScroll, { passive: true });
       window.addEventListener("resize", this._measure, { passive: true });
       window.addEventListener("pointermove", this._onPointer, { passive: true });
+      this.root.addEventListener("rhea:rts-skip-navigation", this._onSkipNavigation);
       window.addEventListener("load", this._measure);
       window.addEventListener("pageshow", this._measure);   // back/forward cache safety
+      document.addEventListener("visibilitychange", this._onVisibility);
       this.reduced.addEventListener?.("change", this._measure);
 
       this.io = new IntersectionObserver(
@@ -385,10 +398,21 @@
 
     /* ---------------- loop control ---------------- */
     _wake() {
-      if (this.destroyed || !this.active || !this.visible || this.running) return;
+      if (this.destroyed || !this.active || !this.visible || this.hidden || this.running) return;
       this.running = true;
+      this._setWillChange(true);
       this.last = performance.now();
       this.raf = requestAnimationFrame(this._loop);
+    }
+    _setWillChange(active) {
+      const value = active ? "transform, opacity" : "";
+      this.track.style.willChange = value;
+      this.slides.forEach((slide) => { slide.style.willChange = value; });
+      this.windows.forEach((window) => {
+        window.el.style.willChange = value;
+        if (window.media) window.media.style.willChange = active ? "transform" : "";
+        window.sheen.style.willChange = active ? "transform" : "";
+      });
     }
     _stop() { this.running = false; cancelAnimationFrame(this.raf); }
     _loop(t) {
@@ -398,16 +422,16 @@
       const dt = performance.now() - t0;
       this.stats.frames++; this.stats.ms += dt; this.stats.max = Math.max(this.stats.max, dt);
       if (busy) this.raf = requestAnimationFrame(this._loop);
-      else this.running = false;               // sleep until next scroll / pointer / resize
+      else {
+        this.running = false;
+        this._setWillChange(false);
+      }
     }
 
     _targets() {
       const range = this.rootHeight - this.vh;
       const raw = range > 0 ? clamp((this.scrollY - this.top) / range, 0, 1) : 0;
-      const enter = clamp((this.vh - (this.top - this.scrollY)) / this.vh, 0, 1);
-      const { threadStart, holdEnd } = this.opts;
-      const done = clamp(raw / (1 - holdEnd * 0.6), 0, 1);
-      return { raw, drawRaw: enter * threadStart + done * (1 - threadStart) };
+      return { raw, drawRaw: raw };
     }
 
     _tick(now) {
@@ -417,8 +441,9 @@
       const prev = this.p;
       if (this._snap) { this.p = raw; this.draw = drawRaw; this.v = 0; this._snap = false; this._snapWin = true; }
       else {
-        this.p = damp(this.p, raw, this.opts.smooth, dt);
-        this.draw = damp(this.draw, drawRaw, this.opts.smooth, dt);
+        const progressDelta = (raw - this.p) * (1 - Math.exp(-this.opts.smooth * dt));
+        this.p += clamp(progressDelta, -1.1 * dt, 1.1 * dt);
+        this.draw = this.p;
         this.v = damp(this.v, (this.p - prev) / dt, 10, dt);
       }
       this.pointer.x = damp(this.pointer.x, this.pointer.tx, 4, dt);
@@ -446,6 +471,13 @@
       const t = clamp((this.p - holdStart) / (1 - holdStart - holdEnd), 0, 1);
       const s = easeInOut(t);
       const slidePos = s * (n - 1);
+      const storyProgress = Math.min(2, Math.floor(slidePos * 3));
+      if (storyProgress !== this.storyProgress) {
+        this.storyProgress = storyProgress;
+        this.root.dispatchEvent(new CustomEvent("rhea:rts-progress", {
+          detail: { storyIndex: storyProgress },
+        }));
+      }
       this.slidePos = slidePos;
       this.camX = slidePos * this.vw + this.vw / 2;
       this.track.style.transform = `translate3d(${(-slidePos * this.vw).toFixed(2)}px,0,0)`;
@@ -464,13 +496,17 @@
 
       // text / cards reveal when the tip has passed them
       for (const it of this.items) {
-        const on = it.on ? drawn >= it.L - hyst : drawn >= it.L;
+        const keepFirstSlideVisible =
+          this.p < this.opts.threadStart && this.slides[0].contains(it.el);
+        const on = keepFirstSlideVisible || (it.on ? drawn >= it.L - hyst : drawn >= it.L);
         if (on !== it.on) { it.on = on; it.el.classList.toggle("is-in", on); }
       }
 
       let busy = false;
       for (const w of this.windows) {
-        const target = (w.on ? drawn >= w.L - hyst : drawn >= w.L) ? 1 : 0;
+        const keepFirstWindowVisible =
+          this.p < this.opts.threadStart && w.slide === 0;
+        const target = keepFirstWindowVisible || (w.on ? drawn >= w.L - hyst : drawn >= w.L) ? 1 : 0;
         w.on = target === 1;
         w.rv = this._snapWin ? target : damp(w.rv, target, 5, dt);
         if (Math.abs(w.rv - target) > 2e-3) busy = true; else w.rv = target;
@@ -534,66 +570,15 @@
       const tipI = idx + 1;
       const j = Math.min(idx + 1, N - 1);
       proj(tipI, lerp(X[idx], X[j], f), lerp(Y[idx], Y[j], f), lerp(Z[idx], Z[j], f));
-      const last = tipI;                                  // points 0..last
-
-      const baseW = this.opts.threadWidth || clamp(vh * 0.013, 7, 15);
-      const M = 70;
-      const vis = (i) => SX[i] > -M && SX[i] < vw + M;
-
-      // group visible runs by quantised width (=> few strokes, crisp joins)
-      const gA = [], gB = [], gW = [], gS = [];
-      let cur = -1, curQ = -1;
-      for (let i = 0; i < last; i++) {
-        if (!vis(i) && !vis(i + 1)) { cur = -1; continue; }
-        const s = (SS[i] + SS[i + 1]) * 0.5;
-        const w = baseW * s;
-        const q = Math.round(w / 0.8);
-        if (cur === -1 || q !== curQ) {
-          gA.push(i); gB.push(i + 1); gW.push(w); gS.push(s);
-          cur = gA.length - 1; curQ = q;
-        } else gB[cur] = i + 1;
-      }
-      if (!gA.length) return;
-
-      ctx.lineCap = "round"; ctx.lineJoin = "round";
-
-      // soft contact shadow (one stroke, no alpha overlaps)
-      let avgW = 0; for (const w of gW) avgW += w; avgW /= gW.length;
+      const last = tipI;
       ctx.beginPath();
-      for (let g = 0; g < gA.length; g++) {
-        ctx.moveTo(SX[gA[g]] + avgW * 0.35, SY[gA[g]] + avgW * 0.95);
-        for (let i = gA[g] + 1; i <= gB[g]; i++) ctx.lineTo(SX[i] + avgW * 0.35, SY[i] + avgW * 0.95);
-      }
-      ctx.strokeStyle = "rgba(20,45,32,.08)";
-      ctx.lineWidth = avgW * 1.5;
+      ctx.moveTo(SX[0], SY[0]);
+      for (let i = 1; i <= last; i++) ctx.lineTo(SX[i], SY[i]);
+      ctx.strokeStyle = rgb(this.cBase);
+      ctx.lineWidth = this.opts.threadWidth || clamp(vh * 0.012, 6, 12);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
       ctx.stroke();
-
-      // 3 opaque passes => rounded "tube" look: edge, body, highlight
-      const passes = [[0, 1.0, 0, 0], [1, 0.74, 0, 0], [2, 0.2, -0.17, -0.22]];
-      for (const [kind, wk, ox, oy] of passes) {
-        for (let g = 0; g < gA.length; g++) {
-          const w = gW[g];
-          const fade = clamp((1 - gS[g]) * 1.1, 0, 0.3);
-          ctx.beginPath();
-          ctx.moveTo(SX[gA[g]] + ox * w, SY[gA[g]] + oy * w);
-          for (let i = gA[g] + 1; i <= gB[g]; i++) ctx.lineTo(SX[i] + ox * w, SY[i] + oy * w);
-          ctx.strokeStyle = this._color(kind, fade);
-          ctx.lineWidth = w * wk;
-          ctx.stroke();
-        }
-      }
-
-      // glowing bead at the tip
-      if (vis(last)) {
-        const r = baseW * SS[last];
-        const g = ctx.createRadialGradient(SX[last], SY[last], 0, SX[last], SY[last], r * 3.2);
-        g.addColorStop(0, "rgba(255,255,255,.95)");
-        g.addColorStop(0.18, rgb(this.cHi));
-        g.addColorStop(0.35, rgb(this.cBase));
-        g.addColorStop(1, "rgba(217,101,74,0)");
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(SX[last], SY[last], r * 3.2, 0, Math.PI * 2); ctx.fill();
-      }
     }
 
     destroy() {
@@ -603,13 +588,16 @@
       window.removeEventListener("scroll", this._onScroll);
       window.removeEventListener("resize", this._measure);
       window.removeEventListener("pointermove", this._onPointer);
+      this.root.removeEventListener("rhea:rts-skip-navigation", this._onSkipNavigation);
       window.removeEventListener("load", this._measure);
       window.removeEventListener("pageshow", this._measure);
+      document.removeEventListener("visibilitychange", this._onVisibility);
       this.reduced.removeEventListener?.("change", this._measure);
       this.io?.disconnect(); this.ro?.disconnect(); this._sio?.disconnect();
       this.canvas.remove();
       this.track.style.width = "";
       this.track.style.transform = "";
+      this._setWillChange(false);
       this.slides.forEach((slide) => {
         slide.style.width = "";
         slide.style.transform = "";

@@ -11,7 +11,7 @@ const LoginSchema = z.object({
   email: z.string().trim().email('Please enter a valid email address.'),
   password: z.string().min(6, 'Password must be at least 6 characters.'),
   name: z.string().trim().max(80).optional(),
-  role: z.enum(['client', 'freelancer']).optional(),
+  role: z.literal('client').optional(),
 });
 
 export async function POST(request: Request) {
@@ -26,19 +26,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const { email, name, role } = parsed.data;
-    if (role === 'freelancer') {
-      return NextResponse.json(
-        { error: 'Landing Soon. Freelancer sign-in and sign-up are not available yet.' },
-        { status: 403 }
-      );
-    }
-
+    const { email, name } = parsed.data;
     const normalizedEmail = email.toLowerCase();
     const user: AuthUser = {
       email: normalizedEmail,
       name: deriveDisplayName(normalizedEmail, name),
-      role: role ?? 'client',
+      role: 'client',
     };
 
     const token = createSessionToken(user);

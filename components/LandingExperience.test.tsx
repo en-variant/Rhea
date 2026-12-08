@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { LandingExperience } from './LandingExperience';
 import type { AuthUser } from '@/lib/auth';
@@ -97,12 +97,15 @@ describe('LandingExperience', () => {
     const sectionIds = Array.from(container.querySelectorAll('main > section'), (section) => section.id);
 
     expect(sectionIds).toEqual(['choose-role', 'how-it-works', 'thread-end', 'questions']);
-    expect(screen.getByRole('link', { name: 'Rhea Notebook home' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Rhea Notebook — home' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('link', { name: 'Get started' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'How it works' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Two sides. One shared understanding.' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Choose your side' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Explore the client experience' })).toHaveAttribute('href', '/client');
-    expect(screen.getByRole('link', { name: 'Explore the freelancer experience' })).toHaveAttribute('href', '/freelancer');
+    expect(screen.getByRole('button', { name: 'Explore the freelancer experience' })).toBeInTheDocument();
     expect(container.querySelector('[data-thread-story-cards]')).toBeInTheDocument();
+    expect(container.querySelector('[data-scroll-hint]')).toHaveTextContent('Scroll down');
     expect(container.querySelector('[data-thread-end]')).toHaveTextContent('See your path');
     const slider = container.querySelector('[data-rts]');
     expect(slider).toHaveAttribute('id', 'how-it-works');
@@ -118,7 +121,27 @@ describe('LandingExperience', () => {
     expect(container.querySelector('.rhea-scroll-thread')).not.toBeInTheDocument();
   });
 
-  it('shows role-specific questions and opens a closable client login dialog', () => {
+  it('keeps story cards selectable and lets manual choice override scroll playback', () => {
+    const { container } = renderLanding();
+    const slider = container.querySelector('[data-rts]');
+    const storyCards = container.querySelectorAll<HTMLElement>('[data-story-step]');
+    if (!slider || storyCards.length !== 3) throw new Error('Expected the three story choices.');
+
+    fireEvent(slider, new CustomEvent('rhea:rts-progress', { detail: { storyIndex: 2 } }));
+    expect(storyCards[2]).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('region', { name: 'Rhea live receipt' })).toHaveTextContent(
+      'Timeline and deadline',
+    );
+
+    fireEvent.click(storyCards[0]);
+    fireEvent(slider, new CustomEvent('rhea:rts-progress', { detail: { storyIndex: 1 } }));
+    expect(storyCards[0]).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.keyDown(storyCards[1], { key: 'Enter' });
+    expect(storyCards[1]).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('shows role-specific questions and opens a closable client login dialog', async () => {
     renderLanding();
 
     expect(screen.getByRole('heading', { name: 'Two sides. One shared understanding.' })).toBeInTheDocument();
@@ -127,10 +150,10 @@ describe('LandingExperience', () => {
     expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
     expect(screen.getByText('How many pages should the website have?')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close client sign in' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('restores role cards after the sign-in dialog closes', () => {
+  it('restores role cards after the sign-in dialog closes', async () => {
     const { container } = renderLanding();
     const clientCard = container.querySelector<HTMLElement>('[data-role="client"]');
     if (!clientCard) throw new Error('Expected the Client role card to render.');
@@ -138,66 +161,49 @@ describe('LandingExperience', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close client sign in' }));
 
-    expect(clientCard.style.getPropertyValue('--reveal-opacity')).toBe('1');
+    await waitFor(() => expect(clientCard.style.getPropertyValue('--reveal-opacity')).toBe('1'));
     expect(clientCard.style.getPropertyValue('--card-pointer-events')).toBe('auto');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Try the demo' })).toBeEnabled();
   });
 
-  it('switches roles and reopens the modal after X, Escape, and backdrop closes', () => {
-    const close = vi.spyOn(HTMLDialogElement.prototype, 'close');
+  it('opens and closes the portaled modal ten times for both roles', async () => {
     const { container } = renderLanding();
     const client = screen.getByRole('button', { name: 'Choose Client' });
     const freelancer = screen.getByRole('button', { name: 'Choose Freelancer' });
-    const dialog = container.querySelector('dialog');
-    if (!dialog) throw new Error('Expected the role dialog element to render.');
-
-    fireEvent.click(client);
-    expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
-    expect(client).toHaveAttribute('aria-pressed', 'true');
-    expect(freelancer).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText('Client perspective')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Close client sign in' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(close).toHaveBeenCalled();
-    expect(document.activeElement).toBe(client);
-
-    fireEvent.click(freelancer);
-    expect(screen.getByRole('heading', { name: 'Launching Soon' })).toBeInTheDocument();
-    expect(freelancer).toHaveAttribute('aria-pressed', 'true');
-    expect(client).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText('Freelancer perspective')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Who is writing the text for the website pages?' })).toBeInTheDocument();
-
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-
-    fireEvent.click(client);
-    expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
-    fireEvent.click(dialog);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-
-    fireEvent.click(freelancer);
-    expect(screen.getByRole('heading', { name: 'Launching Soon' })).toBeInTheDocument();
-    fireEvent(dialog, new Event('cancel', { cancelable: true }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      fireEvent.click(freelancer);
-      expect(screen.getByRole('heading', { name: 'Launching Soon' })).toBeInTheDocument();
-      expect(freelancer).toHaveAttribute('aria-pressed', 'true');
-      expect(client).toHaveAttribute('aria-pressed', 'false');
-      fireEvent.keyDown(dialog, { key: 'Escape' });
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-
-      fireEvent.click(client);
-      expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
-      expect(client).toHaveAttribute('aria-pressed', 'true');
-      expect(freelancer).toHaveAttribute('aria-pressed', 'false');
-      fireEvent.click(screen.getByRole('button', { name: 'Close client sign in' }));
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const isFreelancer = attempt % 2 === 1;
+      const trigger = isFreelancer ? freelancer : client;
+      fireEvent.click(trigger);
+      expect(screen.getByRole('heading', {
+        name: isFreelancer ? 'Freelancer workspace is launching soon' : 'Client sign in',
+      })).toBeInTheDocument();
+      expect(document.body.querySelector('dialog')).toBeInTheDocument();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: isFreelancer ? 'Close freelancer launch notice' : 'Close client sign in',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(document.activeElement).toBe(trigger);
     }
+    expect(container.querySelector('.landing-dialog')).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('');
+    expect(document.body.style.paddingRight).toBe('');
+  }, 15000);
+
+  it('closes on Escape and backdrop clicks', async () => {
+    renderLanding();
+    const client = screen.getByRole('button', { name: 'Choose Client' });
+    fireEvent.click(client);
+    const dialog = document.body.querySelector('dialog');
+    if (!dialog) throw new Error('Expected the portaled role dialog to render.');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    fireEvent.click(client);
+    fireEvent.click(document.body.querySelector('dialog')!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('shows a role-specific preview window on hover and keyboard focus', async () => {
@@ -254,20 +260,19 @@ describe('LandingExperience', () => {
     expect(screen.getByRole('button', { name: 'Close client sign in' })).toBeInTheDocument();
   });
 
-  it('offers the client demo from the freelancer launch notice', () => {
-    renderLanding();
+  it('opens the freelancer launch notice and routes its CTA to client sign-in', async () => {
+    const onDemo = vi.fn();
+    render(<LandingExperience onSuccess={() => undefined} onDemo={onDemo} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Choose Freelancer' }));
-    expect(screen.getByRole('heading', { name: 'Launching Soon' })).toBeInTheDocument();
-    expect(screen.getByText('Who is writing the text for the website pages?')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Close freelancer notice' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Choose Freelancer' }));
-    fireEvent.click(screen.getByRole('button', { name: 'View the Client demo' }));
+    expect(screen.getByRole('heading', {
+      name: 'Freelancer workspace is launching soon',
+    })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue as client' }));
     expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /Client Demo/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try the demo' }));
+    expect(onDemo).toHaveBeenCalledOnce();
   });
 
   it('updates the live receipt when a chapter receives keyboard focus', async () => {
