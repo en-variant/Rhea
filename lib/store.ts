@@ -36,6 +36,13 @@ export interface DecideUiState {
   deferredTopicIds: string[];
 }
 
+export type AiQuestionStatus = 'idle' | 'loading' | 'ready' | 'failed' | 'disabled';
+export interface AiQuestionsState {
+  status: AiQuestionStatus;
+  questions: Question[];
+  requestHash: string | null;
+}
+
 interface RheaState {
   user: AuthUser | null;
   authChecked: boolean;
@@ -47,8 +54,11 @@ interface RheaState {
   hoveredItemId: string | null;
   editedBriefValues: Record<string, string>;
   rewordedQuestions: Record<string, Question>;
-  aiQuestions: Question[];
-  aiRequestHash: string | null;
+  aiQuestions: AiQuestionsState;
+  aiConsent: 'unset' | 'accepted' | 'declined';
+  aiEnabled: boolean;
+  aiRegeneratedHash: string | null;
+  openedAiQuestionIds: string[];
   questionIndex: number;
   customDrafts: Record<string, string>;
   revision: number;
@@ -72,7 +82,12 @@ interface RheaState {
   setEditedBriefValue: (topicId: string, value: string) => void;
   clearEditedBriefValue: (topicId: string) => void;
   setRewordedQuestion: (itemId: string, question: Question, revision: number) => void;
-  setAiQuestions: (questions: Question[], requestHash: string, revision: number) => void;
+  setAiConsent: (choice: 'accepted' | 'declined') => void;
+  setAiEnabled: (enabled: boolean) => void;
+  startAiQuestions: (requestHash: string, manual?: boolean) => boolean;
+  completeAiQuestions: (requestHash: string, status: AiQuestionStatus, questions?: Question[]) => void;
+  cancelAiQuestions: (requestHash: string) => void;
+  markAiQuestionOpened: (topicId: string) => void;
   setQuestionIndex: (index: number) => void;
   setCustomDraft: (topicId: string, value: string) => void;
   addChangeRequest: (change: ChangeRequest) => void;
@@ -115,9 +130,9 @@ export function hasDraftWork(state: Pick<RheaState, 'answers' | 'editedBriefValu
 function canEdit(state: RheaState) { return hasCurrentAnalysis(state); }
 function openItem(state: RheaState, topicId: string) {
   return state.analysis?.items.find((item) => item.topicId === topicId && item.label !== 'confirmed') ??
-    (state.aiQuestions.some((question) => question.topicId === topicId) ? {
-      id: state.aiQuestions.find((question) => question.topicId === topicId)!.itemId,
-      topicId, topic: state.aiQuestions.find((question) => question.topicId === topicId)!.topicId,
+    (state.aiQuestions.questions.some((question) => question.topicId === topicId) ? {
+      id: state.aiQuestions.questions.find((question) => question.topicId === topicId)!.itemId,
+      topicId, topic: state.aiQuestions.questions.find((question) => question.topicId === topicId)!.topic ?? state.aiQuestions.questions.find((question) => question.topicId === topicId)!.topicId,
       label: 'missing' as const, reason: 'AI generated follow-up question.', priority: 2 as const, blocksWork: false,
     } : undefined);
 }
@@ -133,8 +148,11 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
   hoveredItemId: null,
   editedBriefValues: {},
   rewordedQuestions: {},
-  aiQuestions: [],
-  aiRequestHash: null,
+  aiQuestions: { status: 'idle', questions: [], requestHash: null },
+  aiConsent: 'unset',
+  aiEnabled: false,
+  aiRegeneratedHash: null,
+  openedAiQuestionIds: [],
   questionIndex: 0,
   customDrafts: {},
   revision: 0,
@@ -147,11 +165,12 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
   rate: null,
 
   setUser: (user) => set((state) => {
-    if (!user || !state.user || user.email !== state.user.email || user.role !== state.user.role) {
+    if (user && !state.user) return { user };
+    if (user && state.user?.email === user.email && state.user.role === user.role) return { user };
+    {
       return { ...state, user, text: '', projectType: 'website', analysis: null, answers: [], currentStep: 1, hoveredItemId: null,
-        editedBriefValues: {}, rewordedQuestions: {}, aiQuestions: [], aiRequestHash: null, questionIndex: 0, customDrafts: {}, revision: state.revision + 1 };
+        editedBriefValues: {}, rewordedQuestions: {}, aiQuestions: { status: 'idle', questions: [], requestHash: null }, aiConsent: 'unset', aiEnabled: false, aiRegeneratedHash: null, openedAiQuestionIds: [], questionIndex: 0, customDrafts: {}, revision: state.revision + 1 };
     }
-    return { user };
   }),
   setAuthChecked: (authChecked) => set({ authChecked }),
   setText: (text) => set((s) => s.text === text ? s : { text, currentStep: 1, revision: s.revision + 1 }),
@@ -170,8 +189,7 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
       hoveredItemId: null,
       editedBriefValues: {},
       rewordedQuestions: {},
-      aiQuestions: [],
-      aiRequestHash: null,
+      openedAiQuestionIds: [],
       activeTopicId: null,
       previewOption: null,
       currentStep: 2,
@@ -187,6 +205,9 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     set((state) => {
       const item = openItem(state, answer.topicId);
       if (!canEdit(state) || !item || item.id !== answer.itemId || !answer.value.trim()) return state;
+      const aiQuestion = state.aiQuestions.questions.find((question) => question.topicId === answer.topicId);
+      if (aiQuestion && (answer.origin !== 'ai' || answer.status !== 'confirmed' || !answer.snapshot || answer.snapshot.quote !== aiQuestion.basis?.quote)) return state;
+      if (answer.origin === 'ai' && (!aiQuestion || answer.status !== 'confirmed' || !answer.snapshot || answer.choice === 'suggested')) return state;
       if (state.answers.some((a) => a.topicId === answer.topicId && a.status === 'confirmed') && answer.status === 'suggested') return state;
       const filtered = state.answers.filter((a) => a.topicId !== answer.topicId);
       return { answers: [...filtered, answer] };
@@ -204,11 +225,34 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     if (!base || !validRewordedText(question.text)) return state;
     return { rewordedQuestions: { ...state.rewordedQuestions, [itemId]: { ...base, text: question.text } } };
   }),
-  setAiQuestions: (questions, requestHash, revision) => set((state) => {
-    if (!canEdit(state) || state.currentStep !== 3 || state.revision !== revision || state.aiRequestHash === requestHash) return state;
-    if (questions.some((question) => question.origin !== 'ai' || !question.itemId.startsWith('ai-') || question.options.length !== 2)) return state;
-    return { aiQuestions: questions, aiRequestHash: requestHash };
+  setAiConsent: (choice) => set({ aiConsent: choice, aiEnabled: choice === 'accepted' }),
+  setAiEnabled: (enabled) => set((state) => state.aiConsent !== 'accepted' && enabled ? state : { aiEnabled: enabled }),
+  startAiQuestions: (requestHash, manual = false) => {
+    const state = get();
+    if (!state.analysis || state.aiConsent !== 'accepted' || !state.aiEnabled) return false;
+    const sameHash = state.aiQuestions.requestHash === requestHash;
+    if (manual && state.aiRegeneratedHash === requestHash) return false;
+    if (sameHash && state.aiQuestions.status === 'loading') return false;
+    if (!manual && sameHash && (state.aiQuestions.status === 'ready' || state.aiQuestions.status === 'disabled')) return false;
+    if (!manual && sameHash && state.aiQuestions.status === 'failed') return false;
+    set({
+      aiQuestions: { status: 'loading', questions: [], requestHash },
+      openedAiQuestionIds: sameHash ? state.openedAiQuestionIds : [],
+      ...(manual ? { aiRegeneratedHash: requestHash } : {}),
+    });
+    return true;
+  },
+  completeAiQuestions: (requestHash, status, questions = []) => set((state) => {
+    if (state.aiQuestions.requestHash !== requestHash || state.aiQuestions.status !== 'loading') return state;
+    const safeQuestions = status === 'ready' ? questions.filter((question) =>
+      question.origin === 'ai' && question.itemId.startsWith('ai-') && question.options.length === 2
+    ) : [];
+    return { aiQuestions: { status, questions: safeQuestions, requestHash } };
   }),
+  cancelAiQuestions: (requestHash) => set((state) => state.aiQuestions.requestHash !== requestHash || state.aiQuestions.status !== 'loading'
+    ? state : { aiQuestions: { status: 'idle', questions: [], requestHash } }),
+  markAiQuestionOpened: (topicId) => set((state) => state.openedAiQuestionIds.includes(topicId)
+    ? state : { openedAiQuestionIds: [...state.openedAiQuestionIds, topicId] }),
   setQuestionIndex: (questionIndex) => set((state) => { const count = state.analysis?.items.filter((i) => i.label !== 'confirmed').length ?? 0; return !canEdit(state) || !Number.isInteger(questionIndex) || questionIndex < 0 || questionIndex >= count ? state : { questionIndex }; }),
   setCustomDraft: (topicId, value) => set((state) => !canEdit(state) || !openItem(state, topicId) ? state : { customDrafts: { ...state.customDrafts, [topicId]: value } }),
 
@@ -384,8 +428,9 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
       hoveredItemId: null,
       editedBriefValues: {},
       rewordedQuestions: {},
-      aiQuestions: [],
-      aiRequestHash: null,
+      aiQuestions: { status: 'idle', questions: [], requestHash: null },
+      openedAiQuestionIds: [],
+      aiRegeneratedHash: null,
       questionIndex: 0,
       customDrafts: {},
       revision: state.revision + 1,
@@ -407,6 +452,15 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     currentStep: state.currentStep,
     changeRequests: state.changeRequests,
     boardLog: state.boardLog,
+    aiConsent: state.aiConsent,
+    aiEnabled: state.aiEnabled,
+    aiRegeneratedHash: state.aiRegeneratedHash,
+    openedAiQuestionIds: state.openedAiQuestionIds,
+    aiQuestions: {
+      status: state.aiQuestions.status === 'loading' ? 'failed' : state.aiQuestions.status,
+      requestHash: state.aiQuestions.requestHash,
+      questions: state.aiQuestions.status === 'ready' ? state.aiQuestions.questions : [],
+    },
     ui: {
       stageWidthPercent: state.ui.stageWidthPercent,
       stageDismissed: state.ui.stageDismissed,
@@ -419,6 +473,9 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     return {
       ...currentState,
       ...persisted,
+      aiQuestions: persisted.aiQuestions
+        ? { ...persisted.aiQuestions, status: persisted.aiQuestions.status === 'loading' ? 'failed' : persisted.aiQuestions.status }
+        : currentState.aiQuestions,
       ui: { ...currentState.ui, ...persisted.ui, stageOpen: false },
     };
   },

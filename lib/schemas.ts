@@ -42,6 +42,7 @@ export interface ChecklistOption {
   work: string;
   cost: string;
   preview?: OptionPreview;
+  reference?: OptionReference;
   process?: {
     adds?: string[];
     owner?: 'client' | 'freelancer' | 'both';
@@ -52,6 +53,12 @@ export interface ChecklistOption {
   aiDrafted?: boolean;
   hoursVerified: boolean;
 }
+
+export type OptionReference = OptionPreview | {
+  kind: 'process';
+  adds: string[];
+  owner: 'client' | 'freelancer' | 'both';
+} | { kind: 'tradeoff' };
 
 export type ChecklistKind = 'visual' | 'process' | 'tradeoff';
 
@@ -85,6 +92,11 @@ export const ChecklistOptionSchema = z.object({
   work: z.string(),
   cost: z.string(),
   preview: OptionPreviewSchema.optional(),
+  reference: z.union([
+    OptionPreviewSchema,
+    z.strictObject({ kind: z.literal('process'), adds: z.array(z.string().max(30)).max(3), owner: z.enum(['client', 'freelancer', 'both']) }),
+    z.strictObject({ kind: z.literal('tradeoff') }),
+  ]).optional(),
   process: z.object({
     adds: z.array(z.enum(['Brief', 'Content', 'Design', 'Build', 'Review', 'Launch'])).optional(),
     owner: z.enum(['client', 'freelancer', 'both']).optional(),
@@ -119,6 +131,7 @@ export const WebsiteChecklistSchema = z.array(ChecklistTopicSchema);
 export interface Question {
   itemId: string;
   topicId: string;
+  topic?: string;
   text: string;
   whyItMatters: string;
   options: ChecklistOption[];
@@ -134,6 +147,15 @@ export interface Answer {
   value: string;
   status: 'confirmed' | 'suggested'; // 'suggested' never enters the brief as fact
   at: string; // ISO timestamp
+  origin?: 'ai';
+  snapshot?: AnswerSnapshot;
+}
+
+export interface AnswerSnapshot {
+  topic: string;
+  question: string;
+  optionTitle: string;
+  quote: string;
 }
 
 export interface BriefSection {
@@ -142,6 +164,8 @@ export interface BriefSection {
   value: string | null; // null prints 'To be confirmed'
   source: 'client-quote' | 'answer' | 'tbc';
   quote?: Quote;
+  origin?: 'ai';
+  receiptQuote?: string;
 }
 
 export interface Brief {
@@ -168,6 +192,7 @@ export interface BoardLogEntry {
   to: 'confirmed' | 'half' | 'empty';
   source: 'client' | 'custom' | 'accepted-suggestion';
   at: string;
+  origin?: 'ai';
 }
 
 export type BoardState = 'snapped' | 'half' | 'empty';
