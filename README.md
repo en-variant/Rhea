@@ -7,7 +7,8 @@ Rhea is a direct medium between a client and a freelancer built by Team Zenin (C
 - **Rules engine (`lib/engine/`)**: Pure TypeScript (`Intl.Segmenter` with regex fallback) + verified JSON checklists (`data/website.json`, `data/branding.json`, `data/vague.json`). Classification is 100% deterministic; unknown phrasing fails safe to `missing`.
 - **Optional LLM rewording (`app/api/questions/route.ts`, `lib/llm/redact.ts`)**: Emails and phone numbers are redacted before leaving the browser; Claude (`@anthropic-ai/sdk`) only rephrases wording and never adds facts, prices, or consequences. Works cleanly with `ANTHROPIC_API_KEY` omitted.
 - **Auth & UI (`lib/auth.ts`, `app/api/auth/*`, `components/`)**: HMAC-SHA256 signed cookie session auth, Zustand workflow store, editorial notebook design system (Fraunces, DM Sans, JetBrains Mono, Caveat), Lucide icons, Framer Motion, and Three.js ambient & decision-progress visuals.
-- **AI Assistance & Verification**: See [`docs/AI_USE_LOG.md`](docs/AI_USE_LOG.md) and [`tests/requests.json`](tests/requests.json) (30 anonymised labelled requests with 0 wrongly confirmed items).
+- **AI-generated business questions (`app/api/ai/questions/route.ts`)**: With the client's consent, request text is sent to the configured OpenAI-compatible endpoint for the OpenAI Luna 6 deployment. A simple redactor hides email addresses and phone numbers only; names and street addresses are not redacted. The generated questions are suggestions, their effects are general, and the freelancer confirms decisions. See [`docs/AI_USE_LOG.md`](docs/AI_USE_LOG.md), [`docs/ai-review.md`](docs/ai-review.md), and the [privacy notice](/privacy).
+- **AI Assistance & Verification**: See [`tests/requests.json`](tests/requests.json) (30 labelled requests for the deterministic rules engine).
 
 ## Local Setup
 
@@ -26,6 +27,9 @@ Optional `.env.local` (never commit):
 ```env
 ANTHROPIC_API_KEY=sk-ant-...
 ANTHROPIC_MODEL=claude-haiku-5-5
+AI_BASE_URL=
+AI_API_KEY=
+AI_MODEL=Luna 6
 AUTH_SECRET=replace-with-a-random-secret
 ```
 
