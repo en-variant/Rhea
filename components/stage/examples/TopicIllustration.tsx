@@ -7,6 +7,8 @@ import type { ChecklistOption, ChecklistTopic } from '@/lib/schemas';
 import { illustrationFrames, type IllustrationFrame } from '@/lib/preview/illustrations';
 import { BrowserBar, Picture } from './PreviewVisuals';
 import { brandingGraphic } from './BrandingIllustration';
+import { MediaAssetIllustration } from './MediaAssetIllustration';
+import { BudgetIllustration, isWebsiteBudgetOption } from './BudgetIllustration';
 
 const button = 'rounded-md border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-800';
 const surface = 'rounded-lg border border-neutral-200 bg-white p-3';
@@ -129,6 +131,12 @@ function StyleExample({expressive, contentView, onNavigate}: {expressive:boolean
 
 function Graphic({frame,topic,option,editor,setEditor,onNavigate}: {frame: IllustrationFrame;topic: ChecklistTopic;option: ChecklistOption;editor: EditorState;setEditor: (value: EditorState)=>void;onNavigate:()=>void}) {
   const {graphic,items,heading} = frame;
+  if (topic.id === 'media_provider' && (graphic === 'gallery' || graphic === 'layout')) {
+    return <MediaAssetIllustration frame={frame} supplied={option.id === 'A'} />;
+  }
+  if (isWebsiteBudgetOption(topic, option) && graphic === 'layout' && frame.label === 'Scope') {
+    return <BudgetIllustration key={option.id} frame={frame} custom={option.id === 'B'} />;
+  }
   const brand = brandingGraphic(topic, option, frame);
   if (brand !== null) return brand;
   if (graphic==='editor'||graphic==='static') return <EditableExample editable={graphic==='editor'} previewOnly={frame.label==='Publish preview'} editor={editor} setEditor={setEditor} />;
@@ -180,7 +188,7 @@ export function TopicIllustration({topic,option}: {topic: ChecklistTopic; option
     <div className="p-3">
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Explore example views">{frames.map((item,i)=><button type="button" key={item.label} aria-pressed={i===index} onClick={()=>setIndex(i)} className={`${button} ${i===index?'ring-1 ring-neutral-800':''}`}>{item.label}</button>)}</div>
       <AnimatePresence initial={false} mode="wait"><motion.div key={frame.label} initial={{opacity:0,y:reducedMotion?0:7}} animate={{opacity:1,y:0}} exit={{opacity:0}} transition={{duration:reducedMotion?0:0.2}}><h4 className="mb-3 text-lg font-semibold tracking-tight text-neutral-900">{frame.heading}</h4><Graphic frame={frame} topic={topic} option={option} editor={editor} setEditor={setEditor} onNavigate={nextView}/></motion.div></AnimatePresence>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><span className="text-[10px] text-neutral-600">Neutral example, not a final design.</span><button type="button" className={`${button} inline-flex items-center gap-1`} onClick={nextView}>Next view <ArrowRight className="size-3" aria-hidden="true"/></button></div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><span className="text-[10px] text-neutral-600">{isWebsiteBudgetOption(topic, option) ? 'Illustrative design only; colours, page count and price are not agreed.' : 'Neutral example, not a final design.'}</span><button type="button" className={`${button} inline-flex items-center gap-1`} onClick={nextView}>Next view <ArrowRight className="size-3" aria-hidden="true"/></button></div>
     </div>
   </motion.section>;
 }
