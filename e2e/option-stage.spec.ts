@@ -2,8 +2,17 @@ import { expect, test, type Page } from '@playwright/test';
 import { compressToEncodedURIComponent } from 'lz-string';
 
 async function enterDemo(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: /Client Demo/i }).click({ force: true });
+  const response = await page.request.post('/api/auth/login', {
+    data: {
+      email: 'client@bakery.co',
+      password: 'rhea-demo-user',
+      name: 'Maya (Client)',
+      role: 'client',
+    },
+  });
+  expect(response.ok()).toBeTruthy();
+  expect((await response.json()).user.role).toBe('client');
+  await page.goto('/workspace');
   await expect(page.getByLabel('Client project request')).toBeVisible();
 }
 
@@ -62,10 +71,7 @@ test('compares two navigation options and shows money only after a freelancer ra
 });
 
 test('the keyboard can open a topic, preview, pin and choose without mouse interaction', async ({ page }) => {
-  await page.goto('/');
-  const demo = page.getByRole('button', { name: /Client Demo/i });
-  await demo.focus();
-  await page.keyboard.press('Enter');
+  await enterDemo(page);
   const request = page.getByLabel('Client project request');
   await request.fill('Build a website.');
   const review = page.getByRole('button', { name: 'Review my request' });

@@ -1,10 +1,24 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function enterDemo(page: Page) {
+  const response = await page.request.post('/api/auth/login', {
+    data: {
+      email: 'client@bakery.co',
+      password: 'rhea-demo-user',
+      name: 'Maya (Client)',
+      role: 'client',
+    },
+  });
+  expect(response.ok()).toBeTruthy();
+  expect((await response.json()).user.role).toBe('client');
+  await page.goto('/workspace');
+  await expect(page.getByLabel('Client project request')).toBeVisible();
+}
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 800, height: 800 }]) {
   test(`preview dismissal and interaction stability at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/');
-    await page.getByRole('button', { name: /Freelancer Demo/i }).click();
+    await enterDemo(page);
     await page.getByLabel('Client project request').fill('Build a website.');
     await page.getByRole('button', { name: 'Review my request' }).click();
     await page.getByRole('button', { name: /Ask me the right questions/ }).click();
@@ -38,8 +52,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 800, height: 800 
 
 test('click toggles a single preview lock; hover resumes after unlock; comparison is explicit', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
-  await page.getByRole('button', { name: /Freelancer Demo/i }).click();
+  await enterDemo(page);
   await page.getByLabel('Client project request').fill('Build a website.');
   await page.getByRole('button', { name: 'Review my request' }).click();
   await page.getByRole('button', { name: /Ask me the right questions/ }).click();
