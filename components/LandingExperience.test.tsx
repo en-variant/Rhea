@@ -268,7 +268,12 @@ describe('LandingExperience', () => {
     expect(screen.getByRole('heading', {
       name: 'Freelancer workspace is launching soon',
     })).toBeInTheDocument();
+    const notice = screen.getByRole('dialog');
+    expect(notice).toHaveClass('max-w-xl');
+    expect(notice.querySelector('[data-freelancer-reveal]')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Continue as client' }));
+    expect(screen.getByRole('dialog')).toHaveClass('max-w-5xl');
+    expect(notice.querySelector('[data-freelancer-reveal]')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Try the demo' }));

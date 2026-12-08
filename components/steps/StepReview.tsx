@@ -127,7 +127,8 @@ export function StepReview() {
             <button
               type="button"
               onClick={() => setCurrentStep(1)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors cursor-pointer"
+              data-interactive-motion-surface=""
+              className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft active:bg-forest/10 transition-colors! duration-150! motion-reduce:transition-none! cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Edit request</span>
@@ -136,7 +137,8 @@ export function StepReview() {
             <button
               type="button"
               onClick={() => setCurrentStep(openCount > 0 ? 3 : 4)}
-              className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-coral/90 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+              data-interactive-motion-surface=""
+              className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-coral/90 active:bg-coral/80 transition-colors! duration-150! motion-reduce:transition-none! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
             >
               <span>
                 {openCount > 0 ? 'Ask me the right questions' : 'Build confirmed brief'}
@@ -216,7 +218,7 @@ export function StepReview() {
       {/* Split View (stacks on mobile) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Original Wording */}
-        <div className="lg:col-span-5 lg:sticky lg:top-20 paper-card rounded-3xl border border-forest/15 p-6">
+        <div className="lg:col-span-5 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto paper-card rounded-3xl border border-forest/15 p-6">
           <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-forest/15">
             <div className="inline-flex items-center gap-2 text-sm font-display font-semibold text-forestDeep">
               <FileText className="w-4 h-4 text-forest" aria-hidden="true" />

@@ -77,7 +77,7 @@ export default function AuthenticatedWorkspace({
         className={
           currentStep === 3
             ? 'relative z-10 min-h-0 overflow-hidden'
-            : 'relative z-10 flex-1 overflow-x-hidden'
+            : 'relative z-10 flex-1 overflow-x-clip'
         }
       >
         {currentStep === 1 && <StepPaste />}

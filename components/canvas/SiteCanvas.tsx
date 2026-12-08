@@ -1,8 +1,9 @@
 'use client';
 
 import { useMemo, useRef, useState, type MouseEvent } from 'react';
+import { DownloadFeedbackIcon } from '@/components/anim/DownloadFeedbackIcon';
 import { toPng } from 'html-to-image';
-import { Download, Monitor, Smartphone, Tablet } from 'lucide-react';
+import { Monitor, Smartphone, Tablet } from 'lucide-react';
 import type { Analysis, Answer, Item } from '@/lib/schemas';
 import { deriveSpec, type CanvasBlock } from '@/lib/preview/deriveSpec';
 import { useRheaStore } from '@/lib/store';
@@ -47,6 +48,7 @@ export function SiteCanvas({ analysis: analysisProp, answers: answersProp, brief
   const [tooltip, setTooltip] = useState<{ item: Item | null; x: number; y: number } | null>(null);
   const [pulseTopicId, setPulseTopicId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  const [downloadSequence, setDownloadSequence] = useState(0);
   const frameRef = useRef<HTMLDivElement>(null);
 
   if (!analysis || !spec) return null;
@@ -103,6 +105,7 @@ export function SiteCanvas({ analysis: analysisProp, answers: answersProp, brief
       anchor.download = 'rhea-layout-reference.png';
       anchor.href = dataUrl;
       anchor.click();
+      setDownloadSequence((sequence) => sequence + 1);
       setAnnouncement('Layout reference picture downloaded');
     } catch {
       setAnnouncement('The layout picture could not be downloaded');
@@ -167,7 +170,7 @@ export function SiteCanvas({ analysis: analysisProp, answers: answersProp, brief
             onClick={() => void downloadPng()}
             className="inline-flex items-center gap-2 border border-neutral-950 bg-neutral-950 px-3 py-2 text-xs text-white"
           >
-            <Download className="h-4 w-4" aria-hidden="true" />
+            <DownloadFeedbackIcon sequence={downloadSequence} />
             Download picture
           </button>
         </div>

@@ -14,7 +14,7 @@ export function TradeoffBars({ options }: TradeoffBarsProps) {
         const effort = Math.min(3, Math.max(1, option.effort));
         const level = levelLabels[effort - 1];
         return (
-          <article key={option.id} className="space-y-3 rounded-xl border border-neutral-300 bg-white p-3" aria-label={`Option ${option.id}: ${option.title}`}>
+          <article key={option.id} className="space-y-3 rounded-xl border border-forest/15 bg-[#f7f2e5] p-3" aria-label={`Option ${option.id}: ${option.title}`}>
             <h3 className="text-sm font-semibold text-neutral-900">{option.title}</h3>
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2 text-xs">

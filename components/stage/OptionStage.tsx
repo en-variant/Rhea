@@ -173,7 +173,7 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
         setSnapPercent(100 - next);
       }}
       style={{ '--stage-w': `${width}%`, pointerEvents: open ? 'auto' : 'none' } as CSSProperties}
-      className={`decide-stage-panel absolute z-20 flex min-h-0 flex-col overflow-hidden border-neutral-300 bg-[#fbfaf6] ${
+      className={`decide-stage-panel absolute z-20 flex min-h-0 flex-col overflow-hidden border-[var(--preview-border)] bg-[var(--preview-paper)] ${
         smallScreen
           ? 'inset-x-0 bottom-0 h-full w-full border-t shadow-[0_-8px_24px_rgba(20,53,42,0.16)]'
           : 'inset-y-0 right-0 w-[var(--stage-w)] border-l shadow-[-12px_0_28px_rgba(20,53,42,0.14)]'
@@ -185,13 +185,13 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
         <button
           type="button"
           onClick={() => setSnapPercent((value) => value === 35 ? 70 : value === 70 ? 100 : 35)}
-          className="mx-auto mt-2 h-7 w-16 shrink-0 rounded-full border border-neutral-400 bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]"
+          className="mx-auto mt-2 h-7 w-16 shrink-0 rounded-full border border-forest/25 bg-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]"
           aria-label={`Expand preview sheet; current height ${snapPercent} percent`}
         >
           <span className="mx-auto block h-1 w-8 rounded-full bg-neutral-500" aria-hidden="true" />
         </button>
       )}
-      <header className="sticky top-0 z-10 shrink-0 border-b border-neutral-300 bg-[#fbfaf6] px-4 pb-3 pt-2">
+      <header className="sticky top-0 z-10 shrink-0 border-b border-[var(--preview-border)] bg-[var(--preview-header)] px-4 pb-3 pt-2">
         <div className="flex items-center justify-between gap-3">
           <h2 ref={headingRef} id="option-stage-heading" tabIndex={-1} className="min-w-0 truncate font-display text-lg font-semibold text-[#14352A] focus-visible:outline-2 focus-visible:outline-[#14352A]">
             Preview: {topic.topic}
@@ -203,21 +203,21 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
                 type="button"
                 onClick={() => setStageWidthPercent(Math.min(preset, maxWidth))}
                 aria-pressed={width === preset}
-                className="rounded-md border border-neutral-400 bg-white px-2 py-1 font-mono text-[11px] text-[#14352A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]"
+                className="rounded-md border border-forest/25 bg-cream px-2 py-1 font-mono text-[11px] text-[#14352A] aria-pressed:bg-forest aria-pressed:text-cream aria-pressed:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]"
               >
                 {preset}%
               </button>
             ))}
           </div>
-          <button type="button" onClick={closeStage} aria-label="Close preview stage" className="rounded-md border border-neutral-400 bg-white p-2 text-[#14352A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">
+          <button type="button" onClick={closeStage} aria-label="Close preview stage" className="rounded-md border border-forest/25 bg-cream p-2 text-[#14352A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
         <div className="mt-3 flex gap-2" role="tablist" aria-label="Preview panel">
-          <button type="button" role="tab" id="preview-tab" aria-selected={tab === 'preview'} aria-controls="preview-panel" onClick={() => setTab('preview')} className={`rounded-full border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A] ${tab === 'preview' ? 'border-[#14352A] bg-[#14352A] text-white' : 'border-neutral-400 bg-white text-[#14352A]'}`}>
+          <button type="button" role="tab" id="preview-tab" aria-selected={tab === 'preview'} aria-controls="preview-panel" onClick={() => setTab('preview')} className={`rounded-full border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A] ${tab === 'preview' ? 'border-[#14352A] bg-[#14352A] text-white' : 'border-forest/25 bg-cream text-[#14352A]'}`}>
             Preview
           </button>
-          <button type="button" role="tab" id="site-status-tab" aria-selected={tab === 'site'} aria-controls="site-status-panel" onClick={() => setTab('site')} className={`rounded-full border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A] ${tab === 'site' ? 'border-[#14352A] bg-[#14352A] text-white' : 'border-neutral-400 bg-white text-[#14352A]'}`}>
+          <button type="button" role="tab" id="site-status-tab" aria-selected={tab === 'site'} aria-controls="site-status-panel" onClick={() => setTab('site')} className={`rounded-full border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A] ${tab === 'site' ? 'border-[#14352A] bg-[#14352A] text-white' : 'border-forest/25 bg-cream text-[#14352A]'}`}>
             Site so far
           </button>
         </div>
@@ -235,12 +235,13 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
                 {options.map((option) => suggestedOption?.id === option.id && (
                   <div key={`suggested-${option.id}`} className="flex flex-wrap items-center justify-between gap-2 border border-[#D9A441] bg-[#FFF8E7] p-3 text-sm text-[#14352A]">
                     <span>Suggested, not yet confirmed</span>
-                    <button type="button" onClick={onAcceptSuggestion} className="border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Accept</button>
+                    <button type="button" onClick={onAcceptSuggestion} className="rounded-lg border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Accept</button>
                   </div>
                 ))}
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={contentKey}
+                    data-preview-example=""
                     initial={{ opacity: 0, x: initialX }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: -initialX }}
@@ -259,7 +260,7 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
                   </motion.div>
                 </AnimatePresence>
                 {options.map((option) => pinned.length === 1 && pinned[0] === option.id && suggestedOption?.id !== option.id && (
-                  <button key={`choose-${option.id}`} type="button" onClick={() => onChooseOption?.(option)} className="border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">
+                  <button key={`choose-${option.id}`} type="button" onClick={() => onChooseOption?.(option)} className="rounded-lg border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">
                     {options.length === 1 ? 'Choose this' : `Choose option ${option.id}`}
                   </button>
                 ))}
@@ -269,7 +270,7 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
             <p className="text-sm text-neutral-700">Hover or focus an option to explore its example.</p>
           )}
           {onCompare && pinned.length !== 2 && (
-            <button type="button" onClick={onCompare} className="mt-3 rounded-md border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">Compare options</button>
+            <button type="button" onClick={onCompare} className="mt-3 rounded-md border border-forest/25 bg-cream px-3 py-2 text-xs font-medium text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">Compare options</button>
           )}
           {!topic.options.some((option) => option.aiDrafted) && <RateControl />}
         </div>
@@ -283,7 +284,7 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
                 : block.state === 'suggested'
                   ? { label: 'Suggested, not yet confirmed', Icon: Lightbulb, style: 'border-[#D9A441] bg-[#FFF8E7]' }
                   : block.state === 'previewing'
-                    ? { label: 'Previewing', Icon: Eye, style: 'border-neutral-400 bg-white' }
+                    ? { label: 'Previewing', Icon: Eye, style: 'border-forest/25 bg-cream' }
                     : { label: 'To be confirmed', Icon: CircleDashed, style: 'border-dashed border-neutral-500 bg-white' };
               const Icon = status.Icon;
               return (

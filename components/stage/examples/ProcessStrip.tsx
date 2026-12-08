@@ -31,7 +31,7 @@ export function ProcessStrip({ topic, options }: ProcessStripProps) {
         const OwnerIcon = owner.Icon;
         const additions = option.process?.adds ?? [];
         return (
-          <div key={option.id} className="@container space-y-2 rounded-xl border border-neutral-300 bg-white p-3" aria-label={`Option ${option.id}: ${option.title}`}>
+          <div key={option.id} className="@container space-y-2 rounded-xl border border-forest/15 bg-[#f7f2e5] p-3" aria-label={`Option ${option.id}: ${option.title}`}>
             <h3 className="text-sm font-semibold text-neutral-900">{option.title}</h3>
             <div className="grid grid-cols-2 gap-2 @sm:grid-cols-3 @xl:grid-cols-6">
               {steps.map(({ name, Icon, explanation }) => {

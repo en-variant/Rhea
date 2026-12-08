@@ -25,7 +25,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  document.body.querySelectorAll('.rhea-interactive-ripple-layer').forEach((layer) => layer.remove());
   if (originalMatchMedia) Object.defineProperty(window, 'matchMedia', originalMatchMedia);
   else Reflect.deleteProperty(window, 'matchMedia');
 });
@@ -49,7 +48,7 @@ describe('InteractiveEffects', () => {
     expect(container.querySelector('.rhea-interactive-arrow-clone')).not.toBeInTheDocument();
   });
 
-  it('moves nested role-card arrows without rendering a duplicate arrow', () => {
+  it('leaves nested role-card arrows and controls stationary', () => {
     render(
       <>
         <InteractiveEffects />
@@ -69,11 +68,12 @@ describe('InteractiveEffects', () => {
     fireEvent.pointerOver(card);
     fireEvent.pointerOver(link, { relatedTarget: card });
 
-    expect(arrow).toHaveAttribute('data-interactive-arrow-active', 'true');
+    expect(arrow).not.toHaveAttribute('data-interactive-arrow-active');
+    expect(link).not.toHaveAttribute('data-interactive-hover');
     expect(document.body.querySelector('.rhea-interactive-arrow-clone')).not.toBeInTheDocument();
   });
 
-  it('activates custom role buttons with Enter and adds a click ripple at the pointer position', () => {
+  it('activates custom role buttons with Enter without adding detached effects', () => {
     const onClick = vi.fn();
     const { container } = render(
       <>
@@ -101,12 +101,20 @@ describe('InteractiveEffects', () => {
     expect(card).toHaveAttribute('data-interactive-clicked', 'true');
 
     fireEvent.click(card, { detail: 1, clientX: 35, clientY: 55 });
-    const ripples = container.ownerDocument.body.querySelectorAll('.rhea-interactive-ripple');
-    const ripple = ripples.item(ripples.length - 1);
-    expect(ripple).toHaveStyle({ left: '25px', top: '35px' });
+    expect(container.ownerDocument.body.querySelector('.rhea-interactive-ripple-layer')).not.toBeInTheDocument();
   });
 
-  it('cleans up delegated handlers and temporary ripple elements on unmount', () => {
+  it('does not override passive paper cards or neutral preview examples', () => {
+    render(<><InteractiveEffects /><div className="paper-card"><button>Review</button></div><div data-preview-example=""><button>Example</button></div></>);
+    const review = screen.getByRole('button', { name: 'Review' });
+    fireEvent.pointerOver(review);
+    expect(review.parentElement).not.toHaveAttribute('data-interactive-kind');
+    const example = screen.getByRole('button', { name: 'Example' });
+    fireEvent.pointerOver(example, { relatedTarget: review });
+    expect(example).not.toHaveAttribute('data-interactive-kind');
+  });
+
+  it('cleans up delegated handlers and click state on unmount', () => {
     const { unmount } = render(
       <>
         <InteractiveEffects />
@@ -115,7 +123,7 @@ describe('InteractiveEffects', () => {
     );
     const button = screen.getByRole('button', { name: 'Continue' });
     fireEvent.click(button);
-    expect(document.body.querySelector('.rhea-interactive-ripple-layer')).toBeInTheDocument();
+    expect(button).toHaveAttribute('data-interactive-clicked', 'true');
 
     unmount();
     expect(document.body.querySelector('.rhea-interactive-ripple-layer')).not.toBeInTheDocument();

@@ -1,8 +1,9 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
+import { DownloadFeedbackIcon } from '@/components/anim/DownloadFeedbackIcon';
 import { toPng } from 'html-to-image';
-import { CheckCircle2, CircleDashed, Download, Lightbulb } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Lightbulb } from 'lucide-react';
 import type { Analysis, Answer } from '@/lib/schemas';
 import { deriveSpec } from '@/lib/preview/deriveSpec';
 import { useRheaStore } from '@/lib/store';
@@ -31,6 +32,7 @@ export function YourSiteSoFar({ analysis: analysisProp, answers: answersProp, re
   const [listView, setListView] = useState(false);
   const [checkWithoutColour, setCheckWithoutColour] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  const [downloadSequence, setDownloadSequence] = useState(0);
   const captureRef = useRef<HTMLDivElement>(null);
 
   if (!analysis || !spec) return null;
@@ -43,6 +45,7 @@ export function YourSiteSoFar({ analysis: analysisProp, answers: answersProp, re
       anchor.download = 'rhea-site-status.png';
       anchor.href = image;
       anchor.click();
+      setDownloadSequence((sequence) => sequence + 1);
       setAnnouncement('Your site so far picture downloaded.');
     } catch {
       setAnnouncement('The picture could not be downloaded.');
@@ -60,7 +63,7 @@ export function YourSiteSoFar({ analysis: analysisProp, answers: answersProp, re
           <button type="button" aria-pressed={checkWithoutColour} onClick={() => setCheckWithoutColour((value) => !value)} className="border border-neutral-400 bg-white px-3 py-2 text-xs text-neutral-950 focus-visible:outline-2 focus-visible:outline-[#14352A]">Check without colour</button>
           <button type="button" aria-pressed={listView} onClick={() => setListView((value) => !value)} className="border border-neutral-400 bg-white px-3 py-2 text-xs text-neutral-950 focus-visible:outline-2 focus-visible:outline-[#14352A]">{listView ? 'Thumbnail view' : 'List view'}</button>
           <button type="button" onClick={() => void downloadPng()} className="inline-flex items-center gap-2 border border-[#14352A] bg-[#14352A] px-3 py-2 text-xs text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">
-            <Download className="h-4 w-4" aria-hidden="true" /> Download picture
+            <DownloadFeedbackIcon sequence={downloadSequence} /> Download picture
           </button>
         </div>
       </div>

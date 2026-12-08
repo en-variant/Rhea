@@ -535,7 +535,7 @@ export function LandingExperience({
             ref={dialogRef}
             aria-labelledby="landing-dialog-title"
             data-state={modalStatus}
-            className="landing-dialog m-auto max-h-[92dvh] w-[calc(100%-1rem)] max-w-5xl overflow-hidden rounded-3xl border-0 bg-transparent p-0 text-forestDeep"
+            className={`landing-dialog m-auto max-h-[92dvh] w-[calc(100%-1rem)] overflow-hidden rounded-3xl border-0 bg-transparent p-0 text-forestDeep ${dialogKind === 'launchingSoon' ? 'max-w-xl' : 'max-w-5xl'}`}
             onCancel={(event) => {
               event.preventDefault();
               closeDialog();
@@ -582,9 +582,24 @@ export function LandingExperience({
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {dialogKind === 'launchingSoon' ? (
-                  <div className="mx-auto flex min-h-72 max-w-2xl flex-col items-center justify-center gap-5 px-6 py-10 text-center">
+                  <div className="mx-auto flex flex-col items-center justify-center gap-3 px-5 py-6 text-center sm:px-8 sm:py-8">
+                    <svg aria-hidden="true" data-freelancer-reveal="" className="h-[76px] w-[120px] shrink-0" viewBox="0 0 120 76" fill="none">
+                      <rect x="8" y="12" width="104" height="56" rx="12" className="fill-forest/5" />
+                      <g className="freelancer-reveal__sheet">
+                        <rect x="36" y="8" width="48" height="52" rx="6" className="fill-creamSoft stroke-forest/40" strokeWidth="1.4" transform="rotate(9 60 34)" />
+                        <rect x="31" y="10" width="48" height="56" rx="6" className="fill-cream stroke-forest" strokeWidth="1.5" />
+                        <path d="M39 10V66" className="stroke-coral/55" strokeWidth="1" />
+                        <path d="M45 23H66" className="stroke-forest" strokeWidth="2" strokeLinecap="round" />
+                        <path d="M45 32H70M45 40H64M45 48H58" className="freelancer-reveal__ink stroke-forest/55" pathLength="1" strokeWidth="1.5" strokeLinecap="round" />
+                      </g>
+                      <g className="freelancer-reveal__pen">
+                        <path d="M60 58L63 49L90 22L96 28L69 55Z" className="fill-gold stroke-forest" strokeWidth="1.4" strokeLinejoin="round" />
+                        <path d="M90 22L93 19Q95 17 97 19L100 22Q102 24 100 26L96 28Z" className="fill-coral stroke-forest" strokeWidth="1.4" strokeLinejoin="round" />
+                        <path d="M60 58L63 49L69 55Z" className="fill-cream stroke-forest" strokeWidth="1.4" strokeLinejoin="round" />
+                      </g>
+                    </svg>
                     <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-coralInk">Freelancer workspace</p>
-                    <h3 aria-hidden="true" className="font-display text-3xl font-semibold text-forestDeep sm:text-4xl">Freelancer workspace is launching soon</h3>
+                    <h3 aria-hidden="true" className="max-w-md font-display text-2xl font-semibold leading-tight text-forestDeep sm:text-3xl">Freelancer workspace is launching soon</h3>
                     <p className="max-w-lg text-sm leading-relaxed text-forestDeep/75">
                       The freelancer experience is on its way. Continue as a client to explore the workspace.
                     </p>
