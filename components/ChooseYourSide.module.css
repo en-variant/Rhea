@@ -60,12 +60,13 @@
 
 .floatingCard {
   position: absolute;
-  width: clamp(4.5rem, 17vw, 210px);
-  aspect-ratio: 3 / 4;
+  width: clamp(6.5rem, 20vw, 260px);
+  aspect-ratio: 1144 / 792;
   border: 1px solid rgb(20 57 44 / 16%);
   border-radius: 10px;
   background-color: #fff;
   background-position: center;
+  background-repeat: no-repeat;
   background-size: cover;
   opacity: 0;
   transform-style: preserve-3d;
@@ -76,11 +77,12 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: clamp(6.5rem, 19vw, 15rem);
-  height: clamp(11rem, 35vh, 22rem);
+  width: clamp(9rem, 22vw, 18rem);
+  aspect-ratio: 1144 / 792;
   border: 1px solid rgb(20 57 44 / 16%);
   border-radius: 14px;
   background-position: center;
+  background-repeat: no-repeat;
   background-size: cover;
   opacity: 0;
   transform-style: preserve-3d;

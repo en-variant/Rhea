@@ -49,12 +49,18 @@ interface ThreeScene {
 }
 
 const PANEL_COUNT = 10;
-const PANEL_ANGLE = 0.36;
+const PANEL_ANGLE = 0.48;
 const SCREENSHOT_CARDS = [
-  '/shots/cards/c0.jpg',
-  '/shots/cards/c4.jpg',
-  '/shots/cards/c5.jpg',
-  '/shots/cards/c7.jpg',
+  '/shots/full/app_1.jpg',
+  '/shots/full/app_2.jpg',
+  '/shots/full/app_3.jpg',
+  '/shots/full/app_4.jpg',
+  '/shots/full/app_5.jpg',
+  '/shots/full/app_6.jpg',
+  '/shots/full/app_7.jpg',
+  '/shots/full/app_8.jpg',
+  '/shots/full/app_9.jpg',
+  '/shots/full/app_10.jpg',
 ] as const;
 const FLOATING_CARD_POSITIONS = [
   [1, 14],
@@ -243,7 +249,7 @@ export function ChooseYourSide({
     const geometry = new THREE.CylinderGeometry(
       4,
       4,
-      2.6,
+      1.33,
       32,
       1,
       true,
@@ -304,7 +310,7 @@ export function ChooseYourSide({
         });
         const panel = new THREE.Mesh(geometry, material);
         panel.rotation.y = (i / PANEL_COUNT) * Math.PI * 2;
-        panel.position.y = ((i % 3) - 1) * 2.6;
+        panel.position.y = ((i % 3) - 1) * 1.65;
         panel.userData.panelIndex = i;
         group.add(panel);
         materials.push(material);
