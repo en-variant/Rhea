@@ -34,22 +34,16 @@ export default function AuthenticatedWorkspace({
   const aiEnabled = useRheaStore((state) => state.aiEnabled);
   const startAiQuestions = useRheaStore((state) => state.startAiQuestions);
   const completeAiQuestions = useRheaStore((state) => state.completeAiQuestions);
-  const cancelAiQuestions = useRheaStore((state) => state.cancelAiQuestions);
   const setAiEnabled = useRheaStore((state) => state.setAiEnabled);
   const requestHash = useMemo(() => analysis ? aiRequestHash(analysis.text, analysis.projectType) : null, [analysis]);
 
   useEffect(() => {
     if (!analysis || !requestHash || aiConsent !== 'accepted' || !aiEnabled) return;
     if (!startAiQuestions(requestHash)) return;
-    const controller = new AbortController();
-    void fetchAiQuestions(analysis, requestHash, controller.signal).then((result) => {
+    void fetchAiQuestions(analysis, requestHash).then((result) => {
       completeAiQuestions(requestHash, result.status, result.questions);
     });
-    return () => {
-      controller.abort();
-      cancelAiQuestions(requestHash);
-    };
-  }, [analysis, aiConsent, aiEnabled, requestHash, startAiQuestions, completeAiQuestions, cancelAiQuestions]);
+  }, [analysis, aiConsent, aiEnabled, requestHash, startAiQuestions, completeAiQuestions]);
 
   useLayoutEffect(() => {
     setUser(user);

@@ -99,6 +99,13 @@ export async function POST(request: NextRequest) {
     const safeRequest = redact(parsed.data.text);
     const existingTopics = getTopicsForProject(parsed.data.projectType).map(({ id, topic, question }) => ({ id, topic, question }));
     const pipeline = await generateAiQuestions({ request: safeRequest, existingTopics });
+    if (pipeline.status === 'failed' && process.env.NODE_ENV !== 'production') {
+      console.error('[AI questions] generation failed', {
+        model: pipeline.meta.model,
+        ms: pipeline.meta.ms,
+        reasons: pipeline.dropped.map(({ stage, reason }) => `${stage}:${reason}`),
+      });
+    }
     return NextResponse.json({
       status: pipeline.status,
       questions: pipeline.questions.map(toQuestion),

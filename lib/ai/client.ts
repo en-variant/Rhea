@@ -23,7 +23,7 @@ export async function chatJson({ system, user, maxTokens, temperature }: ChatJso
   const model = process.env.AI_MODEL?.trim();
   if (!baseUrl || !apiKey || !model) throw new AiClientError('disabled', 'AI provider is not configured');
 
-  const timeoutMs = Math.max(1000, Math.min(60_000, Number(process.env.AI_TIMEOUT_MS) || 15_000));
+  const timeoutMs = Math.max(1000, Math.min(60_000, Number(process.env.AI_TIMEOUT_MS) || 60_000));
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
