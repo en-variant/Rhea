@@ -1,7 +1,5 @@
 'use client';
 
-import { AnimatePresence, motion } from 'framer-motion';
-import { motionVariants, useMotionOk } from '@/lib/motion';
 import { AppHeader } from '@/components/AppHeader';
 import { ThreeBackdrop } from '@/components/anim/ThreeBackdrop';
 import { StepBrief } from '@/components/steps/StepBrief';
@@ -25,7 +23,6 @@ export default function AuthenticatedWorkspace({
   onLogout,
 }: AuthenticatedWorkspaceProps) {
   const currentStep = useRheaStore((state) => state.currentStep);
-  const motionOk = useMotionOk();
   const analysis = useRheaStore((state) => state.analysis);
   const text = useRheaStore((state) => state.text);
   const projectType = useRheaStore((state) => state.projectType);
@@ -89,21 +86,10 @@ export default function AuthenticatedWorkspace({
             : 'relative z-10 flex-1 overflow-x-hidden'
         }
       >
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={currentStep}
-            initial={motionOk ? motionVariants.stepChange.initial : { opacity: 0 }}
-            animate={motionVariants.stepChange.animate}
-            exit={motionOk ? motionVariants.stepChange.exit : { opacity: 0 }}
-            transition={motionOk ? motionVariants.stepChange.transition : { duration: 0 }}
-            className={currentStep === 3 ? 'h-full min-h-0' : 'w-full'}
-          >
-            {currentStep === 1 && <StepPaste />}
-            {currentStep === 2 && <StepReview />}
-            {currentStep === 3 && <StepDecide />}
-            {currentStep === 4 && <StepBrief />}
-          </motion.div>
-        </AnimatePresence>
+        {currentStep === 1 && <StepPaste />}
+        {currentStep === 2 && <StepReview />}
+        {currentStep === 3 && <StepDecide />}
+        {currentStep === 4 && <StepBrief />}
       </main>
     </div>
   );

@@ -1,8 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/Button';
-
-
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
@@ -200,7 +197,7 @@ export function SlideOverEditor({ onAnnounce, onPulse }: SlideOverEditorProps) {
           <h2 ref={headingRef} tabIndex={-1} className="mt-1 font-display text-xl font-semibold outline-none">{item.topic}</h2>
           <span className="mt-2 inline-block border border-neutral-400 px-2 py-1 text-xs">{statusText}</span>
         </div>
-        <Button type="button" onClick={closeAndRestoreFocus} aria-label="Close editor" className="border border-neutral-300 p-2"><X className="h-4 w-4" /></Button>
+        <button type="button" onClick={closeAndRestoreFocus} aria-label="Close editor" className="border border-neutral-300 p-2"><X className="h-4 w-4" /></button>
       </div>
 
       <div className="flex-1 overflow-y-auto px-5 py-5">
@@ -223,12 +220,12 @@ export function SlideOverEditor({ onAnnounce, onPulse }: SlideOverEditorProps) {
         </section>
 
         {existingAnswer?.status === 'suggested' && (
-          <Button type="button" onClick={acceptSuggestion} className="mb-4 w-full border border-[#1F4D3A] bg-[#EEF4EF] px-3 py-2 text-sm font-semibold">Accept suggestion</Button>
+          <button type="button" onClick={acceptSuggestion} className="mb-4 w-full border border-[#1F4D3A] bg-[#EEF4EF] px-3 py-2 text-sm font-semibold">Accept suggestion</button>
         )}
 
         <div className="grid gap-3">
           {question.options.map((option) => (
-            <Button
+            <button
               key={option.id}
               type="button"
               onMouseEnter={() => setPreviewOption(item.topicId, option.id)}
@@ -243,22 +240,22 @@ export function SlideOverEditor({ onAnnounce, onPulse }: SlideOverEditorProps) {
               <span className="mt-3 block text-xs text-neutral-600">Time: {option.time}</span>
               <span className="block text-xs text-neutral-600">Work: {option.work}</span>
               <span className="block text-xs text-neutral-600">Cost: {option.cost}</span>
-            </Button>
+            </button>
           ))}
         </div>
 
         <CustomAnswer onSave={saveCustom} />
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button type="button" onClick={recommendSuggestion} className="border border-[#D9A441] bg-[#FFF8E7] px-3 py-2 text-sm">Recommend for me</Button>
-          <Button type="button" onClick={decideLater} className="border border-neutral-400 px-3 py-2 text-sm">Decide later</Button>
+          <button type="button" onClick={recommendSuggestion} className="border border-[#D9A441] bg-[#FFF8E7] px-3 py-2 text-sm">Recommend for me</button>
+          <button type="button" onClick={decideLater} className="border border-neutral-400 px-3 py-2 text-sm">Decide later</button>
         </div>
       </div>
 
       <div className="flex items-center justify-between border-t border-neutral-300 px-5 py-3">
-        <Button type="button" disabled={currentIndex <= 0} onClick={() => moveTo(currentIndex - 1)} className="flex items-center gap-1 border border-neutral-300 px-3 py-2 text-xs disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Previous</Button>
+        <button type="button" disabled={currentIndex <= 0} onClick={() => moveTo(currentIndex - 1)} className="flex items-center gap-1 border border-neutral-300 px-3 py-2 text-xs disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Previous</button>
         <span className="font-mono text-[10px] text-neutral-600">{currentIndex >= 0 ? `${currentIndex + 1} of ${openItems.length}` : 'Decision complete'}</span>
-        <Button type="button" disabled={currentIndex < 0 || currentIndex >= openItems.length - 1} onClick={() => moveTo(currentIndex + 1)} className="flex items-center gap-1 border border-neutral-300 px-3 py-2 text-xs disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></Button>
+        <button type="button" disabled={currentIndex < 0 || currentIndex >= openItems.length - 1} onClick={() => moveTo(currentIndex + 1)} className="flex items-center gap-1 border border-neutral-300 px-3 py-2 text-xs disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
       </div>
     </motion.aside>
   );
@@ -270,7 +267,7 @@ function CustomAnswer({ onSave }: { onSave: (value: string) => void }) {
     <div className="mt-4 flex gap-2 border-t border-neutral-300 pt-4">
       <label htmlFor="canvas-custom-answer" className="sr-only">Custom answer</label>
       <input id="canvas-custom-answer" value={value} onChange={(event) => setValue(event.target.value)} placeholder="Or type your own answer" className="min-w-0 flex-1 border border-neutral-400 px-3 py-2 text-sm" />
-      <Button type="button" disabled={!value.trim()} onClick={() => onSave(value)} className="border border-neutral-950 bg-neutral-950 px-3 py-2 text-xs text-white disabled:opacity-40">Save</Button>
+      <button type="button" disabled={!value.trim()} onClick={() => onSave(value)} className="border border-neutral-950 bg-neutral-950 px-3 py-2 text-xs text-white disabled:opacity-40">Save</button>
     </div>
   );
 }

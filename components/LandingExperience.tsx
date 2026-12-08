@@ -1,7 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/Button';
-
 import {
   useCallback,
   useEffect,
@@ -467,7 +465,7 @@ export function LandingExperience({
                 <p className="font-hand text-2xl text-coral">People make every decision.</p>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-cream/80">Rhea keeps the client’s words at the center, then helps both sides make the open decisions together.</p>
               </div>
-              <Button data-thread-end type="button" onClick={navigateToRoleOptions} className="inline-flex w-fit items-center gap-2 rounded-xl bg-cream px-4 py-2.5 text-sm font-semibold text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream">See your path</Button>
+              <button data-thread-end type="button" onClick={navigateToRoleOptions} className="inline-flex w-fit items-center gap-2 rounded-xl bg-cream px-4 py-2.5 text-sm font-semibold text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream">See your path</button>
             </div>
           </motion.div>
         </div>
@@ -567,7 +565,7 @@ export function LandingExperience({
                     Rhea / {dialogKind === 'launchingSoon' ? 'Freelancer workspace' : 'Client workspace'}
                   </span>
                 </span>
-                <Button
+                <button
                   type="button"
                   autoFocus
                   aria-label={dialogKind === 'launchingSoon' ? 'Close freelancer launch notice' : 'Close client sign in'}
@@ -575,7 +573,7 @@ export function LandingExperience({
                   className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-forest/20 bg-cream text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
-                </Button>
+                </button>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto">
                 {dialogKind === 'launchingSoon' ? (
@@ -585,13 +583,13 @@ export function LandingExperience({
                     <p className="max-w-lg text-sm leading-relaxed text-forestDeep/75">
                       The freelancer experience is on its way. Continue as a client to explore the workspace.
                     </p>
-                    <Button
+                    <button
                       type="button"
                       onClick={continueAsClient}
                       className="inline-flex items-center gap-2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-cream transition-colors hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
                     >
                       Continue as client <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Button>
+                    </button>
                   </div>
                 ) : (
                   <AuthScreen

@@ -1,8 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/Button';
-
-
 import { motion, useReducedMotion } from 'framer-motion';
 import type { ChecklistOption, ChecklistTopic, OptionId } from '@/lib/schemas';
 import { differenceHours, formatHours } from '@/lib/cost';
@@ -52,11 +49,11 @@ export function CompareView({ options, onUnpin, onChoose, topic, seenZoom = true
           >
             <div className="mb-3 flex items-center justify-between gap-2">
               <h3 className="font-medium text-neutral-900">Option {option.id}</h3>
-              <Button type="button" onClick={() => onUnpin(option.id)} className="border border-neutral-400 px-2 py-1 text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]">Unpin</Button>
+              <button type="button" onClick={() => onUnpin(option.id)} className="border border-neutral-400 px-2 py-1 text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]">Unpin</button>
             </div>
             {topic ? <OptionReferenceView topic={topic} option={option} seenZoom={seenZoom} onZoomComplete={onZoomComplete} /> : <OptionExample option={option} />}
             {!option.aiDrafted && <CostPanel option={option} />}
-            <Button type="button" onClick={() => onChoose(option)} className="mt-3 border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Choose this</Button>
+            <button type="button" onClick={() => onChoose(option)} className="mt-3 border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Choose this</button>
           </motion.section>
         ))}
       </div>

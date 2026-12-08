@@ -1,8 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/Button';
-
-
 import { useMemo, useRef, useState } from 'react';
 import { toPng } from 'html-to-image';
 import { CheckCircle2, CircleDashed, Download, Lightbulb } from 'lucide-react';
@@ -60,11 +57,11 @@ export function YourSiteSoFar({ analysis: analysisProp, answers: answersProp, re
           <p className="mt-1 text-xs text-neutral-700">A status-only planning view, not a site mockup.</p>
         </div>
         <div className="flex flex-wrap gap-2 print:hidden">
-          <Button type="button" aria-pressed={checkWithoutColour} onClick={() => setCheckWithoutColour((value) => !value)} className="border border-neutral-400 bg-white px-3 py-2 text-xs text-neutral-950 focus-visible:outline-2 focus-visible:outline-[#14352A]">Check without colour</Button>
-          <Button type="button" aria-pressed={listView} onClick={() => setListView((value) => !value)} className="border border-neutral-400 bg-white px-3 py-2 text-xs text-neutral-950 focus-visible:outline-2 focus-visible:outline-[#14352A]">{listView ? 'Thumbnail view' : 'List view'}</Button>
-          <Button type="button" variant="secondary" onClick={() => void downloadPng()} className="inline-flex items-center gap-2 border border-[#14352A] px-3 py-2 text-xs text-[#14352A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">
+          <button type="button" aria-pressed={checkWithoutColour} onClick={() => setCheckWithoutColour((value) => !value)} className="border border-neutral-400 bg-white px-3 py-2 text-xs text-neutral-950 focus-visible:outline-2 focus-visible:outline-[#14352A]">Check without colour</button>
+          <button type="button" aria-pressed={listView} onClick={() => setListView((value) => !value)} className="border border-neutral-400 bg-white px-3 py-2 text-xs text-neutral-950 focus-visible:outline-2 focus-visible:outline-[#14352A]">{listView ? 'Thumbnail view' : 'List view'}</button>
+          <button type="button" onClick={() => void downloadPng()} className="inline-flex items-center gap-2 border border-[#14352A] bg-[#14352A] px-3 py-2 text-xs text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">
             <Download className="h-4 w-4" aria-hidden="true" /> Download picture
-          </Button>
+          </button>
         </div>
       </div>
       <p className="sr-only" aria-live="polite">{announcement}</p>
@@ -82,10 +79,10 @@ export function YourSiteSoFar({ analysis: analysisProp, answers: answersProp, re
                       <span className="inline-flex items-center gap-1.5"><Icon className="h-4 w-4" aria-hidden="true" />{status.label}</span>
                     </div>
                   ) : (
-                    <Button type="button" onClick={() => onOpenTopic(block.topicIds[0] ?? '')} className={`flex w-full items-center justify-between gap-3 border px-3 py-2 text-left text-xs text-neutral-950 focus-visible:outline-2 focus-visible:outline-[#14352A] ${status.style}`}>
+                    <button type="button" onClick={() => onOpenTopic(block.topicIds[0] ?? '')} className={`flex w-full items-center justify-between gap-3 border px-3 py-2 text-left text-xs text-neutral-950 focus-visible:outline-2 focus-visible:outline-[#14352A] ${status.style}`}>
                       <span>{block.label}</span>
                       <span className="inline-flex items-center gap-1.5"><Icon className="h-4 w-4" aria-hidden="true" />{status.label}</span>
-                    </Button>
+                    </button>
                   )}
                 </li>
               );

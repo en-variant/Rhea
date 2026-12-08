@@ -1,8 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/Button';
-
-
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import styles from './welcome.module.css';
@@ -34,16 +31,16 @@ export default function Home() {
           Turn a project request into a clear brief—with every decision grounded
           in what was actually said.
         </p>
-        <Button
+        <button
           type="button"
           className={styles.primaryAction}
           onClick={requestIntroExit}
         >
           Get started
-        </Button>
+        </button>
       </section>
 
-      <Button
+      <button
         type="button"
         className={styles.scrollHint}
         onClick={requestIntroExit}
@@ -51,7 +48,7 @@ export default function Home() {
       >
         <span>Scroll to explore</span>
         <ChevronDown size={16} aria-hidden="true" />
-      </Button>
+      </button>
     </main>
   );
 }

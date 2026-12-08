@@ -2,8 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { motion } from 'framer-motion';
-import { useMotionOk } from '@/lib/motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, CircleDashed, FileText, LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
@@ -64,8 +63,7 @@ const GROUP_ORDER: { label: Label; heading: string }[] = [
 ];
 
 export function StepReview() {
-  const motionOk = useMotionOk();
-  const prefersReduced = !motionOk;
+  const prefersReduced = useReducedMotion();
   const analysis = useRheaStore((s) => s.analysis);
   const hoveredItemId = useRheaStore((s) => s.hoveredItemId);
   const setHoveredItemId = useRheaStore((s) => s.setHoveredItemId);
@@ -108,7 +106,10 @@ export function StepReview() {
   }
 
   return (
-    <section
+    <motion.section
+      initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
       className="mx-auto w-full max-w-6xl px-4 py-8"
     >
       <CursorTooltip item={tooltipItem} x={cursorPos.x} y={cursorPos.y} />
@@ -187,7 +188,7 @@ export function StepReview() {
           <div>
             <p className="text-xs font-mono uppercase tracking-wider text-forest">Confirmed</p>
             <p className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep">
-              <CountUp id="confirmed" value={counts.confirmed} />
+              <CountUp value={counts.confirmed} />
             </p>
           </div>
           <StatusBadge label="confirmed" compact />
@@ -197,7 +198,7 @@ export function StepReview() {
           <div>
             <p className="text-xs font-mono uppercase tracking-wider text-forestDeep/80">Unclear</p>
             <p className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep">
-              <CountUp id="unclear" value={counts.unclear} />
+              <CountUp value={counts.unclear} />
             </p>
           </div>
           <StatusBadge label="unclear" compact />
@@ -207,7 +208,7 @@ export function StepReview() {
           <div>
             <p className="text-xs font-mono uppercase tracking-wider text-forestDeep/80">Missing</p>
             <p className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep">
-              <CountUp id="missing" value={counts.missing} />
+              <CountUp value={counts.missing} />
             </p>
           </div>
           <StatusBadge label="missing" compact />
@@ -326,6 +327,6 @@ export function StepReview() {
           })}
         </div>
       </div>
-    </section>
+    </motion.section>
   );
 }

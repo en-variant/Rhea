@@ -1,8 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/Button';
-
-
 import { useMemo, useRef, useState, type MouseEvent } from 'react';
 import { toPng } from 'html-to-image';
 import { Download, Monitor, Smartphone, Tablet } from 'lucide-react';
@@ -135,7 +132,7 @@ export function SiteCanvas({ analysis: analysisProp, answers: answersProp, brief
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2" aria-label="Canvas controls">
         <div className="flex items-center gap-1">
           {([['desktop', Monitor], ['tablet', Tablet], ['mobile', Smartphone]] as const).map(([name, Icon]) => (
-            <Button
+            <button
               key={name}
               type="button"
               aria-label={`Switch to ${name}`}
@@ -144,35 +141,35 @@ export function SiteCanvas({ analysis: analysisProp, answers: answersProp, brief
               className={`inline-flex h-9 w-9 items-center justify-center border ${device === name ? 'border-neutral-950 bg-neutral-950 text-white' : 'border-neutral-300 bg-white text-neutral-950'} focus-visible:outline-2 focus-visible:outline-neutral-950`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
-            </Button>
+            </button>
           ))}
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button
+          <button
             type="button"
             aria-pressed={checkWithoutColour}
             onClick={() => setCheckWithoutColour((value) => !value)}
             className="border border-neutral-400 bg-white px-3 py-2 text-xs text-neutral-950"
           >
             Check without colour
-          </Button>
-          <Button
+          </button>
+          <button
             type="button"
             aria-pressed={listView}
             onClick={() => setListView((value) => !value)}
             className="border border-neutral-400 bg-white px-3 py-2 text-xs text-neutral-950"
           >
             {listView ? 'Canvas view' : 'List view'}
-          </Button>
-          <Button
+          </button>
+          <button
             type="button"
             onClick={() => void downloadPng()}
             className="inline-flex items-center gap-2 border border-neutral-950 bg-neutral-950 px-3 py-2 text-xs text-white"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             Download picture
-          </Button>
+          </button>
         </div>
       </div>
 
@@ -183,14 +180,14 @@ export function SiteCanvas({ analysis: analysisProp, answers: answersProp, brief
         <ul className="grid gap-2 sm:grid-cols-2" aria-label="Canvas block list">
           {blocks.map((block) => (
             <li key={block.id}>
-              <Button
+              <button
                 type="button"
                 onClick={() => handleActivate(block)}
                 className="flex w-full items-center justify-between gap-3 border border-neutral-300 bg-white px-3 py-2 text-left text-xs text-neutral-950"
               >
                 <span>{block.label}</span>
                 <span className="font-mono text-[10px]">{block.state === 'confirmed' ? 'Confirmed' : block.state === 'suggested' ? 'Suggested, not yet confirmed' : block.state === 'previewing' ? 'Previewing' : 'To be confirmed'}</span>
-              </Button>
+              </button>
             </li>
           ))}
         </ul>

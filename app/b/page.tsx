@@ -1,8 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/Button';
-
-
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { analyze, briefToMarkdown, buildBrief, hasDraftEstimates } from '@/lib/engine';
@@ -76,7 +73,7 @@ export default function SharedBriefPage() {
           <p className="font-hand text-xl text-coralText">Shared Rhea brief</p>
           <h1 className="font-display text-3xl font-semibold text-forestDeep">Read-only project record</h1>
         </div>
-        <Button type="button" onClick={() => window.print()} className="rounded-xl bg-forest px-4 py-2 text-sm text-cream">Print / Save PDF</Button>
+        <button type="button" onClick={() => window.print()} className="rounded-xl bg-forest px-4 py-2 text-sm text-cream">Print / Save PDF</button>
       </header>
 
       <article className="paper-card rounded-2xl border border-forest/15 p-6">

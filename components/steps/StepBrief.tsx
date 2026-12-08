@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   CheckCircle2,
   CircleDashed,
@@ -26,6 +27,7 @@ import { encodeShareState } from '@/lib/share';
 import { useRheaStore } from '@/lib/store';
 
 export function StepBrief() {
+  const prefersReduced = useReducedMotion();
   const analysis = useRheaStore((s) => s.analysis);
   const answers = useRheaStore((s) => s.answers);
   const aiQuestionsState = useRheaStore((s) => s.aiQuestions);
@@ -171,14 +173,17 @@ export function StepBrief() {
   }
 
   return (
-    <section
+    <motion.section
+      initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
       className="mx-auto w-full max-w-6xl px-4 py-8"
     >
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="toast-enter fixed bottom-6 right-6 z-50 rounded-2xl bg-forestDeep text-cream px-4 py-3 text-xs font-medium shadow-xl border border-forest/30 flex items-center gap-2"
+          className="fixed bottom-6 right-6 z-50 rounded-2xl bg-forestDeep text-cream px-4 py-3 text-xs font-medium shadow-xl border border-forest/30 flex items-center gap-2"
         >
           <CheckCircle2 className="w-4 h-4 text-coral shrink-0" aria-hidden="true" />
           <span>{toast}</span>
@@ -417,6 +422,6 @@ export function StepBrief() {
       {process.env.NEXT_PUBLIC_ENABLE_DELIVERY === 'true' && (
         <DeliveryCheck />
       )}
-    </section>
+    </motion.section>
   );
 }

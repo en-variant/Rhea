@@ -6,7 +6,6 @@ export const motionDuration = {
   instant: 0.1,
   fast: 0.15,
   base: 0.25,
-  stepChange: 0.3,
   slow: 0.4,
 } as const;
 
@@ -21,7 +20,6 @@ export const motionVariants = {
   fadeUp: { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { duration: motionDuration.base, ease: motionEase.standard } },
   fade: { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: motionDuration.base, ease: motionEase.standard } },
   slideInRight: { initial: { opacity: 0, x: 12 }, animate: { opacity: 1, x: 0 }, transition: { duration: motionDuration.base, ease: motionEase.standard } },
-  stepChange: { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -12 }, transition: { duration: motionDuration.stepChange, ease: motionEase.standard } },
   stagger: { delayChildren: 0, staggerChildren: 0.06 },
 } as const;
 

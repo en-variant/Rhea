@@ -1,8 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/Button';
-
-
 import { useState } from 'react';
 import type { ProjectType, Question } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
@@ -43,7 +40,7 @@ export function AiDebugClient() {
       <label className="block space-y-2 text-sm font-medium">Client request
         <textarea value={text} onChange={(event) => setText(event.target.value)} maxLength={8000} rows={8} className="w-full rounded-xl border border-forest/25 bg-cream p-3" />
       </label>
-      <Button type="button" onClick={run} disabled={busy || !text.trim()} className="rounded-xl bg-forest px-4 py-2 text-cream disabled:opacity-50">{busy ? 'Checking…' : 'Generate and cross-check'}</Button>
+      <button type="button" onClick={run} disabled={busy || !text.trim()} className="rounded-xl bg-forest px-4 py-2 text-cream disabled:opacity-50">{busy ? 'Checking…' : 'Generate and cross-check'}</button>
       {result && <div className="space-y-4">
         <p role="status">Status: {result.status}{result.error ? ` — ${result.error}` : ''}</p>
         <section><h2 className="font-semibold">Questions</h2><pre className="overflow-auto whitespace-pre-wrap rounded-xl bg-white p-4 text-xs">{JSON.stringify(result.questions, null, 2)}</pre></section>

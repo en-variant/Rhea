@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { useMotionOk } from '@/lib/motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Globe, Loader2, Palette, Sparkles } from 'lucide-react';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
@@ -37,7 +37,7 @@ const SAMPLES: {
 ];
 
 export function StepPaste() {
-  const motionOk = useMotionOk();
+  const prefersReduced = useReducedMotion();
   const text = useRheaStore((s) => s.text);
   const projectType = useRheaStore((s) => s.projectType);
   const setText = useRheaStore((s) => s.setText);
@@ -51,7 +51,7 @@ export function StepPaste() {
 
   function handleAnalyze() {
     if (!canSubmit) return;
-    if (!motionOk) {
+    if (prefersReduced) {
       runAnalysis();
       return;
     }
@@ -65,7 +65,10 @@ export function StepPaste() {
   }
 
   return (
-    <section
+    <motion.section
+      initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
       className="mx-auto w-full max-w-4xl px-4 py-8 sm:py-12"
     >
       <div className="background-media-scope mb-7 rounded-3xl px-4 py-4 sm:px-6 sm:py-5">
@@ -73,7 +76,7 @@ export function StepPaste() {
         <div className="relative z-10">
           <p className="font-hand text-2xl text-coralText mb-1">Step 1 — Paste the raw request</p>
           <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-tight text-forestDeep mb-3">
-            <SplitText text="Receipts for every requirement." revealOnce />
+            <SplitText text="Receipts for every requirement." />
           </h1>
           <p className="text-base text-forestDeep/80 max-w-2xl leading-relaxed">
             {pickCopy(STEP_INTROS.paste, 0)}
@@ -187,6 +190,6 @@ export function StepPaste() {
           </Button>
         </div>
       </div>
-    </section>
+    </motion.section>
   );
 }

@@ -1,8 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/Button';
-
-
 import { useEffect, useRef, type MouseEvent } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check, CircleDashed, TriangleAlert } from 'lucide-react';
@@ -59,7 +56,7 @@ export function BlockView({ block, active = false, pulsing = false, onActivate, 
       className={`w-full border-2 ${statusClass} ${active ? 'ring-2 ring-neutral-950 ring-offset-2' : ''}`}
     >
       <div className="flex min-h-10 items-center justify-between gap-3 border-b border-neutral-300 px-3 py-2">
-        <Button
+        <button
           type="button"
           onMouseEnter={() => onHover(block)}
           onMouseLeave={() => onHover(null)}
@@ -74,16 +71,16 @@ export function BlockView({ block, active = false, pulsing = false, onActivate, 
           {block.state === 'tbc' && <CircleDashed className="h-4 w-4 shrink-0 text-[#B8432F]" aria-hidden="true" />}
           <span className="font-display text-sm font-semibold">{block.label}</span>
           <span className="ml-auto font-mono text-[11px] text-neutral-950">{stateLabel}</span>
-        </Button>
+        </button>
 
         {block.state === 'tbc' && canOpen && (
-          <Button
+          <button
             type="button"
             onClick={() => onActivate(block)}
             className="shrink-0 border border-[#B8432F] bg-white px-2 py-1 text-xs font-semibold text-[#B8432F]"
           >
             Decide
-          </Button>
+          </button>
         )}
         {block.state === 'previewing' && (
           <span className="shrink-0 border border-dotted border-[#1F4D3A] bg-white px-2 py-1 text-[10px] font-semibold text-[#14352A]">

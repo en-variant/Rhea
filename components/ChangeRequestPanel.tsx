@@ -1,8 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/Button';
-
-
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { impactForChange, requestBecomesAgreed } from '@/lib/changeRequests';
@@ -64,9 +61,9 @@ export function ChangeRequestPanel() {
           <textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={2} className="mt-1 w-full rounded-lg border border-forest/20 bg-cream px-3 py-2 text-sm" />
         </label>
       </div>
-      <Button type="button" variant="secondary" onClick={addRequest} disabled={!title.trim()} className="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium disabled:opacity-45">
+      <button type="button" onClick={addRequest} disabled={!title.trim()} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-forest px-3 py-2 text-xs font-medium text-cream disabled:opacity-45">
         <Plus className="h-3.5 w-3.5" /> Add change request
-      </Button>
+      </button>
 
       <div className="mt-5 space-y-3">
         {requests.map((request) => (
@@ -98,12 +95,12 @@ function RecordedAgreement({ request, recordSide }: { request: ChangeRequest; re
         <div className="rounded-lg border border-forest/20 p-2">
           <label className="mb-1 block text-[10px]" htmlFor={`client-${request.id}`}>Client typed name</label>
           <input id={`client-${request.id}`} value={clientName} onChange={(event) => setClientName(event.target.value)} className="mb-2 block w-full rounded bg-cream px-2 py-1 text-xs" />
-          <Button type="button" variant="secondary" onClick={() => recordSide(request, 'client', clientName)} className="rounded px-2 py-1 text-xs">Record client</Button>
+          <button type="button" onClick={() => recordSide(request, 'client', clientName)} className="rounded bg-forest px-2 py-1 text-xs text-cream">Record client</button>
         </div>
         <div className="rounded-lg border border-forest/20 p-2">
           <label className="mb-1 block text-[10px]" htmlFor={`freelancer-${request.id}`}>Freelancer typed name</label>
           <input id={`freelancer-${request.id}`} value={freelancerName} onChange={(event) => setFreelancerName(event.target.value)} className="mb-2 block w-full rounded bg-cream px-2 py-1 text-xs" />
-          <Button type="button" variant="secondary" onClick={() => recordSide(request, 'freelancer', freelancerName)} className="rounded px-2 py-1 text-xs">Record freelancer</Button>
+          <button type="button" onClick={() => recordSide(request, 'freelancer', freelancerName)} className="rounded bg-forest px-2 py-1 text-xs text-cream">Record freelancer</button>
         </div>
       </div>
     </div>
