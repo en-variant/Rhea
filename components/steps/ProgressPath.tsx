@@ -1,6 +1,7 @@
 'use client';
 
 import { FileCheck2, HelpCircle, ListChecks, PenLine } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import type { WorkflowStep } from '@/lib/store';
 
 interface ProgressPathProps {
@@ -29,7 +30,7 @@ export function ProgressPath({
 
         return (
           <div key={step} className="flex items-center gap-1 sm:gap-2">
-            <button
+            <Button
               type="button"
               disabled={!canNavigate}
               onClick={() => canNavigate && onSelectStep(step)}
@@ -45,7 +46,7 @@ export function ProgressPath({
               <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{step}.</span>
               <span>{label}</span>
-            </button>
+            </Button>
             {idx < STEPS.length - 1 && (
               <span
                 aria-hidden="true"

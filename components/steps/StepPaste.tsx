@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Globe, Loader2, Palette, Sparkles } from 'lucide-react';
+import { Globe, Loader2, Palette, Sparkles } from 'lucide-react';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import { EMPTY_STATES, LOADING_LINES, STEP_INTROS, pickCopy } from '@/lib/copy';
@@ -94,7 +95,7 @@ export function StepPaste() {
             aria-label="Project type"
             className="inline-flex rounded-xl bg-cream p-1 border border-forest/15"
           >
-            <button
+            <Button
               type="button"
               role="radio"
               aria-checked={projectType === 'website'}
@@ -107,8 +108,8 @@ export function StepPaste() {
             >
               <Globe className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Website</span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               role="radio"
               aria-checked={projectType === 'branding'}
@@ -121,7 +122,7 @@ export function StepPaste() {
             >
               <Palette className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Logo and branding</span>
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -150,7 +151,7 @@ export function StepPaste() {
             <span>Try a sample:</span>
           </span>
           {SAMPLES.map((sample) => (
-            <button
+            <Button
               key={sample.id}
               type="button"
               onClick={() => {
@@ -160,7 +161,7 @@ export function StepPaste() {
               className="rounded-full border border-forest/20 bg-cream px-3 py-1 text-xs font-medium text-forestDeep hover:border-forest hover:bg-forest/5 transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer"
             >
               {sample.label}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -169,7 +170,7 @@ export function StepPaste() {
           <p className="text-xs text-forestDeep/70">
             {isAnalyzing ? (
               <span className="inline-flex items-center gap-2 font-mono text-forest">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                <Loader2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{LOADING_LINES[loadingLineIdx]}</span>
               </span>
             ) : (
@@ -177,15 +178,16 @@ export function StepPaste() {
             )}
           </p>
 
-          <button
+          <Button
             type="button"
+            variant="primary"
+            icon="arrow-right"
             disabled={!canSubmit}
             onClick={handleAnalyze}
             className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream shadow-sm hover:bg-forestDeep transition-colors disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <span>{isAnalyzing ? 'Checking receipts…' : 'Review my request'}</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </div>
     </motion.section>
