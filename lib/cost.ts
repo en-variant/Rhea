@@ -45,7 +45,7 @@ export function differenceHours(a: [number, number] | undefined, b: [number, num
 
 export interface ChosenEstimate {
   topicId: string;
-  option: ChecklistOption;
+  option: ChecklistOption & { typicalHours: [number, number] };
 }
 
 export function chosenEstimates(topics: ChecklistTopic[], answers: Answer[]): ChosenEstimate[] {
@@ -53,7 +53,7 @@ export function chosenEstimates(topics: ChecklistTopic[], answers: Answer[]): Ch
     if (answer.status !== 'confirmed' || !['A', 'B', 'C'].includes(answer.choice)) return [];
     const topic = topics.find((item) => item.id === answer.topicId);
     const option = topic?.options.find((item) => item.id === answer.choice as OptionId);
-    return option?.typicalHours ? [{ topicId: answer.topicId, option }] : [];
+    return option?.typicalHours ? [{ topicId: answer.topicId, option: { ...option, typicalHours: option.typicalHours } }] : [];
   });
 }
 

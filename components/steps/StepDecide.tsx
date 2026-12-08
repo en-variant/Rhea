@@ -28,6 +28,9 @@ export function StepDecide() {
   const analysis = useRheaStore((s) => s.analysis);
   const answers = useRheaStore((s) => s.answers);
   const rewordedQuestions = useRheaStore((s) => s.rewordedQuestions);
+  const aiQuestions = useRheaStore((s) => s.aiQuestions);
+  const aiRequestHash = useRheaStore((s) => s.aiRequestHash);
+  const setAiQuestions = useRheaStore((s) => s.setAiQuestions);
   const saveAnswer = useRheaStore((s) => s.saveAnswer);
   const clearAnswer = useRheaStore((s) => s.clearAnswer);
   const setRewordedQuestion = useRheaStore((s) => s.setRewordedQuestion);
@@ -56,18 +59,26 @@ export function StepDecide() {
   const initialTopicIds = useMemo(() => {
     if (!analysis) return [];
     const confirmedTopics = new Set(answers.filter((answer) => answer.status === 'confirmed').map((answer) => answer.topicId));
-    return analysis.items
+    return [...analysis.items
       .filter((item) => item.label !== 'confirmed' && !confirmedTopics.has(item.topicId))
-      .map((item) => item.topicId);
-  }, [analysis, answers]);
+      .map((item) => item.topicId), ...aiQuestions
+      .filter((question) => !confirmedTopics.has(question.topicId))
+      .map((question) => question.topicId)];
+  }, [analysis, answers, aiQuestions]);
   const openItems = useMemo(() => {
     if (!analysis) return [];
     const topicIds = sessionTopicIds.length ? sessionTopicIds : initialTopicIds;
     return topicIds.flatMap((topicId) => {
       const item = analysis.items.find((candidate) => candidate.topicId === topicId);
-      return item ? [item] : [];
+      if (item) return [item];
+      const aiQuestion = aiQuestions.find((question) => question.topicId === topicId);
+      return aiQuestion ? [{
+        id: aiQuestion.itemId, topicId: aiQuestion.topicId,
+        topic: aiQuestion.topicId.replace(/^ai-/, '').replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
+        label: 'missing' as const, reason: aiQuestion.whyItMatters, priority: 2 as const, blocksWork: false,
+      }] : [];
     });
-  }, [analysis, initialTopicIds, sessionTopicIds]);
+  }, [analysis, aiQuestions, initialTopicIds, sessionTopicIds]);
   const progress = useMemo(
     () => getDecisionProgress(sessionTopicIds.length ? sessionTopicIds : initialTopicIds, answers, deferredTopicIds),
     [answers, deferredTopicIds, initialTopicIds, sessionTopicIds],
@@ -85,15 +96,25 @@ export function StepDecide() {
 
   const baseQuestion: Question | null = useMemo(() => {
     if (!analysis || !currentItem) return null;
-    return getQuestion(currentItem, analysis.projectType);
-  }, [analysis, currentItem]);
+    return getQuestion(currentItem, analysis.projectType) ?? aiQuestions.find((question) => question.itemId === currentItem.id) ?? null;
+  }, [analysis, aiQuestions, currentItem]);
 
   const displayQuestion: Question | null = baseQuestion
     ? rewordedQuestions[baseQuestion.itemId] ?? baseQuestion
     : null;
 
   const checklistTopic = currentItem && analysis
-    ? getTopicsForProject(analysis.projectType).find((topic) => topic.id === currentItem.topicId)
+    ? getTopicsForProject(analysis.projectType).find((topic) => topic.id === currentItem.topicId) ?? (() => {
+      const question = aiQuestions.find((entry) => entry.topicId === currentItem.topicId);
+      if (!question) return undefined;
+      const kind = question.options.some((option) => option.preview) ? 'visual' : question.options.some((option) => option.process) ? 'process' : 'tradeoff';
+      return {
+        id: question.topicId, topic: currentItem.topic, whatIsThis: question.whyItMatters,
+        region: 'none' as const, priority: 2 as const, patterns: [], negations: [],
+        question: question.text, whyItMatters: question.whyItMatters, options: question.options,
+        kind, recommended: question.recommended ?? 'A', verified: false,
+      };
+    })()
     : undefined;
 
   const closeStage = useCallback(() => {
@@ -105,6 +126,33 @@ export function StepDecide() {
   useEffect(() => {
     startDecisionSession(initialTopicIds);
   }, [initialTopicIds, startDecisionSession]);
+
+  const aiGenerationHash = useMemo(() => {
+    const value = `${analysis?.projectType ?? ''}:${analysis?.text ?? ''}`;
+    let hash = 2166136261;
+    for (let index = 0; index < value.length; index += 1) hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+    return `rhea-${(hash >>> 0).toString(16)}`;
+  }, [analysis?.projectType, analysis?.text]);
+
+  useEffect(() => {
+    if (!analysis || aiRequestHash === aiGenerationHash) return;
+    const controller = new AbortController();
+    fetch('/api/ai/questions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: analysis.text,
+        projectType: analysis.projectType,
+        requestHash: aiGenerationHash,
+        existingTopics: getTopicsForProject(analysis.projectType).map(({ id, topic, question }) => ({ id, topic, question })),
+      }),
+      signal: controller.signal,
+    }).then((response) => response.ok ? response.json() : null)
+      .then((data: { questions?: Question[] } | null) => {
+        if (data) setAiQuestions(data.questions ?? [], aiGenerationHash, revision);
+      }).catch(() => {});
+    return () => controller.abort();
+  }, [aiGenerationHash, aiRequestHash, analysis, revision, setAiQuestions]);
 
   const currentTopicId = currentItem?.topicId;
   useEffect(() => {
@@ -141,7 +189,7 @@ export function StepDecide() {
 
   // Non-blocking optional Claude rewording (uses engine wording immediately; swaps within 2s if available)
   useEffect(() => {
-    if (!baseQuestion || rewordedQuestions[baseQuestion.itemId]) return;
+    if (!baseQuestion || baseQuestion.origin === 'ai' || rewordedQuestions[baseQuestion.itemId]) return;
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2000);
@@ -397,6 +445,11 @@ export function StepDecide() {
         <p className="font-hand text-xl text-coralText mb-6">
           Why it matters: {displayQuestion.whyItMatters}
         </p>
+        {displayQuestion.basis && (
+          <blockquote className="mb-6 rounded-xl border-l-4 border-gold bg-gold/10 px-4 py-3 text-sm text-forestDeep">
+            From your request: “{displayQuestion.basis.quote}”
+          </blockquote>
+        )}
 
         {/* Suggested Banner */}
         {existingAnswer?.status === 'suggested' && (
@@ -526,14 +579,14 @@ export function StepDecide() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <button
+              {displayQuestion.recommended && <button
                 type="button"
                 onClick={handleRecommendForMe}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-gold bg-gold/20 px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-gold/30 transition-colors cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-forestDeep" aria-hidden="true" />
                 <span>Recommend for me</span>
-              </button>
+              </button>}
 
               <button
                 type="button"
