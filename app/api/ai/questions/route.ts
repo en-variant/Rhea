@@ -63,6 +63,7 @@ function toQuestion(ai: import('@/lib/ai/schemas').AiQuestion): Question {
     cost: optionText(option.cost),
     effort: option.effort,
     ...(option.reference && 'component' in option.reference ? { preview: { component: option.reference.component, props: option.reference.props } } : {}),
+    ...(option.reference ? { reference: option.reference } : {}),
     ...(option.reference && 'kind' in option.reference && option.reference.kind === 'process' ? { process: option.reference } : {}),
     typicalHours: undefined,
     hoursVerified: false,
@@ -71,6 +72,7 @@ function toQuestion(ai: import('@/lib/ai/schemas').AiQuestion): Question {
   return {
     itemId: ai.id,
     topicId: ai.id,
+    topic: ai.topic,
     text: ai.question,
     whyItMatters: ai.whyItMatters,
     options,

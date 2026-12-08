@@ -23,7 +23,7 @@ export function OptionContent({ topic, options, seenZoom, onZoomComplete }: Opti
   if (topic.kind === 'process') {
     return (
       <div onPointerDownCapture={markInteracted} onKeyDownCapture={markInteracted}>
-        <InteractionHint visible={!hasInteracted} reducedMotion={reducedMotion} />
+        <InteractionHint visible={!hasInteracted} />
         <div className="mb-3 space-y-3">{options.map(option => <TopicIllustration key={option.id} topic={topic} option={option} />)}</div>
         <ProcessStrip topic={topic} options={options} />
       </div>
@@ -32,7 +32,7 @@ export function OptionContent({ topic, options, seenZoom, onZoomComplete }: Opti
   if (topic.kind === 'tradeoff') {
     return (
       <div onPointerDownCapture={markInteracted} onKeyDownCapture={markInteracted}>
-        <InteractionHint visible={!hasInteracted} reducedMotion={reducedMotion} />
+        <InteractionHint visible={!hasInteracted} />
         <div className="mb-3 space-y-3">{options.map(option => <TopicIllustration key={option.id} topic={topic} option={option} />)}</div>
         <TradeoffBars options={options} />
       </div>
@@ -45,7 +45,7 @@ export function OptionContent({ topic, options, seenZoom, onZoomComplete }: Opti
     return (
       <div onPointerDownCapture={markInteracted} onKeyDownCapture={markInteracted}>
         <h3 className="mb-2 text-sm font-semibold text-neutral-900">Option {option.id}: {option.title}</h3>
-        <InteractionHint visible={!hasInteracted} reducedMotion={reducedMotion} />
+        <InteractionHint visible={!hasInteracted} />
         <Camera
           key={`${topic.id}-${option.id}`}
           region={topic.region as RegionId}
@@ -65,9 +65,8 @@ export function OptionContent({ topic, options, seenZoom, onZoomComplete }: Opti
       onPointerDownCapture={markInteracted}
       onKeyDownCapture={markInteracted}
     >
-      <InteractionHint visible={!hasInteracted} reducedMotion={reducedMotion} className="col-span-full" />
+      <InteractionHint visible={!hasInteracted} className="col-span-full" />
       {options.map((option, index) => {
-        const Example = option.preview ? previewRegistry[option.preview.component] : null;
         const initialX = reducedMotion ? 0 : index === 0 ? -16 : 16;
         return (
           <motion.section
@@ -81,9 +80,7 @@ export function OptionContent({ topic, options, seenZoom, onZoomComplete }: Opti
             aria-label={`Option ${option.id}: ${option.title}`}
           >
             <h3 className="mb-2 text-sm font-semibold text-neutral-900">{option.title}</h3>
-            {Example && option.preview
-              ? <Example props={option.preview.props} compact optionId={option.id} />
-              : <p className="text-sm text-neutral-800">{option.work}</p>}
+            <OptionReferenceView topic={topic} option={option} seenZoom={seenZoom} onZoomComplete={onZoomComplete} />
           </motion.section>
         );
       })}
@@ -91,24 +88,47 @@ export function OptionContent({ topic, options, seenZoom, onZoomComplete }: Opti
   );
 }
 
+export function OptionReferenceView({
+  topic,
+  option,
+  seenZoom,
+  onZoomComplete,
+}: {
+  topic: ChecklistTopic;
+  option: ChecklistOption;
+  seenZoom: boolean;
+  onZoomComplete: () => void;
+}) {
+  const reference = option.reference;
+  let content: React.ReactNode;
+  if (reference && 'kind' in reference && reference.kind === 'process') content = <ProcessStrip topic={topic} options={[option]} />;
+  else if (reference && 'kind' in reference && reference.kind === 'tradeoff') content = <TradeoffBars options={[option]} />;
+  else {
+  const preview = reference && 'component' in reference ? reference : option.preview;
+  if (!preview) content = <p className="text-sm text-neutral-800">{option.work}</p>;
+  else {
+    const Example = previewRegistry[preview.component];
+    if (!reference) content = <Example props={preview.props} compact optionId={option.id} />;
+    else {
+      const region = ({ nav: 'header', form: 'form', pageTabs: 'content', blog: 'content', shop: 'content', hero: 'hero' } as const)[preview.component];
+      content = <Camera region={region} seenZoom={seenZoom} onComplete={onZoomComplete} explainer={topic.whatIsThis}><Example props={preview.props} compact optionId={option.id} /></Camera>;
+    }
+  }
+  }
+  return <div className="space-y-2">{content}{option.aiDrafted && <p className="flex flex-wrap items-center gap-2 text-xs text-neutral-800"><span>No estimate yet. Ask your freelancer.</span><span className="border border-[#D9A441] bg-[#FFF8E7] px-2 py-1 font-medium text-[#14352A]">AI-drafted effect</span></p>}</div>;
+}
+
 function InteractionHint({
   visible,
-  reducedMotion,
   className = '',
 }: {
   visible: boolean;
-  reducedMotion: boolean;
   className?: string;
 }) {
   if (!visible) return null;
   return (
     <p className={`mb-2 inline-flex items-center gap-2 text-xs text-neutral-700 ${className}`}>
-      <motion.span
-        className="h-2 w-2 rounded-full bg-[#1F4D3A]"
-        animate={reducedMotion ? { opacity: 1 } : { opacity: [0.35, 1, 0.35] }}
-        transition={reducedMotion ? { duration: 0 } : { duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
-        aria-hidden="true"
-      />
+      <span className="h-2 w-2 rounded-full bg-[#1F4D3A]" aria-hidden="true" />
       Try clicking
     </p>
   );

@@ -249,6 +249,9 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
                     {stage.mode === 'comparing' && pinned.length === 2 && topic.kind === 'visual' ? (
                       <CompareView
                         options={[options[0], options[1]]}
+                        topic={topic}
+                        seenZoom={stage.seenZoom}
+                        onZoomComplete={finishZoom}
                         onUnpin={unpinOption}
                         onChoose={onChooseOption ? (option) => onChooseOption(option) : () => undefined}
                       />
@@ -268,7 +271,7 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
           {onCompare && pinned.length !== 2 && (
             <button type="button" onClick={onCompare} className="mt-3 rounded-md border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">Compare options</button>
           )}
-          <RateControl />
+          {!topic.options.some((option) => option.aiDrafted) && <RateControl />}
         </div>
         <div id="site-status-panel" role="tabpanel" aria-labelledby="site-status-tab" hidden={tab !== 'site'}>
           <h3 className="font-display text-xl font-semibold text-[#14352A]">Your site so far</h3>
@@ -359,7 +362,9 @@ export function OptionExample({ option }: { option: ChecklistOption | undefined 
         </span>
         {option.typicalHours && <span>Typical {option.typicalHours[0]} to {option.typicalHours[1]} hours</span>}
         {!option.typicalHours && <span>No estimate yet. Ask your freelancer.</span>}
-        {option.hoursVerified === false && <span className="border border-[#D9A441] bg-[#FFF8E7] px-2 py-1 font-medium text-[#14352A]">Draft estimate</span>}
+        {option.aiDrafted
+          ? <span className="border border-[#D9A441] bg-[#FFF8E7] px-2 py-1 font-medium text-[#14352A]">AI-drafted effect</span>
+          : option.hoursVerified === false && <span className="border border-[#D9A441] bg-[#FFF8E7] px-2 py-1 font-medium text-[#14352A]">Draft estimate</span>}
       </div>
     </section>
   );

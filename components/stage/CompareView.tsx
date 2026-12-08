@@ -1,18 +1,22 @@
 'use client';
 
 import { motion, useReducedMotion } from 'framer-motion';
-import type { ChecklistOption, OptionId } from '@/lib/schemas';
+import type { ChecklistOption, ChecklistTopic, OptionId } from '@/lib/schemas';
 import { differenceHours, formatHours } from '@/lib/cost';
 import { CostPanel } from './CostPanel';
 import { OptionExample } from './OptionStage';
+import { OptionReferenceView } from './OptionContent';
 
 interface CompareViewProps {
   options: [ChecklistOption, ChecklistOption];
   onUnpin: (optionId: OptionId) => void;
   onChoose: (option: ChecklistOption) => void;
+  topic?: ChecklistTopic;
+  seenZoom?: boolean;
+  onZoomComplete?: () => void;
 }
 
-export function CompareView({ options, onUnpin, onChoose }: CompareViewProps) {
+export function CompareView({ options, onUnpin, onChoose, topic, seenZoom = true, onZoomComplete = () => undefined }: CompareViewProps) {
   const reducedMotion = useReducedMotion() ?? false;
   const [first, second] = options;
   const difference = differenceHours(first.typicalHours, second.typicalHours);
@@ -47,13 +51,13 @@ export function CompareView({ options, onUnpin, onChoose }: CompareViewProps) {
               <h3 className="font-medium text-neutral-900">Option {option.id}</h3>
               <button type="button" onClick={() => onUnpin(option.id)} className="border border-neutral-400 px-2 py-1 text-xs text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]">Unpin</button>
             </div>
-            <OptionExample option={option} />
-            <CostPanel option={option} />
+            {topic ? <OptionReferenceView topic={topic} option={option} seenZoom={seenZoom} onZoomComplete={onZoomComplete} /> : <OptionExample option={option} />}
+            {!option.aiDrafted && <CostPanel option={option} />}
             <button type="button" onClick={() => onChoose(option)} className="mt-3 border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Choose this</button>
           </motion.section>
         ))}
       </div>
-      <p className="border-t border-neutral-300 pt-3 text-sm text-neutral-900" aria-live="polite">{differenceCopy}</p>
+      <p className="border-t border-neutral-300 pt-3 text-sm text-neutral-900" aria-live="polite">{options.some((option) => option.aiDrafted) ? 'No estimate yet. Ask your freelancer.' : differenceCopy}</p>
     </div>
   );
 }
