@@ -1,18 +1,23 @@
 'use client';
 
 import { useEffect } from 'react';
+import { gsap } from 'gsap';
+import { CustomEase } from 'gsap/CustomEase';
+import { CustomWiggle } from 'gsap/CustomWiggle';
 
 const interactiveSelector =
-  'a, button, article, [role="button"], [role="tab"], [role="option"], [role="switch"], [data-cursor], [data-interactive-card], [class~="cursor-pointer"], .paper-card, input[type="checkbox"], input[type="radio"], select';
+  'a, button, article, [role="button"], [role="tab"], [role="option"], [role="switch"], [data-cursor], [data-interactive-card], [data-magnetic], [data-demo-button], [data-sample-chip], [data-missing-card], [class~="cursor-pointer"], .paper-card, input[type="checkbox"], input[type="radio"], select';
 export function InteractiveEffects() {
   useEffect(() => {
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    gsap.registerPlugin(CustomEase, CustomWiggle);
+    CustomWiggle.create('rheaMagneticSpring', { wiggles: 3, type: 'easeOut' });
+    const gsapContext = gsap.context(() => undefined);
     const managedTargets = new Set<HTMLElement>();
     const pressedTargets = new Set<HTMLElement>();
     const pendingKeyboardActivation = new Map<HTMLElement, string>();
     const clickTimeouts = new Map<HTMLElement, number>();
-    const rippleTimeouts = new Set<number>();
     const rippleLayers = new Set<HTMLElement>();
 
     const asElement = (target: EventTarget | null): Element | null => {
@@ -67,6 +72,126 @@ export function InteractiveEffects() {
       return targets;
     };
 
+    const addGsap = (callback: () => void) => {
+      gsapContext.add(callback);
+    };
+
+    const animateNamedHover = (target: HTMLElement, active: boolean) => {
+      if (reducedMotion.matches) return;
+
+      addGsap(() => {
+        if (target.matches('[data-magnetic]')) {
+          if (active) {
+            gsap.to(target, {
+              y: -2,
+              duration: 0.22,
+              ease: 'power2.out',
+              overwrite: 'auto',
+            });
+          } else {
+            gsap.timeline()
+              .to(target, {
+                x: 0,
+                y: 0,
+                duration: 0.22,
+                ease: 'power2.out',
+                overwrite: 'auto',
+              })
+              .to(target, {
+                x: -1.5,
+                y: -1,
+                duration: 0.38,
+                ease: 'rheaMagneticSpring',
+                overwrite: 'auto',
+              });
+          }
+          const underline = target.querySelector<HTMLElement>('[data-pencil-underline]');
+          if (underline) {
+            gsap.to(underline, {
+              scaleX: active ? 1 : 0,
+              duration: 0.3,
+              ease: 'power2.out',
+              overwrite: 'auto',
+            });
+          }
+        }
+
+        if (target.matches('[data-demo-button]')) {
+          gsap.to(target, {
+            y: active ? -2 : 0,
+            rotation: active ? 1 : 0,
+            duration: active ? 0.25 : 0.55,
+            ease: active ? 'power2.out' : 'elastic.out(1, 0.35)',
+            overwrite: 'auto',
+          });
+          const paperclip = target.querySelector<HTMLElement>('[data-paperclip]');
+          if (paperclip) {
+            gsap.to(paperclip, {
+              rotation: active ? 24 : 0,
+              duration: active ? 0.25 : 0.7,
+              ease: active ? 'power2.out' : 'elastic.out(1, 0.3)',
+              transformOrigin: '20% 85%',
+              overwrite: 'auto',
+            });
+          }
+        }
+
+        if (target.matches('[data-sample-chip]')) {
+          gsap.to(target, {
+            y: active ? -4 : 0,
+            rotation: 0,
+            duration: active ? 0.2 : 0.3,
+            ease: 'power2.out',
+            overwrite: 'auto',
+          });
+        }
+
+        if (target.matches('[data-project-option]')) {
+          const selected = target.getAttribute('aria-checked') === 'true';
+          gsap.to(target, {
+            backgroundColor: active && !selected
+              ? 'rgba(255, 111, 89, 0.15)'
+              : 'transparent',
+            duration: 0.15,
+            ease: 'power1.out',
+            overwrite: 'auto',
+          });
+        }
+
+        if (target.matches('[data-missing-card]')) {
+          gsap.to(target, {
+            opacity: active ? 1 : 0.75,
+            backgroundColor: active ? '#fffdf6' : 'rgba(255, 253, 246, 0.85)',
+            duration: 0.3,
+            ease: 'power2.out',
+            overwrite: 'auto',
+          });
+          const outline = target.querySelector<HTMLElement>('[data-missing-outline]');
+          if (outline) {
+            gsap.to(outline, {
+              clipPath: active ? 'inset(0 0% 0 0)' : 'inset(0 100% 0 0)',
+              duration: 0.48,
+              ease: 'power2.inOut',
+              overwrite: 'auto',
+            });
+          }
+        }
+
+        if (target.matches('[data-interactive-tilt]')) {
+          const surface = target.querySelector<HTMLElement>('[data-interactive-surface]');
+          if (surface) {
+            gsap.to(surface, {
+              rotationX: 0,
+              rotationY: 0,
+              duration: active ? 0.2 : 0.6,
+              ease: active ? 'power2.out' : 'elastic.out(1, 0.4)',
+              overwrite: 'auto',
+            });
+          }
+        }
+      });
+    };
+
     const setHover = (target: HTMLElement, active: boolean) => {
       if (active) {
         target.dataset.interactiveHover = 'true';
@@ -83,6 +208,7 @@ export function InteractiveEffects() {
           element.style.removeProperty('--interactive-parallax-y');
         });
       }
+      animateNamedHover(target, active);
     };
 
     const transitionHover = (from: EventTarget | null, to: EventTarget | null) => {
@@ -114,21 +240,35 @@ export function InteractiveEffects() {
 
         const normalizedX = Math.max(-1, Math.min(1, ((event.clientX - bounds.left) / bounds.width - 0.5) * 2));
         const normalizedY = Math.max(-1, Math.min(1, ((event.clientY - bounds.top) / bounds.height - 0.5) * 2));
-        target.style.setProperty('--interactive-tilt-x', `${normalizedX * 6}deg`);
-        target.style.setProperty('--interactive-tilt-y', `${normalizedY * -6}deg`);
         target.style.setProperty('--interactive-glow-x', `${(normalizedX + 1) * 50}%`);
         target.style.setProperty('--interactive-glow-y', `${(normalizedY + 1) * 50}%`);
 
-        const parallaxElements = [
-          ...(target.matches('[data-interactive-parallax]') ? [target] : []),
-          ...target.querySelectorAll<HTMLElement>('[data-interactive-parallax]'),
-        ];
-        parallaxElements.forEach((element, index) => {
-          const depth = index % 2 === 0 ? 1 : -1;
-          element.style.setProperty('--interactive-parallax-x', `${normalizedX * 4 * depth}px`);
-          element.style.setProperty('--interactive-parallax-y', `${normalizedY * 4 * depth}px`);
-        });
+        const surface = target.querySelector<HTMLElement>('[data-interactive-surface]');
+        if (surface && !reducedMotion.matches) {
+          addGsap(() => gsap.to(surface, {
+            rotationX: normalizedY * -6,
+            rotationY: normalizedX * 6,
+            transformPerspective: 1000,
+            duration: 0.3,
+            ease: 'power2.out',
+            overwrite: 'auto',
+          }));
+        }
       });
+
+      const magnetic = asElement(event.target)?.closest('[data-magnetic]');
+      if (magnetic instanceof HTMLElement && !magnetic.matches(':disabled') && !reducedMotion.matches) {
+        const bounds = magnetic.getBoundingClientRect();
+        const x = Math.max(-8, Math.min(8, (event.clientX - bounds.left - bounds.width / 2) * 0.12));
+        const y = Math.max(-6, Math.min(6, (event.clientY - bounds.top - bounds.height / 2) * 0.12));
+        addGsap(() => gsap.to(magnetic, {
+          x,
+          y,
+          duration: 0.25,
+          ease: 'power2.out',
+          overwrite: 'auto',
+        }));
+      }
     };
 
     const setPressed = (target: HTMLElement, pressed: boolean) => {
@@ -185,14 +325,22 @@ export function InteractiveEffects() {
       layer.append(ripple);
       document.body.append(layer);
       rippleLayers.add(layer);
-      window.requestAnimationFrame(() => ripple.classList.add('is-active'));
-
-      const timeout = window.setTimeout(() => {
-        layer.remove();
-        rippleLayers.delete(layer);
-        rippleTimeouts.delete(timeout);
-      }, 560);
-      rippleTimeouts.add(timeout);
+      addGsap(() => {
+        gsap.fromTo(
+          ripple,
+          { scale: 0, opacity: 0.42 },
+          {
+            scale: 18,
+            opacity: 0,
+            duration: 0.55,
+            ease: 'power2.out',
+            onComplete: () => {
+              layer.remove();
+              rippleLayers.delete(layer);
+            },
+          },
+        );
+      });
     };
 
     const onPointerOver = (event: PointerEvent) => {
@@ -220,6 +368,7 @@ export function InteractiveEffects() {
     const onFocusIn = (event: FocusEvent) => {
       collectTargets(event.target).forEach((target) => {
         target.dataset.interactiveFocus = 'true';
+        animateNamedHover(target, true);
       });
     };
 
@@ -230,6 +379,7 @@ export function InteractiveEffects() {
         .filter((target) => !next.includes(target))
         .forEach((target) => {
           delete target.dataset.interactiveFocus;
+          animateNamedHover(target, false);
         });
     };
 
@@ -291,7 +441,7 @@ export function InteractiveEffects() {
       window.removeEventListener('blur', resetAll);
       window.removeEventListener('rhea:interactive-reset', resetAll);
       clickTimeouts.forEach((timeout) => window.clearTimeout(timeout));
-      rippleTimeouts.forEach((timeout) => window.clearTimeout(timeout));
+      gsapContext.revert();
       rippleLayers.forEach((layer) => layer.remove());
       pressedTargets.forEach((target) => delete target.dataset.interactivePressed);
       managedTargets.forEach((target) => {

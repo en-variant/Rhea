@@ -147,22 +147,6 @@
   pointer-events: none;
 }
 
-.options[data-path-highlight='true'] {
-  animation: roleOptionsPulse 600ms ease-out;
-}
-
-@keyframes roleOptionsPulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.88;
-    transform: scale(1.015);
-  }
-}
-
 .optionsTitle {
   margin: 0;
   color: #14392c;
@@ -227,11 +211,7 @@
 }
 
 .scrollHint svg {
-  animation: scrollHintNudge 1.4s ease-in-out infinite;
-}
-
-@keyframes scrollHintNudge {
-  50% { transform: translateY(3px); }
+  will-change: transform;
 }
 
 .signInButton,
@@ -244,19 +224,12 @@
   background: #14392c;
   font: 600 0.875rem var(--font-dm-sans), system-ui, sans-serif;
   cursor: pointer;
-  transition:
-    transform 180ms ease,
-    background-color 180ms ease;
+  transition: background-color 180ms ease;
 }
 
 .demoButton {
   color: #14392c;
   background: transparent;
-}
-
-.signInButton:hover:not(:disabled),
-.demoButton:hover:not(:disabled) {
-  transform: translateY(-2px);
 }
 
 .demoButton:hover:not(:disabled) {
@@ -265,8 +238,9 @@
 
 .signInButton:focus-visible,
 .demoButton:focus-visible {
-  outline: 3px solid #14392c;
+  outline: 3px solid #537b89;
   outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgb(83 123 137 / 22%);
 }
 
 .signInButton:disabled,
@@ -324,17 +298,6 @@
   align-items: flex-start;
   padding: clamp(1.15rem, 3vw, 1.75rem);
   border-radius: inherit;
-  transition: transform 220ms cubic-bezier(0.2, 0.75, 0.25, 1);
-}
-
-.card:focus-within .cardFace {
-  transform: scale(1.015);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .card:hover .cardFace {
-    transform: scale(1.015);
-  }
 }
 
 .cardButton {
@@ -355,9 +318,10 @@
 
 .cardButton:focus-visible,
 .cardLink:focus-visible {
-  outline: 3px solid #14392c;
+  outline: 3px solid #537b89;
   outline-offset: 4px;
   border-radius: 8px;
+  box-shadow: 0 0 0 5px rgb(83 123 137 / 23%);
 }
 
 .iconTile {
@@ -526,6 +490,5 @@
   .preview,
   .scrollHint svg {
     transition: none;
-    animation: none;
   }
 }

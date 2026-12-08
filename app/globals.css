@@ -471,18 +471,10 @@ button[data-interactive-kind="card"]::before {
 
 [data-interactive-tilt] > [data-interactive-surface] {
   transform-style: preserve-3d;
-  transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 [data-interactive-motion-surface] {
   transition: border-color 400ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-[data-interactive-parallax] {
-  translate:
-    var(--interactive-parallax-x, 0)
-    var(--interactive-parallax-y, 0);
-  transition: translate 400ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 [data-interactive-decoration] {
@@ -493,21 +485,62 @@ button[data-interactive-kind="card"]::before {
 }
 
 [data-interactive-selected="true"] {
-  border-color: #FF6F59 !important;
+  border-color: #537b89 !important;
 }
 
 [data-interactive-kind]:focus-visible,
 a:focus-visible,
 button:focus-visible,
 article[role="button"]:focus-visible {
-  outline: 2px solid #B43B29;
+  outline: 2px solid #537b89;
   outline-offset: 3px;
-  box-shadow: 0 0 0 4px rgb(255 111 89 / 24%);
+  box-shadow: 0 0 0 4px rgb(83 123 137 / 22%);
 }
 
-[data-interactive-kind][data-interactive-hover="true"],
-[data-interactive-kind][data-interactive-focus="true"] {
+[data-focus-style="ink"]:focus-visible {
+  outline-color: #537b89;
+  box-shadow: 0 0 0 4px rgb(83 123 137 / 22%);
+}
+
+[data-focus-style="gold"]:focus-visible {
+  outline-color: #b88928;
+  box-shadow: 0 0 0 4px rgb(233 185 87 / 30%);
+}
+
+[data-focus-style="card"]:focus-visible {
+  outline-color: #537b89;
+  outline-offset: 4px;
+  box-shadow: 0 0 0 5px rgb(83 123 137 / 23%);
+}
+
+[data-focus-style="text"]:focus-visible {
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #537b89;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+[data-focus-style="highlight"]:focus-visible {
+  outline-color: #9c7a2c;
+  background-color: #f5dc82;
+  color: #14392c;
+  box-shadow: 0 0 0 4px rgb(233 185 87 / 28%);
+}
+
+[data-interactive-kind][data-interactive-hover="true"] {
   border-color: rgb(255 111 89 / 62%);
+}
+
+[data-interactive-kind][data-interactive-focus="true"] {
+  border-color: rgb(83 123 137 / 68%);
+}
+
+[data-project-option][data-interactive-pressed="true"] {
+  scale: 0.98;
 }
 
 button[data-interactive-selected="true"] {
@@ -546,18 +579,8 @@ button[data-interactive-selected="true"] {
   transform: translate(-50%, -50%) scale(0);
 }
 
-.rhea-interactive-ripple.is-active {
-  animation: rhea-interactive-ripple 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-[data-interactive-clicked="true"] {
-  animation: rhea-interactive-spring 440ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: scale;
-}
-
-[data-interactive-clicked="true"] [data-interactive-decoration] {
-  animation: rhea-interactive-icon-pop 440ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: scale;
+[data-missing-outline] {
+  z-index: 2;
 }
 
 [data-interactive-pressed="true"] {
@@ -565,25 +588,9 @@ button[data-interactive-selected="true"] {
   box-shadow: 0 4px 12px -10px rgb(20 53 42 / 50%);
 }
 
-@keyframes rhea-interactive-ripple {
-  0% { opacity: 0.42; transform: translate(-50%, -50%) scale(0); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(18); }
-}
-
-@keyframes rhea-interactive-spring {
-  0% { scale: 1; }
-  42% { scale: 1.02; }
-  100% { scale: 1; }
-}
-
-@keyframes rhea-interactive-icon-pop {
-  0%, 100% { scale: 1; }
-  45% { scale: 1.12; }
-}
-
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  [data-interactive-kind="button"][data-interactive-hover="true"],
-  [data-interactive-kind="button"][data-interactive-focus="true"] {
+  [data-interactive-kind="button"]:not([data-magnetic]):not([data-demo-button]):not([data-sample-chip])[data-interactive-hover="true"],
+  [data-interactive-kind="button"]:not([data-magnetic]):not([data-demo-button]):not([data-sample-chip])[data-interactive-focus="true"] {
     translate: 0 -2px;
     box-shadow: 0 12px 26px -18px rgb(20 53 42 / 70%);
     will-change: translate, box-shadow;
@@ -633,14 +640,6 @@ button[data-interactive-selected="true"] {
   [data-interactive-card][data-interactive-kind="card"][data-interactive-hover="true"]::after,
   [data-interactive-card][data-interactive-kind="card"][data-interactive-focus="true"]::after {
     opacity: 0.65;
-  }
-
-  [data-interactive-tilt][data-interactive-hover="true"] > [data-interactive-surface],
-  [data-interactive-tilt][data-interactive-focus="true"] > [data-interactive-surface] {
-    transform:
-      perspective(1000px)
-      rotateX(var(--interactive-tilt-y, 0deg))
-      rotateY(var(--interactive-tilt-x, 0deg));
   }
 
   [data-interactive-hover="true"] [data-interactive-decoration],

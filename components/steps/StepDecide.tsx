@@ -184,6 +184,8 @@ export function StepDecide() {
           <button
             type="button"
             onClick={() => setCurrentStep(4)}
+            data-magnetic
+            data-focus-style="ink"
             className="rhea-right-arrow-target mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep cursor-pointer"
           >
             <span>Open brief &amp; checklist</span>
@@ -558,6 +560,8 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={() => setCurrentStep(4)}
+                data-magnetic
+                data-focus-style="ink"
                 className="rhea-right-arrow-target inline-flex items-center justify-center gap-2 rounded-xl bg-forestDeep px-5 py-2 text-xs font-medium text-cream hover:bg-forest cursor-pointer"
               >
                 <span>View brief</span>

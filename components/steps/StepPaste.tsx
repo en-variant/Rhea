@@ -1,8 +1,11 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { Globe, Loader2, Palette, Sparkles } from 'lucide-react';
+import { gsap } from 'gsap';
+import { CustomEase } from 'gsap/CustomEase';
+import { CustomWiggle } from 'gsap/CustomWiggle';
 import { RightArrowIcon } from '@/components/RightArrowIcon';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
@@ -51,6 +54,23 @@ const SAMPLES: Record<ProjectType, Array<{
   ],
 };
 
+const PROJECT_MODE_COPY: Record<ProjectType, {
+  heading: string;
+  helper: string;
+  placeholder: string;
+}> = {
+  website: {
+    heading: 'Website project mode',
+    helper: 'Capture the pages, features, and details the website needs.',
+    placeholder: EMPTY_STATES[0],
+  },
+  branding: {
+    heading: 'Logo and branding mode',
+    helper: 'Capture the logo, visual identity, and final brand assets.',
+    placeholder: 'Nothing pasted yet—drop in a logo or branding brief, or try one of the samples below.',
+  },
+};
+
 export function StepPaste() {
   const prefersReduced = useReducedMotion();
   const text = useRheaStore((s) => s.text);
@@ -61,79 +81,276 @@ export function StepPaste() {
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [loadingLineIdx, setLoadingLineIdx] = useState(0);
-  const optionRefs = useRef<Record<ProjectType, (HTMLButtonElement | null)[]>>({
-    website: [],
-    branding: [],
-  });
+  const [displayedProjectType, setDisplayedProjectType] = useState(projectType);
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
+  const stepRef = useRef<HTMLElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const pastePanelRef = useRef<HTMLDivElement>(null);
+  const pasteRulesRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
+  const gsapContextRef = useRef<gsap.Context | null>(null);
+  const timelineRef = useRef<gsap.core.Timeline | null>(null);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const optionIconRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const sampleChipRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const indicatorInitializedRef = useRef(false);
+  const projectTypeRef = useRef(projectType);
+  const [initialRotation] = useState(projectType === 'branding' ? 180 : 0);
+  const targetRotation = useRef(initialRotation);
 
   const canSubmit = text.trim().length > 0 && text.length <= 8000 && !isAnalyzing;
   const reducedMotion = prefersReduced ?? false;
 
-  function renderProjectTypeOptions(faceType: ProjectType) {
-    const options: { type: ProjectType; label: string; Icon: typeof Globe }[] = [
-      { type: 'website', label: 'Website', Icon: Globe },
-      { type: 'branding', label: 'Logo and branding', Icon: Palette },
-    ];
+  useLayoutEffect(() => {
+    const section = stepRef.current;
+    if (!section || reducedMotion) return;
 
-    return (
-      <div role="radiogroup" aria-label="Project type" className="inline-flex rounded-xl bg-cream p-1 border border-forest/15">
-        {options.map(({ type, label, Icon }, index) => {
-          const selected = faceType === type;
-          return (
-            <motion.button
-              key={type}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              tabIndex={selected ? 0 : -1}
-              ref={(node) => { optionRefs.current[faceType][index] = node; }}
-              onClick={() => {
-                setProjectType(type);
-                if (type !== faceType) {
-                  window.requestAnimationFrame(() => {
-                    optionRefs.current[type][index]?.focus();
-                  });
-                }
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-                  event.preventDefault();
-                  const nextType = type === 'website' ? 'branding' : 'website';
-                  setProjectType(nextType);
-                  window.requestAnimationFrame(() => {
-                    optionRefs.current[nextType][nextType === 'website' ? 0 : 1]?.focus();
-                  });
-                }
-              }}
-              whileTap={reducedMotion ? undefined : { scale: 0.98 }}
-              className={`relative inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-[color,background-color,opacity] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
-                selected
-                  ? 'text-cream'
-                  : 'text-forestDeep/75 hover:bg-coral/15 hover:text-forestDeep'
-              }`}
-            >
-              {selected && (
-                <motion.span
-                  layoutId={`project-type-indicator-${faceType}`}
-                  initial={false}
-                  transition={reducedMotion ? { duration: 0.1 } : { type: 'spring', stiffness: 400, damping: 34, mass: 0.8 }}
-                  className="absolute inset-0 rounded-lg bg-forest shadow-sm"
-                  aria-hidden="true"
-                />
-              )}
-              <motion.span
-                animate={{ scale: selected ? 1 : 0.9 }}
-                transition={reducedMotion ? { duration: 0.1 } : { type: 'spring', stiffness: 400, damping: 34, mass: 0.8 }}
-                className="relative z-10 flex"
-              >
-                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-              </motion.span>
-              <span className="relative z-10">{label}</span>
-            </motion.button>
-          );
-        })}
-      </div>
+    const context = gsap.context(() => {
+      gsap.fromTo(
+        section,
+        { opacity: 0, y: 14 },
+        { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' },
+      );
+    }, section);
+
+    return () => context.revert();
+  }, [reducedMotion]);
+
+  useLayoutEffect(() => {
+    const indicator = indicatorRef.current;
+    const activeIndex = projectType === 'website' ? 0 : 1;
+    const activeOption = optionRefs.current[activeIndex];
+    if (!indicator || !activeOption) return;
+
+    const initialize = !indicatorInitializedRef.current || reducedMotion;
+    const target = { x: activeOption.offsetLeft, width: activeOption.offsetWidth };
+    if (initialize) {
+      gsap.set(indicator, target);
+    } else {
+      gsap.to(indicator, {
+        ...target,
+        duration: 0.28,
+        ease: 'power2.out',
+        overwrite: 'auto',
+      });
+    }
+
+    optionRefs.current.forEach((option, index) => {
+      const icon = optionIconRefs.current[index];
+      if (!option || !icon) return;
+      const selected = index === activeIndex;
+      const color = selected ? '#F7F1E3' : 'rgba(20, 53, 42, 0.75)';
+      const backgroundColor = !selected && option.dataset.interactiveHover === 'true'
+        ? 'rgba(255, 111, 89, 0.15)'
+        : 'transparent';
+      if (initialize) {
+        gsap.set(option, { color, backgroundColor });
+        gsap.set(icon, { scale: selected ? 1 : 0.9 });
+      } else {
+        gsap.to(option, {
+          color,
+          backgroundColor,
+          duration: 0.2,
+          ease: 'power1.out',
+          overwrite: 'auto',
+        });
+        gsap.to(icon, {
+          scale: selected ? 1 : 0.9,
+          duration: selected ? 0.2 : 0.15,
+          ease: selected ? 'back.out(1.7)' : 'power1.out',
+          overwrite: 'auto',
+        });
+      }
+    });
+    indicatorInitializedRef.current = true;
+  }, [projectType, reducedMotion]);
+
+  useEffect(() => {
+    const toggle = toggleRef.current;
+    if (!toggle) return;
+    const positionIndicator = () => {
+      const activeIndex = projectTypeRef.current === 'website' ? 0 : 1;
+      const activeOption = optionRefs.current[activeIndex];
+      const indicator = indicatorRef.current;
+      if (!activeOption || !indicator) return;
+      gsap.set(indicator, {
+        x: activeOption.offsetLeft,
+        width: activeOption.offsetWidth,
+      });
+    };
+    const observer = typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(positionIndicator);
+    observer?.observe(toggle);
+    window.addEventListener('resize', positionIndicator);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', positionIndicator);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const panel = pastePanelRef.current;
+    if (!panel || reducedMotion) return;
+
+    const context = gsap.context(() => {
+      gsap.fromTo(
+        panel,
+        { scaleY: 0.94, opacity: 0, transformOrigin: 'top center' },
+        {
+          scaleY: 1,
+          opacity: 1,
+          duration: 0.65,
+          ease: 'power2.out',
+          clearProps: 'transform',
+        },
+      );
+    }, panel);
+
+    return () => context.revert();
+  }, [reducedMotion]);
+
+  useLayoutEffect(() => {
+    const rules = pasteRulesRef.current;
+    if (!rules) return;
+    if (reducedMotion) {
+      gsap.set(rules, { opacity: 0.52 });
+      return;
+    }
+
+    const context = gsap.context(() => {
+      gsap.fromTo(
+        rules,
+        { opacity: 0 },
+        { opacity: 0.52, duration: 0.65, ease: 'power1.out' },
+      );
+    }, rules);
+    return () => context.revert();
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    const chips = sampleChipRefs.current.filter(
+      (chip): chip is HTMLButtonElement => chip !== null,
     );
+    if (reducedMotion || chips.length === 0) return;
+
+    gsap.registerPlugin(CustomEase, CustomWiggle);
+    CustomWiggle.create('rheaChipScatter', { wiggles: 3, type: 'easeOut' });
+    const timeline = gsap.timeline();
+    timeline
+      .fromTo(
+        chips,
+        {
+          opacity: 0,
+          x: () => gsap.utils.random(-24, 24),
+          y: () => gsap.utils.random(14, 30),
+          rotation: () => gsap.utils.random(-8, 8),
+          scale: 0.78,
+        },
+        {
+          opacity: 1,
+          x: 0,
+          y: 0,
+          rotation: 0,
+          scale: 1,
+          duration: 0.72,
+          stagger: 0.08,
+          ease: 'power2.out',
+          clearProps: 'transform',
+        },
+      )
+      .to(
+        chips,
+        {
+          rotation: 3,
+          duration: 0.5,
+          stagger: 0.08,
+          ease: 'rheaChipScatter',
+        },
+        0.82,
+      );
+
+    return () => {
+      timeline.kill();
+      gsap.set(chips, { clearProps: 'transform,opacity' });
+    };
+  }, [displayedProjectType, reducedMotion]);
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+
+    const context = gsap.context(() => undefined, card);
+    gsapContextRef.current = context;
+    return () => {
+      timelineRef.current?.kill();
+      context.revert();
+      gsapContextRef.current = null;
+    };
+  }, []);
+
+  function handleProjectTypeChange(nextType: ProjectType) {
+    if (nextType === projectTypeRef.current) return;
+
+    projectTypeRef.current = nextType;
+    setProjectType(nextType);
+
+    const card = cardRef.current;
+    const context = gsapContextRef.current;
+    if (!card || !context) {
+      setDisplayedProjectType(nextType);
+      setLiveAnnouncement(`Switched to ${PROJECT_MODE_COPY[nextType].heading}`);
+      return;
+    }
+
+    timelineRef.current?.kill();
+    const nextRotation = targetRotation.current + 180;
+    targetRotation.current = nextRotation;
+
+    context.add(() => {
+      const timeline = gsap.timeline();
+      timelineRef.current = timeline;
+
+      if (reducedMotion) {
+        timeline
+          .to(card, { opacity: 0, duration: 0.075, ease: 'power1.out' })
+          .set(card, {
+            rotationY: nextRotation,
+            scale: 1,
+            boxShadow: '0 1px 3px rgba(20, 53, 42, 0.08)',
+          })
+          .call(() => {
+            setDisplayedProjectType(nextType);
+            setLiveAnnouncement(`Switched to ${PROJECT_MODE_COPY[nextType].heading}`);
+          })
+          .to(card, { opacity: 1, duration: 0.075, ease: 'power1.in' });
+        return;
+      }
+
+      timeline
+        .to(card, {
+          rotationY: nextRotation,
+          duration: 0.7,
+          ease: 'power2.inOut',
+        }, 0)
+        .to(card, {
+          scale: 1.03,
+          boxShadow: '0 14px 28px rgba(20, 53, 42, 0.18)',
+          duration: 0.35,
+          ease: 'power2.out',
+        }, 0)
+        .to(card, {
+          scale: 1,
+          boxShadow: '0 1px 3px rgba(20, 53, 42, 0.08)',
+          duration: 0.35,
+          ease: 'power2.in',
+        }, 0.35)
+        .call(() => {
+          setDisplayedProjectType(nextType);
+          setLiveAnnouncement(`Switched to ${PROJECT_MODE_COPY[nextType].heading}`);
+        }, [], 0.35);
+    });
   }
 
   function handleAnalyze() {
@@ -152,10 +369,8 @@ export function StepPaste() {
   }
 
   return (
-    <motion.section
-      initial={prefersReduced ? false : { opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
+    <section
+      ref={stepRef}
       className="mx-auto w-full max-w-4xl px-4 py-8 sm:py-12"
     >
       <div className="background-media-scope mb-7 rounded-3xl px-4 py-4 sm:px-6 sm:py-5">
@@ -171,92 +386,132 @@ export function StepPaste() {
         </div>
       </div>
 
-      <div className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-8">
+      <div
+        ref={pastePanelRef}
+        className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-8"
+        data-paste-panel
+      >
         {/* Project Type Toggle */}
-        <div className="mb-5" role="group" aria-label="Project type card">
-          <div
-            className="relative h-32 w-full sm:h-28"
-            style={{ perspective: 1200 }}
-          >
-            <motion.div
-              initial={false}
-              animate={{ rotateY: reducedMotion ? 0 : projectType === 'branding' ? 180 : 0 }}
-              transition={{
-                duration: reducedMotion ? 0 : 0.6,
-                ease: [0.4, 0.2, 0.2, 1],
+        <div className="mb-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-mono uppercase tracking-wider text-forestDeep/70">
+              Project type
+            </span>
+            <div
+              ref={toggleRef}
+              role="radiogroup"
+              aria-label="Project type"
+              className="relative inline-flex rounded-xl bg-cream p-1 border border-forest/15"
+            >
+              <span
+                ref={indicatorRef}
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-1 left-0 top-1 z-0 rounded-lg bg-forest shadow-sm"
+              />
+              {([
+                { type: 'website', label: 'Website', Icon: Globe },
+                { type: 'branding', label: 'Logo and branding', Icon: Palette },
+              ] as const).map(({ type, label, Icon }, index) => {
+                const selected = projectType === type;
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    data-project-option
+                    data-focus-style="text"
+                    tabIndex={selected ? 0 : -1}
+                    ref={(node) => { optionRefs.current[index] = node; }}
+                    onClick={() => handleProjectTypeChange(type)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+                        event.preventDefault();
+                        const nextIndex = index === 0 ? 1 : 0;
+                        const nextType = nextIndex === 0 ? 'website' : 'branding';
+                        handleProjectTypeChange(nextType);
+                        optionRefs.current[nextIndex]?.focus();
+                      }
+                    }}
+                    className="relative z-10 inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-forest cursor-pointer"
+                  >
+                    <span
+                      ref={(node) => { optionIconRefs.current[index] = node; }}
+                      className="relative z-10 flex"
+                    >
+                      <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                    </span>
+                    <span className="relative z-10">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="relative h-28 w-full" style={{ perspective: 1200 }}>
+            <div
+              ref={cardRef}
+              className="absolute inset-0 rounded-2xl shadow-sm"
+              style={{
+                transform: `rotateY(${initialRotation}deg)`,
+                transformStyle: 'preserve-3d',
               }}
-              className="relative h-full w-full"
-              style={{ transformStyle: 'preserve-3d' }}
             >
               {(['website', 'branding'] as const).map((faceType) => {
-                const isActive = projectType === faceType;
-                const isBranding = faceType === 'branding';
+                const isActive = displayedProjectType === faceType;
+                const Icon = faceType === 'website' ? Globe : Palette;
                 return (
-                  <motion.div
+                  <section
                     key={faceType}
                     aria-hidden={!isActive}
                     inert={!isActive}
-                    animate={{ opacity: reducedMotion ? (isActive ? 1 : 0) : 1 }}
-                    transition={{ duration: reducedMotion ? 0.15 : 0 }}
-                    className={`absolute inset-0 flex flex-col items-center justify-between rounded-2xl border p-3 ${
-                      isBranding
-                        ? 'border-coral/25 bg-coral/5'
-                        : 'border-forest/20 bg-forest/5'
-                    }`}
+                    className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-2xl border border-forest/15 bg-cream p-4 text-center"
                     style={{
                       backfaceVisibility: 'hidden',
                       WebkitBackfaceVisibility: 'hidden',
-                      transform: isBranding && !reducedMotion ? 'rotateY(180deg)' : 'rotateY(0deg)',
-                      pointerEvents: isActive ? 'auto' : 'none',
+                      transform: faceType === 'branding' ? 'rotateY(180deg)' : 'rotateY(0deg)',
                     }}
                   >
-                    <span className="text-xs font-mono uppercase tracking-wider text-forestDeep/70">
-                      Project type
-                    </span>
-                    {renderProjectTypeOptions(faceType)}
-                    <motion.p
-                      initial={false}
-                      animate={{ opacity: isActive ? 1 : 0 }}
-                      transition={{ duration: reducedMotion ? 0.15 : 0.2, delay: reducedMotion || !isActive ? 0 : 0.6 }}
-                      className="flex items-center gap-1.5 text-center text-xs font-medium text-forestDeep/80"
-                      aria-hidden={!isActive}
-                    >
-                      {isBranding ? (
-                        <Palette className="h-3.5 w-3.5 text-coralInk" aria-hidden="true" />
-                      ) : (
-                        <Globe className="h-3.5 w-3.5 text-forest" aria-hidden="true" />
-                      )}
-                      <span>
-                        You&apos;re now working on a {isBranding ? 'Logo and branding' : 'Website'} project
-                      </span>
-                    </motion.p>
-                  </motion.div>
+                    <h2 className="flex items-center gap-2 text-sm font-semibold text-forestDeep">
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                      {PROJECT_MODE_COPY[faceType].heading}
+                    </h2>
+                    <p className="text-xs text-forestDeep/75">
+                      {PROJECT_MODE_COPY[faceType].helper}
+                    </p>
+                  </section>
                 );
               })}
-            </motion.div>
+            </div>
           </div>
-          <p className="sr-only" aria-live="polite" aria-atomic="true">
-            You&apos;re now working on a {projectType === 'branding' ? 'Logo and branding' : 'Website'} project
-          </p>
+          <p className="sr-only" aria-live="polite" aria-atomic="true">{liveAnnouncement}</p>
         </div>
 
         {/* Request Textarea */}
         <label htmlFor="request-input" className="sr-only">
           Client project request
         </label>
-        <textarea
-          id="request-input"
-          rows={6}
-          maxLength={8000}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={
-            projectType === 'branding'
-              ? 'Nothing pasted yet—drop in a logo or branding brief, or try one of the samples below.'
-              : EMPTY_STATES[0]
-          }
-          className="w-full rounded-2xl border border-forest/20 bg-cream p-4 text-base text-forestDeep placeholder:text-forestDeep/45 leading-relaxed focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20 resize-y"
-        />
+        <div className="relative">
+          <div
+            ref={pasteRulesRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-[1px] z-0 rounded-[15px]"
+            style={{
+              backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(20, 53, 42, 0.12) 28px, transparent 29px)',
+              maskImage: 'linear-gradient(to bottom, black 0%, black 70%, transparent 100%)',
+              WebkitMaskImage: 'linear-gradient(to bottom, black 0%, black 70%, transparent 100%)',
+            }}
+          />
+          <textarea
+            id="request-input"
+            rows={6}
+            maxLength={8000}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={PROJECT_MODE_COPY[displayedProjectType].placeholder}
+            className="relative z-10 w-full rounded-2xl border border-forest/20 bg-transparent p-4 text-base text-forestDeep placeholder:text-forestDeep/45 leading-relaxed focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20 resize-y"
+          />
+        </div>
 
         <p className={`mt-2 text-right font-mono text-[10px] ${text.length >= 8000 ? 'text-coralText' : 'text-forestDeep/55'}`}>
           {text.length.toLocaleString()} / 8,000 characters
@@ -268,13 +523,16 @@ export function StepPaste() {
             <Sparkles className="w-3.5 h-3.5 text-coral" aria-hidden="true" />
             <span>Try a sample:</span>
           </span>
-          {SAMPLES[projectType].map((sample) => (
+          {SAMPLES[displayedProjectType].map((sample, index) => (
             <button
               key={sample.id}
+              ref={(element) => { sampleChipRefs.current[index] = element; }}
               type="button"
+              data-focus-style="highlight"
               onClick={() => {
                 setText(sample.text);
               }}
+              data-sample-chip
               className="rounded-full border border-forest/20 bg-cream px-3 py-1 text-xs font-medium text-forestDeep hover:border-forest hover:bg-forest/5 transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer"
             >
               {sample.label}
@@ -299,6 +557,8 @@ export function StepPaste() {
             type="button"
             disabled={!canSubmit}
             onClick={handleAnalyze}
+            data-magnetic
+            data-focus-style="ink"
             className="rhea-right-arrow-target inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream shadow-sm hover:bg-forestDeep transition-colors disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <span>{isAnalyzing ? 'Checking receipts…' : 'Review my request'}</span>
@@ -306,6 +566,6 @@ export function StepPaste() {
           </button>
         </div>
       </div>
-    </motion.section>
+    </section>
   );
 }

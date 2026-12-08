@@ -25,7 +25,6 @@
   background:
     radial-gradient(ellipse at 18% 72%, rgba(72, 143, 111, 0.2), transparent 44%),
     radial-gradient(ellipse at 76% 28%, rgba(35, 112, 84, 0.25), transparent 48%);
-  animation: heroBackgroundDrift 36s ease-in-out infinite alternate;
   pointer-events: none;
 }
 
@@ -78,11 +77,19 @@
   line-height: 0.98;
   text-wrap: balance;
   text-shadow: 0 8px 48px rgba(0, 0, 0, 0.45);
-  animation: welcomeFadeIn 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 .hero h1 span {
   color: #a7e8ce;
+}
+
+.stampWord {
+  display: inline-block;
+  transform-origin: center bottom;
+}
+
+.stampMark {
+  display: block;
 }
 
 .hero h1 svg {
@@ -123,18 +130,30 @@
   font-size: 0.9rem;
   font-weight: 600;
   box-shadow: 0 8px 36px rgba(46, 158, 123, 0.2);
-  transition: transform 180ms ease, background 180ms ease;
+  transition: background 180ms ease;
 }
 
 .primaryAction:hover {
-  transform: translateY(-2px);
   background: #8be0bf;
 }
 
 .primaryAction:focus-visible,
 .scrollHint:focus-visible {
-  outline: 2px solid #a7e8ce;
+  outline: 2px solid #9abac5;
   outline-offset: 4px;
+  box-shadow: 0 0 0 4px rgba(154, 186, 197, 0.22);
+}
+
+.pencilUnderline {
+  position: absolute;
+  right: 1.2rem;
+  bottom: 0.4rem;
+  left: 1.2rem;
+  height: 1px;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: #14392c;
+  pointer-events: none;
 }
 
 .scrollHint {
@@ -150,7 +169,6 @@
   font-size: 0.62rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  animation: hintPulse 2.8s ease-in-out infinite;
 }
 
 .edgeMarks {
@@ -165,7 +183,6 @@
   position: absolute;
   width: 0.9rem;
   height: 0.9rem;
-  animation: edgeMarkDrift 7s ease-in-out infinite alternate;
 }
 
 .edgeMark:nth-child(1) {
@@ -176,60 +193,16 @@
 .edgeMark:nth-child(2) {
   top: 32%;
   right: 8%;
-  animation-delay: -2s;
 }
 
 .edgeMark:nth-child(3) {
   bottom: 24%;
   left: 12%;
-  animation-delay: -4s;
 }
 
 .edgeMark:nth-child(4) {
   right: 14%;
   bottom: 19%;
-  animation-delay: -1s;
-}
-
-@keyframes welcomeFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes heroBackgroundDrift {
-  from {
-    transform: translate3d(-1.5%, 1%, 0) scale(1);
-  }
-  to {
-    transform: translate3d(1.5%, -1%, 0) scale(1.04);
-  }
-}
-
-@keyframes edgeMarkDrift {
-  from {
-    transform: translate3d(0, -4px, 0);
-    opacity: 0.35;
-  }
-  to {
-    transform: translate3d(3px, 5px, 0);
-    opacity: 0.7;
-  }
-}
-
-@keyframes hintPulse {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 1;
-  }
 }
 
 @media (max-width: 600px) {
@@ -245,13 +218,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero h1,
-  .scrollHint,
-  .heroBackground::after,
-  .edgeMark {
-    animation: none;
-  }
-
   .primaryAction {
     transition: none;
   }

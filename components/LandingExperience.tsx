@@ -466,7 +466,14 @@ export function LandingExperience({
                 <p className="font-hand text-2xl text-coral">People make every decision.</p>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-cream/80">Rhea keeps the client’s words at the center, then helps both sides make the open decisions together.</p>
               </div>
-              <button data-thread-end type="button" onClick={navigateToRoleOptions} className="inline-flex w-fit items-center gap-2 rounded-xl bg-cream px-4 py-2.5 text-sm font-semibold text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream">See your path</button>
+              <button data-thread-end data-magnetic data-focus-style="gold" type="button" onClick={navigateToRoleOptions} className="relative inline-flex w-fit items-center gap-2 rounded-xl bg-cream px-4 py-2.5 text-sm font-semibold text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream">
+                <span>See your path</span>
+                <span
+                  aria-hidden="true"
+                  data-pencil-underline
+                  className="pointer-events-none absolute bottom-1 left-4 right-4 h-px origin-left scale-x-0 bg-forestDeep"
+                />
+              </button>
             </div>
           </motion.div>
         </div>
@@ -592,6 +599,8 @@ export function LandingExperience({
                     <button
                       type="button"
                       onClick={continueAsClient}
+                      data-magnetic
+                      data-focus-style="ink"
                       className="rhea-right-arrow-target inline-flex items-center justify-center gap-2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-cream transition-colors hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
                     >
                       <span>Continue as client</span>

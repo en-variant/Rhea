@@ -1,6 +1,8 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useRef } from 'react';
+import { useReducedMotion } from 'framer-motion';
+import { gsap } from 'gsap';
 import type { Label } from '@/lib/schemas';
 
 interface HighlightSweepProps {
@@ -8,6 +10,7 @@ interface HighlightSweepProps {
   id: string;
   controls: string;
   overlapping?: boolean;
+  sweepDelay?: number;
   onActivate: () => void;
   label: Label;
   ariaLabel?: string;
@@ -43,6 +46,7 @@ export function HighlightSweep({
   id,
   controls,
   overlapping = false,
+  sweepDelay = 0,
   onActivate,
   label,
   ariaLabel,
@@ -56,6 +60,41 @@ export function HighlightSweep({
 }: HighlightSweepProps) {
   const prefersReduced = useReducedMotion();
   const styles = HIGHLIGHT_CLASSES[label];
+  const sweepRef = useRef<HTMLSpanElement>(null);
+  const enteredRef = useRef(false);
+
+  useEffect(() => {
+    const sweep = sweepRef.current;
+    if (!sweep || prefersReduced) return;
+
+    if (!enteredRef.current) {
+      enteredRef.current = true;
+      gsap.fromTo(
+        sweep,
+        { scaleX: 0 },
+        {
+          scaleX: isActive ? 1 : 0.92,
+          duration: 0.32,
+          delay: sweepDelay,
+          ease: 'power2.out',
+          transformOrigin: 'left center',
+          overwrite: 'auto',
+        },
+      );
+    } else {
+      gsap.to(sweep, {
+        scaleX: isActive ? 1 : 0.92,
+        duration: 0.32,
+        ease: 'power2.out',
+        transformOrigin: 'left center',
+        overwrite: 'auto',
+      });
+    }
+
+    return () => {
+      gsap.killTweensOf(sweep);
+    };
+  }, [isActive, prefersReduced, sweepDelay]);
 
   return (
     <span
@@ -82,12 +121,10 @@ export function HighlightSweep({
       } ${overlapping ? 'decoration-double underline underline-offset-4' : ''} scroll-mt-40`}
     >
       {!prefersReduced && (
-        <motion.span
+        <span
+          ref={sweepRef}
           aria-hidden="true"
-          initial={{ scaleX: 0 }}
-          animate={{ scaleX: isActive ? 1 : 0.92 }}
-          transition={{ duration: 0.32, ease: 'easeOut' }}
-          style={{ transformOrigin: 'left center' }}
+          style={{ transform: 'scaleX(0)', transformOrigin: 'left center' }}
           className={`pointer-events-none absolute inset-0 rounded z-0 ${styles.sweep}`}
         />
       )}

@@ -239,6 +239,8 @@ export function AuthScreen({
             <button
               type="submit"
               disabled={loading || entering}
+              data-magnetic
+              data-focus-style="ink"
               className="rhea-right-arrow-target w-full inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
             >
               <span>{loading ? 'Opening notebook…' : mode === 'login' ? 'Sign in' : 'Create & enter'}</span>

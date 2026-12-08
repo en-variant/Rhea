@@ -1,7 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useReducedMotion } from 'framer-motion';
+import { gsap } from 'gsap';
 import { ArrowLeft, FileText } from 'lucide-react';
 import { RightArrowIcon } from '@/components/RightArrowIcon';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
@@ -66,6 +67,7 @@ export function StepReview() {
   const setHoveredItemId = useRheaStore((s) => s.setHoveredItemId);
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
 
+  const sectionRef = useRef<HTMLElement>(null);
   const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 });
   const [tooltipItem, setTooltipItem] = useState<Item | null>(null);
 
@@ -73,6 +75,59 @@ export function StepReview() {
     () => (analysis ? buildHighlightedSegments(analysis.text, analysis.items) : []),
     [analysis]
   );
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || prefersReduced) return;
+
+    const context = gsap.context(() => {
+      gsap.fromTo(
+        section,
+        { opacity: 0, y: 12 },
+        { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' },
+      );
+      const entrances = [
+        {
+          selector: '[data-review-status="confirmed"]',
+          from: { opacity: 0, y: 18, scale: 0.96 },
+          ease: 'power2.out',
+          delay: 0.08,
+        },
+        {
+          selector: '[data-review-status="unclear"]',
+          from: { opacity: 0, x: -12, rotation: -1 },
+          ease: 'power2.out',
+          delay: 0.16,
+        },
+        {
+          selector: '[data-review-status="missing"]',
+          from: { opacity: 0, y: 12, scale: 0.93 },
+          ease: 'back.out(1.4)',
+          delay: 0.24,
+        },
+      ] as const;
+      entrances.forEach(({ selector, from, ease, delay }) => {
+        gsap.fromTo(
+          section.querySelectorAll<HTMLElement>(selector),
+          from,
+          {
+            opacity: 1,
+            x: 0,
+            y: 0,
+            rotation: 0,
+            scale: 1,
+            duration: 0.42,
+            stagger: 0.055,
+            delay,
+            ease,
+            clearProps: 'transform',
+          },
+        );
+      });
+    }, section);
+
+    return () => context.revert();
+  }, [analysis, prefersReduced]);
 
   if (!analysis) return null;
 
@@ -84,10 +139,8 @@ export function StepReview() {
   const openCount = counts.unclear + counts.missing;
 
   return (
-    <motion.section
-      initial={prefersReduced ? false : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
+    <section
+      ref={sectionRef}
       className="mx-auto w-full max-w-6xl px-4 py-8"
     >
       <CursorTooltip item={tooltipItem} x={cursorPos.x} y={cursorPos.y} />
@@ -116,6 +169,8 @@ export function StepReview() {
             <button
               type="button"
               onClick={() => setCurrentStep(openCount > 0 ? 3 : 4)}
+              data-magnetic
+              data-focus-style="ink"
               className="rhea-right-arrow-target inline-flex items-center justify-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-coral/90 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
             >
               <span>
@@ -185,6 +240,7 @@ export function StepReview() {
                   key={item.id}
                   id={`highlight-${item.id}`}
                   controls={`review-card-${item.id}`}
+                  sweepDelay={Math.min(i * 0.045, 0.45)}
                   onActivate={() => setHoveredItemId(item.id)}
                   text={seg.text}
                   label={item.label}
@@ -224,25 +280,34 @@ export function StepReview() {
                 </h2>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {groupItems.map((item, idx) => {
+                  {groupItems.map((item) => {
                     const isHovered = hoveredItemId === item.id;
                     return (
-                      <motion.article
+                      <article
                         key={item.id}
                         tabIndex={0}
-                        initial={prefersReduced ? false : { opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.25, delay: Math.min(idx * 0.03, 0.25) }}
+                        data-review-status-card
+                        data-review-status={item.label}
+                        data-missing-card={item.label === 'missing' ? '' : undefined}
+                        data-focus-style="card"
                         onMouseEnter={() => setHoveredItemId(item.id)}
                         onMouseLeave={() => setHoveredItemId(null)}
                         onFocus={() => setHoveredItemId(item.id)}
                         onBlur={() => setHoveredItemId(null)}
-                        className={`rounded-2xl border p-4 transition-all focus-visible:outline-2 focus-visible:outline-forest ${
+                        className={`relative rounded-2xl border p-4 transition-all focus-visible:outline-2 focus-visible:outline-forest ${
                           isHovered
                             ? 'bg-cream border-forest shadow-md -translate-y-0.5'
                             : 'bg-cream/85 border-forest/15'
                         }`}
                       >
+                        {item.label === 'missing' && (
+                          <span
+                            aria-hidden="true"
+                            data-missing-outline
+                            style={{ clipPath: 'inset(0 100% 0 0)' }}
+                            className="pointer-events-none absolute inset-0 rounded-2xl border border-dashed border-coral"
+                          />
+                        )}
                         <div className="flex items-start justify-between gap-2 mb-2">
                           <h3 className="font-display text-base font-semibold text-forestDeep leading-snug">
                             {item.topic}
@@ -259,7 +324,7 @@ export function StepReview() {
                         )}
 
                         <p className="text-xs text-forestDeep/80 leading-relaxed">{item.reason}</p>
-                      </motion.article>
+                      </article>
                     );
                   })}
                 </div>
@@ -268,6 +333,6 @@ export function StepReview() {
           })}
         </div>
       </div>
-    </motion.section>
+    </section>
   );
 }

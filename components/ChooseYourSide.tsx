@@ -9,8 +9,9 @@ import {
   type CSSProperties,
 } from 'react';
 import * as THREE from 'three';
+import { gsap } from 'gsap';
 import Link from 'next/link';
-import { ChevronDown, UserRound, UsersRound } from 'lucide-react';
+import { ChevronDown, Paperclip, UserRound, UsersRound } from 'lucide-react';
 import {
   clamp,
   easeInOutCubic,
@@ -137,6 +138,8 @@ export function ChooseYourSide({
   const scrollHintRef = useRef<HTMLParagraphElement | null>(null);
   const titleWordsRef = useRef<Array<HTMLSpanElement | null>>([]);
   const cardRefs = useRef<Array<HTMLElement | null>>([]);
+  const roleEntrancesPlayedRef = useRef(new Set<number>());
+  const roleEntranceTweensRef = useRef<gsap.core.Tween[]>([]);
   const fallbackPanelRefs = useRef<Array<HTMLDivElement | null>>([]);
   const floatingCardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const threeSceneRef = useRef<ThreeScene | null>(null);
@@ -152,6 +155,45 @@ export function ChooseYourSide({
   const navigationBypassRef = useRef(false);
   const previousTargetProgressRef = useRef(0);
   const transitionActive = useWorkspaceTransitionActive();
+
+  useEffect(() => {
+    const intro = introRef.current;
+    if (!intro || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    const context = gsap.context(() => {
+      gsap.fromTo(
+        intro.querySelectorAll<HTMLElement>('.rhea-intro-reveal'),
+        { opacity: 0, y: 18, rotationX: -8, transformPerspective: 700 },
+        {
+          opacity: 1,
+          y: 0,
+          rotationX: 0,
+          duration: 0.65,
+          stagger: 0.12,
+          ease: 'power2.out',
+          clearProps: 'transform',
+        },
+      );
+      const scrollIcon = scrollHintRef.current?.querySelector('svg');
+      if (scrollIcon) {
+        gsap.to(scrollIcon, {
+          y: 3,
+          duration: 0.7,
+          repeat: -1,
+          yoyo: true,
+          ease: 'sine.inOut',
+        });
+      }
+    }, intro);
+    return () => context.revert();
+  }, []);
+
+  useEffect(() => () => {
+    roleEntranceTweensRef.current.forEach((tween) => tween.kill());
+    roleEntranceTweensRef.current = [];
+  }, []);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -177,11 +219,23 @@ export function ChooseYourSide({
 
   useEffect(() => {
     let timeout = 0;
+    let pulse: gsap.core.Tween | null = null;
+    const options = optionsRef.current;
     const highlightOptions = () => {
-      const options = optionsRef.current;
       if (!options) return;
       if (timeout) window.clearTimeout(timeout);
       options.dataset.pathHighlight = 'true';
+      pulse?.kill();
+      if (!reducedMotionRef.current) {
+        pulse = gsap.to(options, {
+          scale: 1.015,
+          duration: 0.3,
+          repeat: 1,
+          yoyo: true,
+          ease: 'power1.inOut',
+          onComplete: () => gsap.set(options, { clearProps: 'scale' }),
+        });
+      }
       timeout = window.setTimeout(() => {
         options.removeAttribute('data-path-highlight');
         timeout = 0;
@@ -192,12 +246,22 @@ export function ChooseYourSide({
     return () => {
       window.removeEventListener('rhea:highlight-role-options', highlightOptions);
       if (timeout) window.clearTimeout(timeout);
+      pulse?.kill();
+      if (options) {
+        gsap.set(options, { clearProps: 'scale' });
+      }
     };
   }, []);
 
   useLayoutEffect(() => {
     if (modalOpen) {
       modalWasOpenRef.current = true;
+      roleEntranceTweensRef.current.forEach((tween) => tween.kill());
+      roleEntranceTweensRef.current = [];
+      cardRefs.current.forEach((card) => {
+        const surface = card?.querySelector<HTMLElement>('[data-interactive-surface]');
+        if (surface) gsap.set(surface, { clearProps: 'transform,opacity' });
+      });
       return;
     }
     if (!modalWasOpenRef.current) return;
@@ -217,6 +281,11 @@ export function ChooseYourSide({
       card?.style.setProperty('--reveal-y', '0px');
       card?.style.setProperty('--reveal-rotate', '0deg');
       card?.style.setProperty('--card-pointer-events', 'auto');
+      const surface = card?.querySelector<HTMLElement>('[data-interactive-surface]');
+      if (surface) {
+        gsap.killTweensOf(surface);
+        gsap.set(surface, { clearProps: 'transform,opacity' });
+      }
     });
 
     const clearRestore = () => {
@@ -488,6 +557,36 @@ export function ChooseYourSide({
         : easeInOutCubic(
             seg(progress, start, start + (reducedMotion ? 0.1 : 0.12)),
           );
+      if (
+        enter >= 0.98 &&
+        !reducedMotion &&
+        !roleEntrancesPlayedRef.current.has(index)
+      ) {
+        const surface = card?.querySelector<HTMLElement>('[data-interactive-surface]');
+        const bounds = surface?.getBoundingClientRect();
+        if (surface && bounds && bounds.width > 0 && bounds.height > 0) {
+          roleEntrancesPlayedRef.current.add(index);
+          const isClient = card?.dataset.role === 'client';
+          const tween = gsap.fromTo(
+            surface,
+            isClient
+              ? { y: 12, rotationY: -16, rotationX: 3, transformPerspective: 800 }
+              : { y: -22, rotationZ: -5, scale: 0.94 },
+            {
+              y: 0,
+              rotationY: 0,
+              rotationX: 0,
+              rotationZ: 0,
+              scale: 1,
+              duration: 0.58,
+              delay: isClient ? 0 : 0.14,
+              ease: isClient ? 'power2.out' : 'back.out(1.65)',
+              clearProps: 'transform',
+            },
+          );
+          roleEntranceTweensRef.current.push(tween);
+        }
+      }
       revealStyle(
         card,
         enter,
@@ -651,13 +750,15 @@ export function ChooseYourSide({
         }}
         className={`${styles.card} ${isClient ? styles.cardClient : styles.cardFreelancer}`}
         data-interactive-card="role"
+        data-interactive-tilt
         data-role={role}
         data-interactive-selected={selectedRole === role ? 'true' : undefined}
       >
-        <div className={styles.cardFace}>
+        <div className={styles.cardFace} data-interactive-surface>
           <button
             type="button"
             className={styles.cardButton}
+            data-focus-style="card"
             aria-label={`Choose ${isClient ? 'Client' : 'Freelancer'}`}
             aria-pressed={selectedRole === role}
             disabled={entering}
@@ -684,6 +785,7 @@ export function ChooseYourSide({
           {isClient ? (
             <Link
               className={styles.cardLink}
+              data-focus-style="card"
               href="/client"
               prefetch={false}
               aria-label="Explore the client experience"
@@ -702,6 +804,7 @@ export function ChooseYourSide({
             <button
               type="button"
               className={styles.cardLink}
+              data-focus-style="card"
               aria-label="Explore the freelancer experience"
               disabled={entering}
               onClick={(event) => onChooseRole(role, event.currentTarget)}
@@ -793,11 +896,11 @@ export function ChooseYourSide({
             } as CSSProperties
           }
         >
-          <p className={styles.introEyebrow}>01 / Choose your side</p>
-          <h2 className={styles.introTitle} id="role-title">
+          <p className={`${styles.introEyebrow} rhea-intro-reveal`}>01 / Choose your side</p>
+          <h2 className={`${styles.introTitle} rhea-intro-reveal`} id="role-title">
             Two sides. One shared understanding.
           </h2>
-          <p className={styles.introDescription}>
+          <p className={`${styles.introDescription} rhea-intro-reveal`}>
             Choose a perspective. Rhea brings both people back to the same clear
             project story.
           </p>
@@ -873,6 +976,8 @@ export function ChooseYourSide({
             <button
               type="button"
               className={styles.signInButton}
+              data-magnetic
+              data-focus-style="ink"
               onClick={(event) => onOpenSignIn(event.currentTarget)}
               disabled={entering}
             >
@@ -881,9 +986,13 @@ export function ChooseYourSide({
             <button
               type="button"
               className={styles.demoButton}
+              data-magnetic
+              data-demo-button
+              data-focus-style="gold"
               onClick={onDemo}
               disabled={entering || demoLoading}
             >
+              <Paperclip data-paperclip size={15} aria-hidden="true" />
               {demoLoading ? 'Opening demo…' : 'Try the demo'}
             </button>
           </div>
