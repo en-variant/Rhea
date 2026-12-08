@@ -5,7 +5,6 @@ import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
   Check,
   Clock,
   Coins,
@@ -14,6 +13,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
+import { RightArrowIcon } from '@/components/RightArrowIcon';
 import { EMPTY_STATES } from '@/lib/copy';
 import { getQuestion, getTopicsForProject } from '@/lib/engine';
 import { getDecisionProgress } from '@/lib/progress';
@@ -184,10 +184,10 @@ export function StepDecide() {
           <button
             type="button"
             onClick={() => setCurrentStep(4)}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep cursor-pointer"
+            className="rhea-right-arrow-target mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep cursor-pointer"
           >
             <span>Open brief &amp; checklist</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            <RightArrowIcon />
           </button>
         </div>
       </section>
@@ -558,10 +558,10 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={() => setCurrentStep(4)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-forestDeep px-4 py-2 text-xs font-medium text-cream hover:bg-forest cursor-pointer"
+                className="rhea-right-arrow-target inline-flex items-center justify-center gap-2 rounded-xl bg-forestDeep px-5 py-2 text-xs font-medium text-cream hover:bg-forest cursor-pointer"
               >
                 <span>View brief</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <RightArrowIcon />
               </button>
             </div>
           </div>

@@ -3,13 +3,13 @@
 import { useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
-  ArrowRight,
   Lock,
   Mail,
   Sparkles,
   User,
 } from 'lucide-react';
 import { SplitText } from '@/components/anim/SplitText';
+import { RightArrowIcon } from '@/components/RightArrowIcon';
 import { Logo } from '@/components/Logo';
 import type { AuthUser } from '@/lib/auth';
 import { loginWithCredentials } from '@/lib/auth-client';
@@ -239,10 +239,10 @@ export function AuthScreen({
             <button
               type="submit"
               disabled={loading || entering}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-4 py-3 text-sm font-medium text-cream hover:bg-forestDeep transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+              className="rhea-right-arrow-target w-full inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
             >
               <span>{loading ? 'Opening notebook…' : mode === 'login' ? 'Sign in' : 'Create & enter'}</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              <RightArrowIcon />
             </button>
             </form>
 

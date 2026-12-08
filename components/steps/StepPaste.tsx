@@ -1,39 +1,55 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Globe, Loader2, Palette, Sparkles } from 'lucide-react';
+import { Globe, Loader2, Palette, Sparkles } from 'lucide-react';
+import { RightArrowIcon } from '@/components/RightArrowIcon';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import { EMPTY_STATES, LOADING_LINES, STEP_INTROS, pickCopy } from '@/lib/copy';
 import type { ProjectType } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
 
-const SAMPLES: {
+const SAMPLES: Record<ProjectType, Array<{
   id: string;
   label: string;
-  projectType: ProjectType;
   text: string;
-}[] = [
-  {
-    id: 'vague',
-    label: 'Vague request',
-    projectType: 'website',
-    text: 'Build a modern website quickly. It should have a menu and a contact form.',
-  },
-  {
-    id: 'clear',
-    label: 'Fairly clear website',
-    projectType: 'website',
-    text: 'I need a 5-page website for my bakery by Friday. I will provide the content and photos, and I need a contact form and mobile-friendly layout.',
-  },
-  {
-    id: 'negation',
-    label: "With negations ('no blog')",
-    projectType: 'website',
-    text: 'We want a simple static website with a menu, contact form, no blog, no online payments, and no CMS. Budget is $1500.',
-  },
-];
+}>> = {
+  website: [
+    {
+      id: 'vague',
+      label: 'Vague request',
+      text: 'Build a modern website quickly. It should have a menu and a contact form.',
+    },
+    {
+      id: 'clear',
+      label: 'Fairly clear website',
+      text: 'I need a 5-page website for my bakery by Friday. I will provide the content and photos, and I need a contact form and mobile-friendly layout.',
+    },
+    {
+      id: 'negation',
+      label: "With negations ('no blog')",
+      text: 'We want a simple static website with a menu, contact form, no blog, no online payments, and no CMS. Budget is $1500.',
+    },
+  ],
+  branding: [
+    {
+      id: 'vague',
+      label: 'Vague branding request',
+      text: 'Create a memorable logo and brand identity for my business.',
+    },
+    {
+      id: 'clear',
+      label: 'Fairly clear brand brief',
+      text: 'Create a logo and visual identity for my bakery by Friday. Include a color palette, typography, and files for print and web.',
+    },
+    {
+      id: 'negation',
+      label: "With constraints ('no mascots')",
+      text: 'Design a logo and brand identity with a wordmark and icon. Use warm colors, no mascots, no gradients, and include editable vector files.',
+    },
+  ],
+};
 
 export function StepPaste() {
   const prefersReduced = useReducedMotion();
@@ -45,8 +61,80 @@ export function StepPaste() {
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [loadingLineIdx, setLoadingLineIdx] = useState(0);
+  const optionRefs = useRef<Record<ProjectType, (HTMLButtonElement | null)[]>>({
+    website: [],
+    branding: [],
+  });
 
   const canSubmit = text.trim().length > 0 && text.length <= 8000 && !isAnalyzing;
+  const reducedMotion = prefersReduced ?? false;
+
+  function renderProjectTypeOptions(faceType: ProjectType) {
+    const options: { type: ProjectType; label: string; Icon: typeof Globe }[] = [
+      { type: 'website', label: 'Website', Icon: Globe },
+      { type: 'branding', label: 'Logo and branding', Icon: Palette },
+    ];
+
+    return (
+      <div role="radiogroup" aria-label="Project type" className="inline-flex rounded-xl bg-cream p-1 border border-forest/15">
+        {options.map(({ type, label, Icon }, index) => {
+          const selected = faceType === type;
+          return (
+            <motion.button
+              key={type}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              tabIndex={selected ? 0 : -1}
+              ref={(node) => { optionRefs.current[faceType][index] = node; }}
+              onClick={() => {
+                setProjectType(type);
+                if (type !== faceType) {
+                  window.requestAnimationFrame(() => {
+                    optionRefs.current[type][index]?.focus();
+                  });
+                }
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+                  event.preventDefault();
+                  const nextType = type === 'website' ? 'branding' : 'website';
+                  setProjectType(nextType);
+                  window.requestAnimationFrame(() => {
+                    optionRefs.current[nextType][nextType === 'website' ? 0 : 1]?.focus();
+                  });
+                }
+              }}
+              whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+              className={`relative inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-[color,background-color,opacity] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
+                selected
+                  ? 'text-cream'
+                  : 'text-forestDeep/75 hover:bg-coral/15 hover:text-forestDeep'
+              }`}
+            >
+              {selected && (
+                <motion.span
+                  layoutId={`project-type-indicator-${faceType}`}
+                  initial={false}
+                  transition={reducedMotion ? { duration: 0.1 } : { type: 'spring', stiffness: 400, damping: 34, mass: 0.8 }}
+                  className="absolute inset-0 rounded-lg bg-forest shadow-sm"
+                  aria-hidden="true"
+                />
+              )}
+              <motion.span
+                animate={{ scale: selected ? 1 : 0.9 }}
+                transition={reducedMotion ? { duration: 0.1 } : { type: 'spring', stiffness: 400, damping: 34, mass: 0.8 }}
+                className="relative z-10 flex"
+              >
+                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+              </motion.span>
+              <span className="relative z-10">{label}</span>
+            </motion.button>
+          );
+        })}
+      </div>
+    );
+  }
 
   function handleAnalyze() {
     if (!canSubmit) return;
@@ -85,44 +173,71 @@ export function StepPaste() {
 
       <div className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-8">
         {/* Project Type Toggle */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-          <span className="text-xs font-mono uppercase tracking-wider text-forestDeep/70">
-            Project type
-          </span>
+        <div className="mb-5" role="group" aria-label="Project type card">
           <div
-            role="radiogroup"
-            aria-label="Project type"
-            className="inline-flex rounded-xl bg-cream p-1 border border-forest/15"
+            className="relative h-32 w-full sm:h-28"
+            style={{ perspective: 1200 }}
           >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={projectType === 'website'}
-              onClick={() => setProjectType('website')}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
-                projectType === 'website'
-                  ? 'bg-forest text-cream shadow-sm'
-                  : 'text-forestDeep/75 hover:text-forestDeep'
-              }`}
+            <motion.div
+              initial={false}
+              animate={{ rotateY: reducedMotion ? 0 : projectType === 'branding' ? 180 : 0 }}
+              transition={{
+                duration: reducedMotion ? 0 : 0.6,
+                ease: [0.4, 0.2, 0.2, 1],
+              }}
+              className="relative h-full w-full"
+              style={{ transformStyle: 'preserve-3d' }}
             >
-              <Globe className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Website</span>
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={projectType === 'branding'}
-              onClick={() => setProjectType('branding')}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
-                projectType === 'branding'
-                  ? 'bg-forest text-cream shadow-sm'
-                  : 'text-forestDeep/75 hover:text-forestDeep'
-              }`}
-            >
-              <Palette className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Logo and branding</span>
-            </button>
+              {(['website', 'branding'] as const).map((faceType) => {
+                const isActive = projectType === faceType;
+                const isBranding = faceType === 'branding';
+                return (
+                  <motion.div
+                    key={faceType}
+                    aria-hidden={!isActive}
+                    inert={!isActive}
+                    animate={{ opacity: reducedMotion ? (isActive ? 1 : 0) : 1 }}
+                    transition={{ duration: reducedMotion ? 0.15 : 0 }}
+                    className={`absolute inset-0 flex flex-col items-center justify-between rounded-2xl border p-3 ${
+                      isBranding
+                        ? 'border-coral/25 bg-coral/5'
+                        : 'border-forest/20 bg-forest/5'
+                    }`}
+                    style={{
+                      backfaceVisibility: 'hidden',
+                      WebkitBackfaceVisibility: 'hidden',
+                      transform: isBranding && !reducedMotion ? 'rotateY(180deg)' : 'rotateY(0deg)',
+                      pointerEvents: isActive ? 'auto' : 'none',
+                    }}
+                  >
+                    <span className="text-xs font-mono uppercase tracking-wider text-forestDeep/70">
+                      Project type
+                    </span>
+                    {renderProjectTypeOptions(faceType)}
+                    <motion.p
+                      initial={false}
+                      animate={{ opacity: isActive ? 1 : 0 }}
+                      transition={{ duration: reducedMotion ? 0.15 : 0.2, delay: reducedMotion || !isActive ? 0 : 0.6 }}
+                      className="flex items-center gap-1.5 text-center text-xs font-medium text-forestDeep/80"
+                      aria-hidden={!isActive}
+                    >
+                      {isBranding ? (
+                        <Palette className="h-3.5 w-3.5 text-coralInk" aria-hidden="true" />
+                      ) : (
+                        <Globe className="h-3.5 w-3.5 text-forest" aria-hidden="true" />
+                      )}
+                      <span>
+                        You&apos;re now working on a {isBranding ? 'Logo and branding' : 'Website'} project
+                      </span>
+                    </motion.p>
+                  </motion.div>
+                );
+              })}
+            </motion.div>
           </div>
+          <p className="sr-only" aria-live="polite" aria-atomic="true">
+            You&apos;re now working on a {projectType === 'branding' ? 'Logo and branding' : 'Website'} project
+          </p>
         </div>
 
         {/* Request Textarea */}
@@ -135,7 +250,11 @@ export function StepPaste() {
           maxLength={8000}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={EMPTY_STATES[0]}
+          placeholder={
+            projectType === 'branding'
+              ? 'Nothing pasted yet—drop in a logo or branding brief, or try one of the samples below.'
+              : EMPTY_STATES[0]
+          }
           className="w-full rounded-2xl border border-forest/20 bg-cream p-4 text-base text-forestDeep placeholder:text-forestDeep/45 leading-relaxed focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20 resize-y"
         />
 
@@ -149,12 +268,11 @@ export function StepPaste() {
             <Sparkles className="w-3.5 h-3.5 text-coral" aria-hidden="true" />
             <span>Try a sample:</span>
           </span>
-          {SAMPLES.map((sample) => (
+          {SAMPLES[projectType].map((sample) => (
             <button
               key={sample.id}
               type="button"
               onClick={() => {
-                setProjectType(sample.projectType);
                 setText(sample.text);
               }}
               className="rounded-full border border-forest/20 bg-cream px-3 py-1 text-xs font-medium text-forestDeep hover:border-forest hover:bg-forest/5 transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer"
@@ -181,10 +299,10 @@ export function StepPaste() {
             type="button"
             disabled={!canSubmit}
             onClick={handleAnalyze}
-            className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream shadow-sm hover:bg-forestDeep transition-colors disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+            className="rhea-right-arrow-target inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream shadow-sm hover:bg-forestDeep transition-colors disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
             <span>{isAnalyzing ? 'Checking receipts…' : 'Review my request'}</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            <RightArrowIcon />
           </button>
         </div>
       </div>

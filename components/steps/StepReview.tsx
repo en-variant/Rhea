@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, FileText } from 'lucide-react';
+import { ArrowLeft, FileText } from 'lucide-react';
+import { RightArrowIcon } from '@/components/RightArrowIcon';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { CountUp } from '@/components/anim/CountUp';
 import { CursorTooltip } from '@/components/anim/CursorTooltip';
@@ -115,12 +116,12 @@ export function StepReview() {
             <button
               type="button"
               onClick={() => setCurrentStep(openCount > 0 ? 3 : 4)}
-              className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-coral/90 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+              className="rhea-right-arrow-target inline-flex items-center justify-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-coral/90 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
             >
               <span>
                 {openCount > 0 ? 'Ask me the right questions' : 'Build confirmed brief'}
               </span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              <RightArrowIcon />
             </button>
           </div>
         </div>

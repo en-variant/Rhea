@@ -4,14 +4,6 @@ import { useEffect } from 'react';
 
 const interactiveSelector =
   'a, button, article, [role="button"], [role="tab"], [role="option"], [role="switch"], [data-cursor], [data-interactive-card], [class~="cursor-pointer"], .paper-card, input[type="checkbox"], input[type="radio"], select';
-const arrowSelector =
-  'svg.lucide-arrow-right, svg.lucide-arrow-up-right, svg.lucide-chevron-right';
-
-interface ArrowClone {
-  clone: SVGSVGElement;
-  timeout: number | null;
-}
-
 export function InteractiveEffects() {
   useEffect(() => {
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
@@ -19,7 +11,6 @@ export function InteractiveEffects() {
     const managedTargets = new Set<HTMLElement>();
     const pressedTargets = new Set<HTMLElement>();
     const pendingKeyboardActivation = new Map<HTMLElement, string>();
-    const arrowClones = new Map<SVGSVGElement, ArrowClone>();
     const clickTimeouts = new Map<HTMLElement, number>();
     const rippleTimeouts = new Set<number>();
     const rippleLayers = new Set<HTMLElement>();
@@ -76,79 +67,6 @@ export function InteractiveEffects() {
       return targets;
     };
 
-    const updateArrowPosition = (original: SVGSVGElement, clone: SVGSVGElement) => {
-      const bounds = original.getBoundingClientRect();
-      clone.style.left = `${bounds.left}px`;
-      clone.style.top = `${bounds.top}px`;
-      clone.style.width = `${bounds.width}px`;
-      clone.style.height = `${bounds.height}px`;
-      clone.style.color = getComputedStyle(original).color;
-    };
-
-    let arrowPositionFrame = 0;
-    const syncArrowPositions = () => {
-      if (arrowPositionFrame) return;
-      arrowPositionFrame = window.requestAnimationFrame(() => {
-        arrowPositionFrame = 0;
-        arrowClones.forEach(({ clone }, original) => {
-          if (original.isConnected) updateArrowPosition(original, clone);
-        });
-      });
-    };
-
-    const setArrowActive = (target: HTMLElement, active: boolean) => {
-      target.querySelectorAll<SVGSVGElement>(arrowSelector).forEach((original) => {
-        let record = arrowClones.get(original);
-
-        if (active) {
-          original.dataset.interactiveArrowActive = 'true';
-          if (target.closest('[data-interactive-card="role"]')) {
-            if (record) {
-              if (record.timeout !== null) window.clearTimeout(record.timeout);
-              record.clone.remove();
-              arrowClones.delete(original);
-            }
-            return;
-          }
-          if (!record) {
-            const clone = original.cloneNode(true) as SVGSVGElement;
-            clone.classList.add('rhea-interactive-arrow-clone');
-            clone.setAttribute('aria-hidden', 'true');
-            clone.setAttribute('focusable', 'false');
-            clone.removeAttribute('id');
-            (original.closest('dialog') ?? document.body).append(clone);
-            record = { clone, timeout: null };
-            arrowClones.set(original, record);
-          }
-          if (record.timeout !== null) {
-            window.clearTimeout(record.timeout);
-            record.timeout = null;
-          }
-          updateArrowPosition(original, record.clone);
-          record.clone.classList.add('is-visible');
-          return;
-        }
-
-        delete original.dataset.interactiveArrowActive;
-        if (!record || record.timeout !== null) return;
-        record.clone.classList.remove('is-visible');
-        record.timeout = window.setTimeout(() => {
-          record?.clone.remove();
-          arrowClones.delete(original);
-        }, 420);
-      });
-    };
-
-    const syncArrowActive = (target: HTMLElement) => {
-      setArrowActive(
-        target,
-        (target.dataset.interactiveHover === 'true' ||
-          target.dataset.interactiveFocus === 'true') &&
-          finePointer.matches &&
-          !reducedMotion.matches,
-      );
-    };
-
     const setHover = (target: HTMLElement, active: boolean) => {
       if (active) {
         target.dataset.interactiveHover = 'true';
@@ -165,7 +83,6 @@ export function InteractiveEffects() {
           element.style.removeProperty('--interactive-parallax-y');
         });
       }
-      syncArrowActive(target);
     };
 
     const transitionHover = (from: EventTarget | null, to: EventTarget | null) => {
@@ -212,8 +129,6 @@ export function InteractiveEffects() {
           element.style.setProperty('--interactive-parallax-y', `${normalizedY * 4 * depth}px`);
         });
       });
-
-      syncArrowPositions();
     };
 
     const setPressed = (target: HTMLElement, pressed: boolean) => {
@@ -305,7 +220,6 @@ export function InteractiveEffects() {
     const onFocusIn = (event: FocusEvent) => {
       collectTargets(event.target).forEach((target) => {
         target.dataset.interactiveFocus = 'true';
-        syncArrowActive(target);
       });
     };
 
@@ -316,7 +230,6 @@ export function InteractiveEffects() {
         .filter((target) => !next.includes(target))
         .forEach((target) => {
           delete target.dataset.interactiveFocus;
-          syncArrowActive(target);
         });
     };
 
@@ -362,8 +275,6 @@ export function InteractiveEffects() {
     document.addEventListener('click', onClick);
     window.addEventListener('blur', resetAll);
     window.addEventListener('rhea:interactive-reset', resetAll);
-    window.addEventListener('scroll', syncArrowPositions, true);
-    window.addEventListener('resize', syncArrowPositions);
 
     return () => {
       document.removeEventListener('pointerover', onPointerOver);
@@ -379,18 +290,8 @@ export function InteractiveEffects() {
       document.removeEventListener('click', onClick);
       window.removeEventListener('blur', resetAll);
       window.removeEventListener('rhea:interactive-reset', resetAll);
-      window.removeEventListener('scroll', syncArrowPositions, true);
-      window.removeEventListener('resize', syncArrowPositions);
-      if (arrowPositionFrame) window.cancelAnimationFrame(arrowPositionFrame);
-
       clickTimeouts.forEach((timeout) => window.clearTimeout(timeout));
       rippleTimeouts.forEach((timeout) => window.clearTimeout(timeout));
-      arrowClones.forEach(({ clone, timeout }, original) => {
-        if (timeout !== null) window.clearTimeout(timeout);
-        clone.remove();
-        delete original.dataset.interactiveArrowActive;
-        original.classList.remove('rhea-interactive-arrow-origin');
-      });
       rippleLayers.forEach((layer) => layer.remove());
       pressedTargets.forEach((target) => delete target.dataset.interactivePressed);
       managedTargets.forEach((target) => {

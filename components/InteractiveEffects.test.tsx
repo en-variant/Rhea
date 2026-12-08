@@ -49,7 +49,7 @@ describe('InteractiveEffects', () => {
     expect(container.querySelector('.rhea-interactive-arrow-clone')).not.toBeInTheDocument();
   });
 
-  it('moves nested role-card arrows without rendering a duplicate arrow', () => {
+  it('does not duplicate nested role-card arrows', () => {
     render(
       <>
         <InteractiveEffects />
@@ -69,7 +69,7 @@ describe('InteractiveEffects', () => {
     fireEvent.pointerOver(card);
     fireEvent.pointerOver(link, { relatedTarget: card });
 
-    expect(arrow).toHaveAttribute('data-interactive-arrow-active', 'true');
+    expect(arrow).not.toHaveAttribute('data-interactive-arrow-active');
     expect(document.body.querySelector('.rhea-interactive-arrow-clone')).not.toBeInTheDocument();
   });
 

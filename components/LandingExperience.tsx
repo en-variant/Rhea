@@ -9,7 +9,8 @@ import {
   type MouseEvent,
 } from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
-import { ArrowRight, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { RightArrowIcon } from '@/components/RightArrowIcon';
 import { Logo } from '@/components/Logo';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -591,9 +592,10 @@ export function LandingExperience({
                     <button
                       type="button"
                       onClick={continueAsClient}
-                      className="inline-flex items-center gap-2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-cream transition-colors hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                      className="rhea-right-arrow-target inline-flex items-center justify-center gap-2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-cream transition-colors hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
                     >
-                      Continue as client <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      <span>Continue as client</span>
+                      <RightArrowIcon />
                     </button>
                   </div>
                 ) : (
