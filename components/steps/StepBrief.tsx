@@ -1,19 +1,20 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
   CheckCircle2,
   CircleDashed,
   Copy,
-  Download,
   Mail,
   MessageSquare,
   ListOrdered,
   Quote as QuoteIcon,
   Sparkles,
+  TriangleAlert,
 } from 'lucide-react';
+import { DownloadFeedbackIcon } from '@/components/anim/DownloadFeedbackIcon';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
@@ -25,6 +26,8 @@ import { briefToMarkdown, buildBrief, getQuestion, hasDraftEstimates as hasDraft
 import type { Brief, BriefSection, Question } from '@/lib/schemas';
 import { encodeShareState } from '@/lib/share';
 import { useRheaStore } from '@/lib/store';
+
+type BriefAction = 'link' | 'brief' | 'json' | 'markdown';
 
 export function StepBrief() {
   const prefersReduced = useReducedMotion();
@@ -41,7 +44,21 @@ export function StepBrief() {
   const changeRequests = useRheaStore((s) => s.changeRequests);
   const decisionLog = useRheaStore((s) => s.boardLog);
 
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null);
+  const [completedAction, setCompletedAction] = useState<{ action: BriefAction; attempt: number } | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const actionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const actionAttempt = useRef(0);
+  const [copiedFormat, setCopiedFormat] = useState<'email' | 'chat' | 'list' | null>(null);
+  const copyFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyAttempt = useRef(0);
+  useEffect(() => () => {
+    copyAttempt.current++;
+    actionAttempt.current++;
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    if (actionTimer.current) clearTimeout(actionTimer.current);
+    if (copyFeedbackTimer.current) clearTimeout(copyFeedbackTimer.current);
+  }, []);
 
   const baseBrief = useMemo(() => {
     if (!analysis) return null;
@@ -101,23 +118,69 @@ export function StepBrief() {
   const confirmedSectionsCount = liveBrief.sections.filter((s) => s.value !== null).length;
   const totalSectionsCount = liveBrief.sections.length;
 
-  function showToastMessage(msg: string) {
-    setToast(msg);
-    setTimeout(() => {
-      setToast((curr) => (curr === msg ? null : curr));
-    }, 2600);
+  function showToastMessage(message: string, error = false) {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast({ message, error });
+    toastTimer.current = setTimeout(() => setToast(null), 2600);
+  }
+
+  function startAction() {
+    if (actionTimer.current) clearTimeout(actionTimer.current);
+    setCompletedAction(null);
+    return ++actionAttempt.current;
+  }
+
+  function acknowledgeAction(action: BriefAction, attempt: number) {
+    if (attempt !== actionAttempt.current) return;
+    setCompletedAction({ action, attempt });
+    actionTimer.current = setTimeout(() => setCompletedAction(null), 1400);
+  }
+
+  function actionIcon(action: BriefAction) {
+    const downloading = action === 'json' || action === 'markdown';
+    const done = completedAction?.action === action;
+    if (downloading) {
+      return <DownloadFeedbackIcon sequence={done ? completedAction.attempt : 0} className="h-3.5 w-3.5" />;
+    }
+    const Icon = done ? CheckCircle2 : Copy;
+    return (
+      <span className="relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center" aria-hidden="true">
+        <AnimatePresence initial={false}>
+          <motion.span key={done ? `copied-${completedAction.attempt}` : 'idle'} className="absolute inset-0 inline-flex"
+            initial={prefersReduced ? false : { scale: 0.72, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: prefersReduced ? 1 : 0.72, opacity: 0 }}
+            transition={{ duration: prefersReduced ? 0 : 0.18, ease: 'easeOut' }}>
+            <Icon className="h-3.5 w-3.5" />
+          </motion.span>
+        </AnimatePresence>
+      </span>
+    );
   }
 
   async function copyToClipboard(content: string, successMessage: string) {
     try {
       await navigator.clipboard.writeText(content);
       showToastMessage(successMessage);
+      return true;
     } catch {
-      showToastMessage(ERROR_STATES[3]);
+      showToastMessage(ERROR_STATES[3], true);
+      return false;
     }
   }
 
-  function handleCopyLink() {
+  async function copyQuestionFormat(format: 'email' | 'chat' | 'list') {
+    const attempt = ++copyAttempt.current;
+    if (copyFeedbackTimer.current) clearTimeout(copyFeedbackTimer.current);
+    setCopiedFormat(null);
+    const success = await copyToClipboard(questionsToText(openQuestions, format), SUCCESS_TOASTS[2]);
+    if (!success || attempt !== copyAttempt.current) return;
+    setCopiedFormat(format);
+    copyFeedbackTimer.current = setTimeout(() => setCopiedFormat(null), 1600);
+  }
+
+  async function handleCopyLink() {
+    const attempt = startAction();
     const encoded = encodeShareState({
       v: 3,
       projectType,
@@ -129,14 +192,15 @@ export function StepBrief() {
       decisionLog,
     });
     if (encoded.length > 6000) {
-      showToastMessage('This brief is too long for a chat link—use Download .json.');
+      showToastMessage('This brief is too long for a chat link—use Download .json.', true);
       return;
     }
     const url = `${window.location.origin}/b#d=${encoded}`;
-    void copyToClipboard(url, 'Share link copied—this URL contains the request text.');
+    if (await copyToClipboard(url, 'Share link copied—this URL contains the request text.')) acknowledgeAction('link', attempt);
   }
 
   function handleDownloadJson() {
+    const attempt = startAction();
     const payload = JSON.stringify({
       v: 3,
       projectType,
@@ -155,10 +219,19 @@ export function StepBrief() {
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
+    acknowledgeAction('json', attempt);
+    showToastMessage('JSON download started.');
+  }
+
+  async function handleCopyBrief() {
+    if (!liveBrief) return;
+    const attempt = startAction();
+    if (await copyToClipboard(briefToMarkdown(liveBrief, { hasDraftEstimates }), SUCCESS_TOASTS[1])) acknowledgeAction('brief', attempt);
   }
 
   function handleDownloadMarkdown() {
     if (!liveBrief) return;
+    const attempt = startAction();
     const md = briefToMarkdown(liveBrief, { hasDraftEstimates });
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -169,6 +242,7 @@ export function StepBrief() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+    acknowledgeAction('markdown', attempt);
     showToastMessage(SUCCESS_TOASTS[3]);
   }
 
@@ -185,8 +259,8 @@ export function StepBrief() {
           aria-live="polite"
           className="fixed bottom-6 right-6 z-50 rounded-2xl bg-forestDeep text-cream px-4 py-3 text-xs font-medium shadow-xl border border-forest/30 flex items-center gap-2"
         >
-          <CheckCircle2 className="w-4 h-4 text-coral shrink-0" aria-hidden="true" />
-          <span>{toast}</span>
+          {toast.error ? <TriangleAlert className="w-4 h-4 text-gold shrink-0" aria-hidden="true" /> : <CheckCircle2 className="w-4 h-4 text-coral shrink-0" aria-hidden="true" />}
+          <span>{toast.message}</span>
         </div>
       )}
 
@@ -222,69 +296,67 @@ export function StepBrief() {
       <div className="paper-card rounded-2xl border border-forest/15 p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-mono text-forestDeep/70 mr-1">Copy open questions:</span>
-          <button
-            type="button"
-            onClick={() =>
-              void copyToClipboard(questionsToText(openQuestions, 'email'), SUCCESS_TOASTS[2])
-            }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest cursor-pointer"
-          >
-            <Mail className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Email</span>
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              void copyToClipboard(questionsToText(openQuestions, 'chat'), SUCCESS_TOASTS[2])
-            }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest cursor-pointer"
-          >
-            <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Chat</span>
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              void copyToClipboard(questionsToText(openQuestions, 'list'), SUCCESS_TOASTS[2])
-            }
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:border-forest cursor-pointer"
-          >
-            <ListOrdered className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>List</span>
-          </button>
+          {([
+            { format: 'email', label: 'Email', Icon: Mail },
+            { format: 'chat', label: 'Chat', Icon: MessageSquare },
+            { format: 'list', label: 'List', Icon: ListOrdered },
+          ] as const).map(({ format, label, Icon }) => {
+            const copied = copiedFormat === format;
+            return (
+              <button
+                key={format}
+                type="button"
+                aria-label={label}
+                data-interactive-motion-surface=""
+                onClick={() => void copyQuestionFormat(format)}
+                className={`inline-flex min-w-[96px] items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${copied ? 'border-forest bg-forest text-cream' : 'border-forest/20 bg-cream text-forestDeep hover:border-forest hover:bg-creamSoft'}`}
+              >
+                {copied ? (
+                  <motion.span initial={prefersReduced ? false : { scale: 0.75 }} animate={{ scale: 1 }} transition={{ duration: 0.18 }}>
+                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </motion.span>
+                ) : <Icon className="w-3.5 h-3.5" aria-hidden="true" />}
+                <span>{copied ? 'Copied!' : label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleCopyLink}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep"
+            onClick={() => void handleCopyLink()}
+            data-interactive-motion-surface=""
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
           >
-            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+            {actionIcon('link')}
             <span>Copy link</span>
           </button>
           <button
             type="button"
             onClick={handleDownloadJson}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep"
+            data-interactive-motion-surface=""
+            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            {actionIcon('json')}
             <span>Download .json</span>
           </button>
           <button
             type="button"
-            onClick={() => void copyToClipboard(briefToMarkdown(liveBrief, { hasDraftEstimates }), SUCCESS_TOASTS[1])}
+            onClick={() => void handleCopyBrief()}
+            data-interactive-motion-surface=""
             className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-forestDeep cursor-pointer"
           >
-            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+            {actionIcon('brief')}
             <span>Copy brief</span>
           </button>
           <button
             type="button"
             onClick={handleDownloadMarkdown}
+            data-interactive-motion-surface=""
             className="inline-flex items-center gap-1.5 rounded-xl bg-coral px-4 py-2 text-xs font-medium text-white hover:bg-coral/90 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            {actionIcon('markdown')}
             <span>Download .md</span>
           </button>
         </div>
@@ -363,7 +435,7 @@ export function StepBrief() {
         </div>
 
         {/* Deliverables Checklist */}
-        <aside className="lg:col-span-4 lg:sticky lg:top-20 paper-card rounded-3xl border border-forest/20 p-6">
+        <aside className="lg:col-span-4 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto paper-card rounded-3xl border border-forest/20 p-6">
           <h2 className="font-display text-xl font-semibold text-forestDeep mb-1">
             Deliverables checklist
           </h2>

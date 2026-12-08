@@ -37,12 +37,12 @@ export function RateControl() {
   }
 
   return (
-    <section className="mt-4 border-t border-neutral-300 pt-3">
-      <button type="button" aria-expanded={open} aria-controls="freelancer-rate-fields" onClick={() => setOpen((value) => !value)} className="border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]">
+    <section className="mt-4 border-t border-forest/15 pt-3">
+      <button type="button" aria-expanded={open} aria-controls="freelancer-rate-fields" onClick={() => setOpen((value) => !value)} className="rounded-lg border border-forest/25 bg-cream px-3 py-2 text-xs font-medium text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]">
         Freelancer rate (demo)
       </button>
       {open && (
-        <div id="freelancer-rate-fields" className="mt-3 grid gap-3 border border-neutral-300 bg-white p-3 sm:grid-cols-3">
+        <div id="freelancer-rate-fields" className="mt-3 grid gap-3 rounded-lg border border-forest/15 bg-cream p-3 sm:grid-cols-3">
           <label className="text-xs text-neutral-900">Currency
             <select value={currency} onChange={(event) => setCurrency(event.target.value as CurrencyCode)} className="mt-1 block w-full border border-neutral-400 px-2 py-2 text-sm">
               <option value="INR">INR</option><option value="USD">USD</option>

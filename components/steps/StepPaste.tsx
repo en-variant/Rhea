@@ -9,31 +9,42 @@ import { EMPTY_STATES, LOADING_LINES, STEP_INTROS, pickCopy } from '@/lib/copy';
 import type { ProjectType } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
 
-const SAMPLES: {
-  id: string;
-  label: string;
-  projectType: ProjectType;
-  text: string;
-}[] = [
-  {
-    id: 'vague',
-    label: 'Vague request',
-    projectType: 'website',
-    text: 'Build a modern website quickly. It should have a menu and a contact form.',
-  },
-  {
-    id: 'clear',
-    label: 'Fairly clear website',
-    projectType: 'website',
-    text: 'I need a 5-page website for my bakery by Friday. I will provide the content and photos, and I need a contact form and mobile-friendly layout.',
-  },
-  {
-    id: 'negation',
-    label: "With negations ('no blog')",
-    projectType: 'website',
-    text: 'We want a simple static website with a menu, contact form, no blog, no online payments, and no CMS. Budget is $1500.',
-  },
-];
+const SAMPLES: Record<ProjectType, { id: string; label: string; text: string }[]> = {
+  website: [
+    {
+      id: 'vague',
+      label: 'Vague request',
+      text: 'Build a modern website quickly. It should have a menu and a contact form.',
+    },
+    {
+      id: 'clear',
+      label: 'Fairly clear website',
+      text: 'I need a 5-page website for my bakery by Friday. I will provide the content and photos, and I need a contact form and mobile-friendly layout.',
+    },
+    {
+      id: 'negation',
+      label: "With negations ('no blog')",
+      text: 'We want a simple static website with a menu, contact form, no blog, no online payments, and no CMS. Budget is $1500.',
+    },
+  ],
+  branding: [
+    {
+      id: 'vague',
+      label: 'Vague request',
+      text: 'I need a modern logo and branding for my café as soon as possible.',
+    },
+    {
+      id: 'clear',
+      label: 'Fairly clear branding',
+      text: 'I need a primary logo and a wordmark for my bakery by Friday. Please deliver SVG and transparent PNG files, a colour palette, and two revision rounds.',
+    },
+    {
+      id: 'negation',
+      label: "With negations ('no tagline')",
+      text: 'We need a simple logo for our café, just one logo, no tagline and no source files. PNG only. Budget is $300.',
+    },
+  ],
+};
 
 export function StepPaste() {
   const prefersReduced = useReducedMotion();
@@ -92,16 +103,19 @@ export function StepPaste() {
           <div
             role="radiogroup"
             aria-label="Project type"
-            className="inline-flex rounded-xl bg-cream p-1 border border-forest/15"
+            className="project-type-track max-w-full rounded-xl bg-cream p-1 border border-forest/15"
+            data-project-type={projectType}
           >
+            <span className="project-type-indicator" aria-hidden="true" />
             <button
               type="button"
               role="radio"
               aria-checked={projectType === 'website'}
               onClick={() => setProjectType('website')}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
+              data-interactive-motion-surface=""
+              className={`relative inline-flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-1.5 text-xs font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
                 projectType === 'website'
-                  ? 'bg-forest text-cream shadow-sm'
+                  ? 'text-cream'
                   : 'text-forestDeep/75 hover:text-forestDeep'
               }`}
             >
@@ -113,9 +127,10 @@ export function StepPaste() {
               role="radio"
               aria-checked={projectType === 'branding'}
               onClick={() => setProjectType('branding')}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
+              data-interactive-motion-surface=""
+              className={`relative inline-flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-1.5 text-xs font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
                 projectType === 'branding'
-                  ? 'bg-forest text-cream shadow-sm'
+                  ? 'text-cream'
                   : 'text-forestDeep/75 hover:text-forestDeep'
               }`}
             >
@@ -149,14 +164,11 @@ export function StepPaste() {
             <Sparkles className="w-3.5 h-3.5 text-coral" aria-hidden="true" />
             <span>Try a sample:</span>
           </span>
-          {SAMPLES.map((sample) => (
+          {SAMPLES[projectType].map((sample) => (
             <button
               key={sample.id}
               type="button"
-              onClick={() => {
-                setProjectType(sample.projectType);
-                setText(sample.text);
-              }}
+              onClick={() => setText(sample.text)}
               className="rounded-full border border-forest/20 bg-cream px-3 py-1 text-xs font-medium text-forestDeep hover:border-forest hover:bg-forest/5 transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer"
             >
               {sample.label}

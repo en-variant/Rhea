@@ -17,6 +17,7 @@ import {
   LoaderCircle,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
+import { DecisionPuzzleTeaser } from './DecisionPuzzleTeaser';
 import { EMPTY_STATES } from '@/lib/copy';
 import { getQuestion, getTopicsForProject } from '@/lib/engine';
 import { getDecisionProgress } from '@/lib/progress';
@@ -259,6 +260,7 @@ export function StepDecide() {
             <span>Open brief &amp; checklist</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
+          <div className="mt-4"><DecisionPuzzleTeaser /></div>
         </div>
       </section>
     );
@@ -415,10 +417,11 @@ export function StepDecide() {
         </p>
         <div className="decide-question-panel absolute inset-0 min-h-0 overflow-y-auto overscroll-contain">
           <div className="mx-auto w-full max-w-[720px] px-4 py-4 sm:px-6">
-            <div className="mb-3" aria-label="Question progress">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2" aria-label="Question progress">
               <p className="font-mono text-xs text-forestDeep/75" aria-live="polite">
                 Question {safeIndex + 1} of {progress.total}
               </p>
+              <DecisionPuzzleTeaser />
             </div>
 
             {displayQuestion.origin === 'ai' && currentItem.id === openItems.find((item) => item.id.startsWith('ai-'))?.id && (
@@ -446,7 +449,7 @@ export function StepDecide() {
                     <span
                       aria-hidden="true"
                       className={`h-3 rounded-full ${
-                        isCurrent ? 'w-7 border-2 border-forest bg-cream' : isDone ? 'w-3 bg-forest' : 'w-3 border border-forest/45 bg-transparent'
+                        isCurrent ? 'w-7 border-2 border-forest bg-cream' : isDeferred ? 'w-3 border border-dashed border-gold bg-gold/15' : isDone ? 'w-3 bg-forest' : 'w-3 border border-forest/45 bg-transparent'
                       }`}
                     />
                     <span className="sr-only">{status}</span>
@@ -642,48 +645,48 @@ export function StepDecide() {
               Save custom
             </button>
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {displayQuestion.recommended && <button
-                type="button"
-                onClick={handleRecommendForMe}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-gold bg-gold/20 px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-gold/30 transition-colors cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-forestDeep" aria-hidden="true" />
-                <span>Recommend for me</span>
-              </button>}
-              {displayQuestion.origin === 'ai' && <button type="button" aria-disabled="true" aria-label="Recommend for me is unavailable" title="Not available for AI-suggested questions" className="group relative inline-flex cursor-not-allowed items-center gap-1 rounded-xl px-2 py-2 text-xs text-forestDeep/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"><Info className="h-3.5 w-3.5" aria-hidden="true" /><span className="pointer-events-none absolute bottom-full left-0 mb-2 hidden w-56 rounded-lg bg-forestDeep px-3 py-2 text-left text-xs text-cream shadow group-hover:block group-focus-visible:block">Not available for AI-suggested questions</span></button>}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 bg-creamSoft py-2 min-[1100px]:sticky min-[1100px]:bottom-0 min-[1100px]:z-10">
+          <div className="flex flex-wrap items-center gap-2">
+            {displayQuestion.recommended && <button
+              type="button"
+              onClick={handleRecommendForMe}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-gold bg-gold/20 px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-gold/30 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-forestDeep" aria-hidden="true" />
+              <span>Recommend for me</span>
+            </button>}
+            {displayQuestion.origin === 'ai' && <button type="button" aria-disabled="true" aria-label="Recommend for me is unavailable" title="Not available for AI-suggested questions" className="group relative inline-flex cursor-not-allowed items-center gap-1 rounded-xl px-2 py-2 text-xs text-forestDeep/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"><Info className="h-3.5 w-3.5" aria-hidden="true" /><span className="pointer-events-none absolute bottom-full left-0 mb-2 hidden w-56 rounded-lg bg-forestDeep px-3 py-2 text-left text-xs text-cream shadow group-hover:block group-focus-visible:block">Not available for AI-suggested questions</span></button>}
 
-              <button
-                type="button"
-                onClick={handleDecideLater}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep/80 hover:bg-creamSoft transition-colors cursor-pointer"
-              >
-                <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Decide later</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleDecideLater}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep/80 hover:bg-creamSoft transition-colors cursor-pointer"
+            >
+              <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Decide later</span>
+            </button>
+          </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => (safeIndex > 0 ? setIndex(safeIndex - 1) : setCurrentStep(2))}
-                className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-3 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Back</span>
-              </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => (safeIndex > 0 ? setIndex(safeIndex - 1) : setCurrentStep(2))}
+              className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-3 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Back</span>
+            </button>
 
-              <button
-                type="button"
-                onClick={() => setCurrentStep(4)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-forestDeep px-4 py-2 text-xs font-medium text-cream hover:bg-forest cursor-pointer"
-              >
-                <span>View brief</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setCurrentStep(4)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-forestDeep px-4 py-2 text-xs font-medium text-cream hover:bg-forest cursor-pointer"
+            >
+              <span>View brief</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
           </div>
         </div>
       </motion.div>

@@ -652,7 +652,7 @@ export function ChooseYourSide({
         className={`${styles.card} ${isClient ? styles.cardClient : styles.cardFreelancer}`}
         data-interactive-card="role"
         data-role={role}
-        data-interactive-selected={selectedRole === role ? 'true' : undefined}
+        data-role-selected={selectedRole === role ? 'true' : undefined}
       >
         <div className={styles.cardFace}>
           <button

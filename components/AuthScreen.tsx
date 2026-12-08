@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Lock,
   Mail,
+  Send,
   Sparkles,
   User,
 } from 'lucide-react';
@@ -33,6 +34,7 @@ export function AuthScreen({
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const submissionStarted = useRef(false);
 
   async function submitCredentials(payload: {
@@ -40,7 +42,7 @@ export function AuthScreen({
     password: string;
     name?: string;
     role: 'client';
-  }) {
+  }, animateHandoff = false) {
     if (submissionStarted.current || entering) return;
     submissionStarted.current = true;
     setError(null);
@@ -48,6 +50,11 @@ export function AuthScreen({
     let succeeded = false;
     try {
       const user = await loginWithCredentials(payload);
+      if (animateHandoff && !prefersReduced) {
+        // A single, local acknowledgement before the existing notebook transition.
+        setConfirmed(true);
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 200));
+      }
       onSuccess(user);
       succeeded = true;
     } catch (cause) {
@@ -55,6 +62,7 @@ export function AuthScreen({
         cause instanceof Error ? cause.message : ERROR_STATES[2],
       );
     } finally {
+      setConfirmed(false);
       setLoading(false);
       if (!succeeded) submissionStarted.current = false;
     }
@@ -67,7 +75,7 @@ export function AuthScreen({
       password,
       name: mode === 'register' ? name : undefined,
       role: 'client',
-    });
+    }, mode === 'login');
   }
 
   return (
@@ -239,10 +247,26 @@ export function AuthScreen({
             <button
               type="submit"
               disabled={loading || entering}
+              aria-busy={loading || entering}
+              data-interactive-motion-surface
+              data-auth-handoff={confirmed ? 'confirmed' : undefined}
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-4 py-3 text-sm font-medium text-cream hover:bg-forestDeep transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
             >
               <span>{loading ? 'Opening notebook…' : mode === 'login' ? 'Sign in' : 'Create & enter'}</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden="true">
+                {confirmed ? (
+                  <motion.span
+                    className="inline-flex"
+                    initial={{ x: 0, y: 0, rotate: 0, opacity: 1 }}
+                    animate={{ x: [0, -2, 10], y: [0, 1, -6], rotate: [0, 0, -10], opacity: [1, 1, 0.35] }}
+                    transition={{ duration: 0.18, times: [0, 0.2, 1], ease: 'easeOut' }}
+                  >
+                    <Send className="h-4 w-4" />
+                  </motion.span>
+                ) : (
+                  <ArrowRight className="h-4 w-4" />
+                )}
+              </span>
             </button>
             </form>
 
