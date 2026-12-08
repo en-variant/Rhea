@@ -3,3 +3,10 @@
   # then build the Next.js app.
   command = "[ -x node_modules/.bin/next ] || npm ci --include=dev; npm run build"
   publish = ".next"
+
+[build.environment]
+  # AI_MODEL holds a public model identifier (not a credential). The same
+  # identifier is used as a hardcoded default model name in the API routes,
+  # which trips secrets scanning. Skip scanning for this key only; the real
+  # secrets (e.g. AI_API_KEY) are still scanned.
+  SECRETS_SCAN_OMIT_KEYS = "AI_MODEL"
