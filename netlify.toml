@@ -1,0 +1,5 @@
+[build]
+  # Install dependencies if the build environment hasn't already done so,
+  # then build the Next.js app.
+  command = "[ -x node_modules/.bin/next ] || npm ci --include=dev; npm run build"
+  publish = ".next"
