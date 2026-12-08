@@ -33,7 +33,7 @@ Counts are literal search matches (one matching line is one occurrence), excludi
 | `animate-bounce` / `animate-float` | 0 | 0 |
 | `whileHover` / `whileTap` | 0 | 0 |
 | `hover:scale` / `hover:-translate` | 0 | 0 |
-| CSS `@keyframes` | 24 | 15 (ambient backgrounds, finite intro, selection, and state transitions remain) |
+| CSS `@keyframes` | 24 | 14 (ambient backgrounds, finite intro, selection, and state transitions remain) |
 | Visible arrow-like workflow labels | Not reliably countable by token search because `=>` also appears in source code. The Playwright DOM scan found none on the five requested workflow views. | 0 |
 
-The workflow action buttons use the shared Button; Review initially shows three Missing items; the global interaction layer and frame-rate counter are removed. Playwright checks icon count and text on Paste, Review, Decide with stage open, Brief, and the read-only brief; it also compares idle screenshots on Review and Decide and checks reduced motion. All app UI buttons outside the isolated stage demo examples use the shared Button. The two remaining role=button controls are custom text/card interactions. Finite motion outside the documented workflow interactions remains limited to background and stage presentation effects; reduced-motion checks cover the workflow and stage zoom.
+The workflow action buttons use the shared Button; Review initially shows three Missing items; the global interaction layer and frame-rate counter are removed. Playwright checks icon count and text on Paste, Review, Decide with stage open, Brief, and the read-only brief; it also compares idle screenshots on Review and Decide and checks reduced motion. Raw buttons remain in stage examples, canvas editor, landing, auth, debug, and read-only brief controls. Finite motion still needs a full tokens and reduced-motion audit across those components.
