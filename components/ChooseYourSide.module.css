@@ -147,21 +147,6 @@
   pointer-events: none;
 }
 
-.options[data-path-highlight='true'] {
-  animation: roleOptionsPulse 600ms ease-out;
-}
-
-@keyframes roleOptionsPulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.88;
-    transform: scale(1.015);
-  }
-}
 
 .optionsTitle {
   margin: 0;
@@ -227,12 +212,10 @@
 }
 
 .scrollHint svg {
-  animation: scrollHintNudge 1.4s ease-in-out infinite;
+
 }
 
-@keyframes scrollHintNudge {
-  50% { transform: translateY(3px); }
-}
+
 
 .signInButton,
 .demoButton {

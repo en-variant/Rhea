@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, LogOut, RotateCcw, Settings2, Sparkles } from 'lucide-react';
-import { Logo, LogoIcon } from '@/components/Logo';
+import { LogoIcon } from '@/components/Logo';
+import { Button } from '@/components/ui/Button';
 import { ProgressPath } from '@/components/steps/ProgressPath';
 import type { AuthUser } from '@/lib/auth';
 import type { WorkflowStep } from '@/lib/store';
@@ -64,7 +65,7 @@ export function AppHeader({
   return (
     <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95">
       <div className="site-container flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5 md:flex-nowrap sm:py-3">
-        <button
+        <Button
           type="button"
           onClick={() => {
             setLogoutError(null);
@@ -72,19 +73,14 @@ export function AppHeader({
           }}
           className="flex items-center gap-2.5 min-w-0 rounded-lg transition-colors hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest cursor-pointer"
         >
-          <span aria-hidden="true" className="sm:hidden">
-            <LogoIcon size={32} />
-          </span>
-          <span aria-hidden="true" className="hidden sm:block">
-            <Logo variant="light" width={132} />
-          </span>
+          <span aria-hidden="true"><LogoIcon size={32} /></span>
           <div aria-hidden="true" className="hidden items-baseline gap-2 min-w-0 xl:flex">
             <span className="hidden 2xl:inline-block font-hand text-base text-coralInk truncate">
               receipts for every requirement
             </span>
           </div>
           <span className="sr-only">Open sign-out confirmation</span>
-        </button>
+        </Button>
 
         <div className="order-3 md:order-2 w-full md:w-auto flex justify-center shrink-0">
           <ProgressPath
@@ -126,7 +122,7 @@ export function AppHeader({
           </details>
 
           {canReset && (
-            <button
+            <Button
               type="button"
               onClick={onReset}
               title="Start a new request"
@@ -135,10 +131,10 @@ export function AppHeader({
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden lg:inline">New</span>
-            </button>
+            </Button>
           )}
 
-          <button
+          <Button
             type="button"
             onClick={() => {
               setLogoutError(null);
@@ -148,7 +144,7 @@ export function AppHeader({
           >
             <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Sign out</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -182,7 +178,7 @@ export function AppHeader({
             </p>
           )}
           <div className="mt-7 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button
+            <Button
               type="button"
               autoFocus
               disabled={loggingOut}
@@ -190,8 +186,8 @@ export function AppHeader({
               className="rounded-xl border border-forest/20 bg-cream px-4 py-2.5 text-sm font-medium text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest disabled:cursor-not-allowed disabled:opacity-60"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               disabled={loggingOut}
               onClick={() => void confirmLogout()}
@@ -199,7 +195,7 @@ export function AppHeader({
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               {loggingOut ? 'Signing out…' : 'Sign out'}
-            </button>
+            </Button>
           </div>
         </div>
       </dialog>
