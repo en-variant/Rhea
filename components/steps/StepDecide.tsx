@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { gentleSpring, motionDuration, motionEase, useMotionOk } from '@/lib/motion';
 import {
   AlertCircle,
   ArrowLeft,
@@ -25,10 +26,11 @@ import { describeOption } from '@/lib/preview/describe';
 import { DecideWorkspace } from '@/components/layout/DecideWorkspace';
 import { aiRequestHash as createAiRequestHash } from '@/lib/ai/requestHash';
 
-const FRIENDLY_AI_LINES = ['Finding useful follow-ups…', 'Checking what your brief may have missed…', 'Grounding each question in your words…'];
+const FRIENDLY_AI_LINE = 'Finding useful follow-ups…';
 
 export function StepDecide() {
-  const prefersReduced = useReducedMotion();
+  const motionOk = useMotionOk();
+  const prefersReduced = !motionOk;
   const analysis = useRheaStore((s) => s.analysis);
   const answers = useRheaStore((s) => s.answers);
   const rewordedQuestions = useRheaStore((s) => s.rewordedQuestions);
@@ -42,10 +44,10 @@ export function StepDecide() {
   const revision = useRheaStore((s) => s.revision);
   const appendBoardLog = useRheaStore((s) => s.appendBoardLog);
   const setCurrentStep = useRheaStore((s) => s.setCurrentStep);
-  const stage = useRheaStore((s) => s.stage);
   const stageOpen = useRheaStore((s) => s.ui.stageOpen);
   const stageDismissed = useRheaStore((s) => s.ui.stageDismissed);
   const stageWidthPercent = useRheaStore((s) => s.ui.stageWidthPercent);
+  const stage = useRheaStore((s) => s.stage);
   const sessionTopicIds = useRheaStore((s) => s.ui.sessionTopicIds);
   const deferredTopicIds = useRheaStore((s) => s.ui.deferredTopicIds);
   const startDecisionSession = useRheaStore((s) => s.startDecisionSession);
@@ -100,7 +102,6 @@ export function StepDecide() {
   const [customDrafts, setCustomDrafts] = useState<Record<string, string>>({});
   const [waitingForAi, setWaitingForAi] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [friendlyLineIndex, setFriendlyLineIndex] = useState(0);
   const [showReceiptContext, setShowReceiptContext] = useState(false);
   const previousAiStatus = useRef(aiQuestionState.status);
 
@@ -154,12 +155,6 @@ export function StepDecide() {
     const timer = window.setTimeout(() => setToast(null), 3200);
     return () => window.clearTimeout(timer);
   }, [aiQuestionState.status, aiQuestions.length, currentStep]);
-
-  useEffect(() => {
-    if (prefersReduced || aiQuestionState.status !== 'loading') return;
-    const timer = window.setInterval(() => setFriendlyLineIndex((index) => (index + 1) % FRIENDLY_AI_LINES.length), 2200);
-    return () => window.clearInterval(timer);
-  }, [aiQuestionState.status, prefersReduced]);
 
   const currentTopicId = currentItem?.topicId;
   useEffect(() => {
@@ -234,7 +229,7 @@ export function StepDecide() {
         <div role="status" className="w-full max-w-xl rounded-3xl border border-forest/15 bg-cream p-7 text-center shadow-sm">
           <LoaderCircle className="mx-auto mb-3 h-6 w-6 text-forest" aria-hidden="true" />
           <h2 className="font-display text-2xl font-semibold text-forestDeep">About your business</h2>
-          <p className="mt-2 text-sm text-forestDeep/75">{FRIENDLY_AI_LINES[friendlyLineIndex]}</p>
+          <p className="mt-2 text-sm text-forestDeep/75">{FRIENDLY_AI_LINE}</p>
 
         </div>
       </section>
@@ -400,14 +395,11 @@ export function StepDecide() {
   }
 
   return (
-    <motion.section
-      initial={prefersReduced ? false : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
+    <section
       className="relative h-full min-h-0 w-full overflow-hidden"
     >
       <DecideWorkspace stageOpen={stageOpen} stageWidthPercent={stageWidthPercent}>
-        {toast && <div role="status" aria-live="polite" className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl border border-forest/20 bg-forestDeep px-4 py-3 text-sm text-cream shadow-xl"><CircleCheck className="h-4 w-4" aria-hidden="true" />{toast}</div>}
+        {toast && <div role="status" aria-live="polite" className="toast-enter fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl border border-forest/20 bg-forestDeep px-4 py-3 text-sm text-cream shadow-xl"><CircleCheck className="h-4 w-4" aria-hidden="true" />{toast}</div>}
         <p className="sr-only" aria-live="polite">
           Preview stage {stageOpen ? 'open' : 'closed'}
         </p>
@@ -441,8 +433,12 @@ export function StepDecide() {
                     aria-label={`Jump to question ${i + 1}, ${item.topic}. ${status}`}
                     className="group flex h-6 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-forest"
                   >
-                    <span
+                    <motion.span
                       aria-hidden="true"
+                      initial={false}
+                      animate={{ scaleX: isCurrent || isDone ? 1 : 0.25 }}
+                      transition={motionOk ? gentleSpring : { duration: 0 }}
+                      style={{ transformOrigin: 'left center' }}
                       className={`h-3 rounded-full ${
                         isCurrent ? 'w-7 border-2 border-forest bg-cream' : isDone ? 'w-3 bg-forest' : 'w-3 border border-forest/45 bg-transparent'
                       }`}
@@ -456,9 +452,9 @@ export function StepDecide() {
       {/* Active Question Card */}
       <motion.div
         key={displayQuestion.itemId}
-        initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+        initial={prefersReduced ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
+        transition={prefersReduced ? { duration: 0 } : { duration: motionDuration.base, ease: motionEase.standard }}
         className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-7"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -526,8 +522,9 @@ export function StepDecide() {
             <div className="flex items-center gap-2">
               <Button
                 type="button"
+                variant="secondary"
                 onClick={handleAcceptSuggestion}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-3.5 py-2 text-xs font-medium text-cream hover:bg-forestDeep cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium cursor-pointer"
               >
                 <Check className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Accept</span>
@@ -556,12 +553,15 @@ export function StepDecide() {
                 onMouseEnter={(event) => previewOptionFromCard(opt.id, event.currentTarget)}
                 onFocus={(event) => previewOptionFromCard(opt.id, event.currentTarget)}
                 aria-pressed={stage.pinned.includes(opt.id)}
-                className={`text-left rounded-2xl border-2 p-5 focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
+                className={`relative text-left rounded-2xl border-2 p-5 transition-[transform,opacity,border-color] duration-400 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
                   isSelected
-                    ? 'border-forest bg-forest/10 shadow-md'
-                    : 'border-forest/15 bg-cream hover:border-forest hover:shadow-sm'
+                    ? 'z-10 scale-[1.02] border-forest bg-forest/10 shadow-sm'
+                    : existingAnswer?.status === 'confirmed'
+                      ? 'scale-100 opacity-60 border-forest/15 bg-cream'
+                      : 'border-forest/15 bg-cream hover:border-forest hover:shadow-sm'
                 }`}
               >
+                {isSelected && <motion.span aria-hidden="true" initial={motionOk ? { opacity: 0, scale: 0.96 } : false} animate={{ opacity: 1, scale: 1 }} transition={motionOk ? { duration: motionDuration.slow, ease: motionEase.standard } : { duration: 0 }} className="pointer-events-none absolute inset-0 rounded-[inherit] border-2 border-forest" />}
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-forest text-cream text-xs font-mono font-semibold">
                     {opt.id}
@@ -600,7 +600,7 @@ export function StepDecide() {
         {aiQuestionState.status === 'loading' && aiEnabled && !aiQuestions.length && displayQuestion.origin !== 'ai' && safeIndex === openItems.length - 1 && (
           <div role="status" className="mb-5 border-y border-forest/15 py-3">
             <p className="inline-flex items-center gap-2 text-sm font-medium text-forestDeep"><Sparkles className="h-4 w-4" aria-hidden="true" />About your business</p>
-            <div className="mt-2 flex items-center gap-2 text-xs text-forestDeep/70"><LoaderCircle className="h-3.5 w-3.5" aria-hidden="true" />{FRIENDLY_AI_LINES[friendlyLineIndex]}</div>
+            <div className="mt-2 flex items-center gap-2 text-xs text-forestDeep/70"><LoaderCircle className="h-3.5 w-3.5" aria-hidden="true" />{FRIENDLY_AI_LINE}</div>
           </div>
         )}
 
@@ -632,7 +632,8 @@ export function StepDecide() {
               type="button"
               disabled={!customDraft.trim()}
               onClick={handleSaveCustom}
-              className="rounded-xl bg-forest px-4 py-2.5 text-xs font-medium text-cream hover:bg-forestDeep disabled:opacity-45 cursor-pointer"
+              variant="secondary"
+              className="rounded-xl px-4 py-2.5 text-xs font-medium disabled:opacity-45 cursor-pointer"
             >
               Save custom
             </Button>
@@ -673,7 +674,8 @@ export function StepDecide() {
               <Button
                 type="button"
                 onClick={() => setCurrentStep(4)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-forestDeep px-4 py-2 text-xs font-medium text-cream hover:bg-forest cursor-pointer"
+                variant="ghost"
+                className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium cursor-pointer"
               >
                 <span>View brief</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -696,6 +698,6 @@ export function StepDecide() {
           />
         )}
       </DecideWorkspace>
-    </motion.section>
+    </section>
   );
 }

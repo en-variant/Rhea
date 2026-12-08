@@ -1,5 +1,8 @@
 'use client';
 
+import { Button } from '@/components/ui/Button';
+
+
 import {
   useCallback,
   useEffect,
@@ -96,14 +99,13 @@ function revealStyle(
 function updateThreeScene(
   threeScene: ThreeScene,
   ringProgress: number,
-  time: number,
   opacity: number,
 ): void {
   threeScene.group.rotation.y = ringProgress * Math.PI * 2 * 0.9;
   threeScene.group.position.y = (0.5 - ringProgress) * 14;
   threeScene.camera.position.z = 9 - Math.sin(ringProgress * Math.PI) * 2;
-  threeScene.group.children.forEach((child, index) => {
-    child.rotation.z = Math.sin(time * 0.0005 + index) * 0.02;
+  threeScene.group.children.forEach((child) => {
+    child.rotation.z = 0;
   });
   threeScene.materials.forEach((material) => {
     material.opacity = opacity;
@@ -525,7 +527,7 @@ export function ChooseYourSide({
       if (threeScene) {
         if (opacity > 0.001) {
           threeScene.renderer.domElement.style.visibility = 'visible';
-          updateThreeScene(threeScene, ringProgress, time, opacity);
+          updateThreeScene(threeScene, ringProgress, opacity);
         } else {
           hideThreeScene(threeScene);
         }
@@ -655,7 +657,7 @@ export function ChooseYourSide({
         data-interactive-selected={selectedRole === role ? 'true' : undefined}
       >
         <div className={styles.cardFace}>
-          <button
+          <Button
             type="button"
             className={styles.cardButton}
             aria-label={`Choose ${isClient ? 'Client' : 'Freelancer'}`}
@@ -680,7 +682,7 @@ export function ChooseYourSide({
             <span className={styles.cardLabel}>{label}</span>
             <span className={styles.cardName}>{isClient ? 'Client' : 'Freelancer'}</span>
             <span className={styles.cardDescription}>{description}</span>
-          </button>
+          </Button>
           {isClient ? (
             <Link
               className={styles.cardLink}
@@ -699,7 +701,7 @@ export function ChooseYourSide({
               Explore
             </Link>
           ) : (
-            <button
+            <Button
               type="button"
               className={styles.cardLink}
               aria-label="Explore the freelancer experience"
@@ -710,7 +712,7 @@ export function ChooseYourSide({
               onBlur={() => setPreviewRole(null)}
             >
               Explore
-            </button>
+            </Button>
           )}
           {previewRoleCurrent === role && selectedRole !== role && (
             <aside
@@ -870,22 +872,22 @@ export function ChooseYourSide({
             )}
           </div>
           <div className={styles.actions}>
-            <button
+            <Button
               type="button"
               className={styles.signInButton}
               onClick={(event) => onOpenSignIn(event.currentTarget)}
               disabled={entering}
             >
               Sign in
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               className={styles.demoButton}
               onClick={onDemo}
               disabled={entering || demoLoading}
             >
               {demoLoading ? 'Opening demo…' : 'Try the demo'}
-            </button>
+            </Button>
           </div>
           {demoError && (
             <p className={styles.demoError} role="alert">

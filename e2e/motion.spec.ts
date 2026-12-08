@@ -21,7 +21,7 @@ test('idle Review and Decide screens remain still outside the background', async
   await page.getByRole('button', { name: /Ask me the right questions/ }).click();
   await expect(page.locator('.decide-question-panel h2')).toBeVisible();
   const skipIntro = page.getByRole('button', { name: 'Skip intro' });
-  if (await skipIntro.isVisible().catch(() => false)) await skipIntro.click();
+  if (await skipIntro.isVisible().catch(() => false)) await skipIntro.click({ force: true });
   await expect(page.locator('[data-camera-phase]')).toHaveAttribute('data-camera-phase', 'live', { timeout: 6_000 }).catch(() => undefined);
   await screenshotStillState(page);
 

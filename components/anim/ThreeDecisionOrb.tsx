@@ -32,11 +32,7 @@ export function ThreeDecisionOrb({ progress, size = 76 }: ThreeDecisionOrbProps)
     const host = hostRef.current;
     if (!host) return;
 
-    const motionQuery =
-      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-        ? window.matchMedia('(prefers-reduced-motion: reduce)')
-        : null;
-    let prefersReduced = motionQuery?.matches ?? false;
+    const prefersReduced = true;
 
     let renderer: THREE.WebGLRenderer | null = null;
     try {
@@ -154,16 +150,7 @@ export function ThreeDecisionOrb({ progress, size = 76 }: ThreeDecisionOrbProps)
       else startLoop();
     };
 
-    const onMotionChange = (e: MediaQueryListEvent) => {
-      prefersReduced = e.matches;
-      stopLoop();
-      if (prefersReduced) {
-        renderReducedFrame();
-      } else {
-        startLoop();
-      }
-    };
-    motionQuery?.addEventListener('change', onMotionChange);
+
 
     const onVisibilityChange = () => {
       if (document.hidden) {
@@ -182,7 +169,6 @@ export function ThreeDecisionOrb({ progress, size = 76 }: ThreeDecisionOrbProps)
       document.removeEventListener('visibilitychange', onVisibilityChange);
       renderStaticRef.current = null;
       loopControlRef.current = null;
-      motionQuery?.removeEventListener('change', onMotionChange);
       coreGeo.dispose();
       coreMat.dispose();
       innerGeo.dispose();

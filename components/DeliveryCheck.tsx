@@ -1,5 +1,8 @@
 'use client';
 
+import { Button } from '@/components/ui/Button';
+
+
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, CircleDashed } from 'lucide-react';
 import { checkContactForm, checkKeyword, checkMobileFriendly, checkNavigation, InventorySchema, type DeliveryCheckResult, type Inventory } from '@/lib/delivery/checks';
@@ -88,13 +91,13 @@ export function DeliveryCheck() {
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-2">
             {Object.entries(results).map(([name, result]) => (
-              <button key={name} type="button" onMouseEnter={() => highlightIds(result.elementIds)} onFocus={() => highlightIds(result.elementIds)} onMouseLeave={() => highlightIds([])} className="block w-full rounded-xl border border-forest/15 bg-cream p-3 text-left">
+              <Button key={name} type="button" onMouseEnter={() => highlightIds(result.elementIds)} onFocus={() => highlightIds(result.elementIds)} onMouseLeave={() => highlightIds([])} className="block w-full rounded-xl border border-forest/15 bg-cream p-3 text-left">
                 <span className="flex items-center gap-2 text-xs font-semibold text-forestDeep">
                   {result.verdict === 'found' ? <CheckCircle2 className="h-4 w-4 text-forest" /> : result.verdict === 'partial' ? <CircleDashed className="h-4 w-4 text-[#8A6419]" /> : <AlertTriangle className="h-4 w-4 text-coral" />}
                   <span className="capitalize">{name.replace(/([A-Z])/g, ' $1')}: {result.verdict.replace('_', ' ')}</span>
                 </span>
                 <span className="mt-1 block text-[11px] text-forestDeep/70">{result.evidence}</span>
-              </button>
+              </Button>
             ))}
             {!inventory && <p className="text-xs text-forestDeep/65">Waiting for the submitted page to settle…</p>}
           </div>

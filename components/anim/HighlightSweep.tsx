@@ -1,7 +1,8 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import type { Label } from '@/lib/schemas';
+import { motionDuration, motionEase, useMotionOk } from '@/lib/motion';
 
 interface HighlightSweepProps {
   text: string;
@@ -54,7 +55,7 @@ export function HighlightSweep({
   onFocus,
   onBlur,
 }: HighlightSweepProps) {
-  const prefersReduced = useReducedMotion();
+  const motionOk = useMotionOk();
   const styles = HIGHLIGHT_CLASSES[label];
 
   return (
@@ -81,15 +82,17 @@ export function HighlightSweep({
         isActive ? styles.active : ''
       } ${overlapping ? 'decoration-double underline underline-offset-4' : ''} scroll-mt-40`}
     >
-      {!prefersReduced && (
+      {isActive && (
+        motionOk ? (
         <motion.span
           aria-hidden="true"
           initial={{ scaleX: 0 }}
-          animate={{ scaleX: isActive ? 1 : 0.92 }}
-          transition={{ duration: 0.32, ease: 'easeOut' }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: motionDuration.base, ease: motionEase.standard }}
           style={{ transformOrigin: 'left center' }}
           className={`pointer-events-none absolute inset-0 rounded z-0 ${styles.sweep}`}
         />
+        ) : <span aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded z-0 ${styles.sweep}`} />
       )}
       <span className="relative z-10">{text}</span>
     </span>

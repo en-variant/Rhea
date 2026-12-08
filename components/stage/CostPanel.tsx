@@ -1,5 +1,8 @@
 'use client';
 
+import { Button } from '@/components/ui/Button';
+
+
 import { useState } from 'react';
 import type { ChecklistOption } from '@/lib/schemas';
 import { formatEstimate, validateRate, type CurrencyCode, type FreelancerRate } from '@/lib/cost';
@@ -38,9 +41,9 @@ export function RateControl() {
 
   return (
     <section className="mt-4 border-t border-neutral-300 pt-3">
-      <button type="button" aria-expanded={open} aria-controls="freelancer-rate-fields" onClick={() => setOpen((value) => !value)} className="border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]">
+      <Button type="button" aria-expanded={open} aria-controls="freelancer-rate-fields" onClick={() => setOpen((value) => !value)} className="border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-neutral-900 focus-visible:outline-2 focus-visible:outline-[#1F4D3A]">
         Freelancer rate (demo)
-      </button>
+      </Button>
       {open && (
         <div id="freelancer-rate-fields" className="mt-3 grid gap-3 border border-neutral-300 bg-white p-3 sm:grid-cols-3">
           <label className="text-xs text-neutral-900">Currency
@@ -52,8 +55,8 @@ export function RateControl() {
             <input type="number" min="0.01" max="100000" step="any" value={hourly} onChange={(event) => setHourly(event.target.value)} className="mt-1 block w-full border border-neutral-400 px-2 py-2 text-sm" />
           </label>
           <div className="flex items-end gap-2">
-            <button type="button" onClick={save} className="border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-xs font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Save rate</button>
-            {rate && <button type="button" onClick={() => { clearRate(); setHourly(''); }} className="border border-neutral-400 px-3 py-2 text-xs text-neutral-900">Clear</button>}
+            <Button type="button" onClick={save} className="border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-xs font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Save rate</Button>
+            {rate && <Button type="button" onClick={() => { clearRate(); setHourly(''); }} className="border border-neutral-400 px-3 py-2 text-xs text-neutral-900">Clear</Button>}
           </div>
           {error && <p className="text-xs text-[#14352A] sm:col-span-3" role="alert">{error}</p>}
         </div>

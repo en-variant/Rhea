@@ -1,7 +1,11 @@
 'use client';
 
+import { Button } from '@/components/ui/Button';
+
+
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { gentleSpring, motionDuration } from '@/lib/motion';
 import type { RegionId } from '@/lib/schemas';
 import { cameraTransform, overviewTransform, type CameraRect } from '@/lib/preview/camera';
 import { MiniPage } from './MiniPage';
@@ -34,7 +38,7 @@ export function Camera({ region, seenZoom, onComplete, explainer, children }: Ca
   const [phase, setPhase] = useState<CameraPhase>(reducedMotion ? 'live' : 'overview');
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
   const [targetBox, setTargetBox] = useState<RegionBox | null>(null);
-  const [duration] = useState(reducedMotion ? 0 : seenZoom ? 0.45 : 0.75);
+  const duration = reducedMotion ? 0 : seenZoom ? motionDuration.base : motionDuration.slow;
   const [returning, setReturning] = useState(false);
   const [skipInstant, setSkipInstant] = useState(false);
 
@@ -167,7 +171,7 @@ export function Camera({ region, seenZoom, onComplete, explainer, children }: Ca
           animate={transform}
           transition={reducedMotion || skipInstant || (phase === 'overview' && !returning)
             ? { duration: 0 }
-            : { duration, ease: [0.22, 1, 0.36, 1] }}
+            : gentleSpring}
           onAnimationComplete={finishZoom}
         >
           <div ref={pageRef}>
@@ -181,7 +185,7 @@ export function Camera({ region, seenZoom, onComplete, explainer, children }: Ca
           className="absolute inset-0 overflow-y-auto overscroll-contain bg-neutral-50"
           initial={false}
           animate={{ opacity: phase === 'live' ? 1 : 0, y: reducedMotion || phase === 'live' ? 0 : 8 }}
-          transition={{ duration: reducedMotion ? 0 : 0.25 }}
+          transition={{ duration: reducedMotion ? 0 : motionDuration.base }}
           style={{ pointerEvents: phase === 'live' ? 'auto' : 'none' }}
           aria-label="Live option example"
           aria-hidden={phase !== 'live'}
@@ -198,18 +202,18 @@ export function Camera({ region, seenZoom, onComplete, explainer, children }: Ca
       </div>
       <div className="flex flex-wrap gap-2">
         {phase !== 'overview' && (
-          <button type="button" onClick={backToPage} className="rounded-lg border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">
+          <Button type="button" onClick={backToPage} className="rounded-lg border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">
             Back to full page
-          </button>
+          </Button>
         )}
         {phase !== 'live' && (
-          <button type="button" onClick={skipIntro} className="rounded-lg border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">
+          <Button type="button" onClick={skipIntro} className="rounded-lg border border-neutral-400 bg-white px-3 py-2 text-xs font-medium text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">
             Skip intro
-          </button>
+          </Button>
         )}
       </div>
       {phase === 'live' && (
-        <motion.p initial={reducedMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reducedMotion ? 0 : 0.25 }} className="text-sm text-neutral-800">
+        <motion.p initial={reducedMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: reducedMotion ? 0 : motionDuration.base }} className="text-sm text-neutral-800">
           {explainer}
         </motion.p>
       )}

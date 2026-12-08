@@ -1,5 +1,8 @@
 'use client';
 
+import { Button } from '@/components/ui/Button';
+
+
 import { useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
@@ -118,7 +121,7 @@ export function AuthScreen({
               role="group"
               aria-label="Authentication mode"
             >
-                <button
+                <Button
                   type="button"
                   aria-pressed={mode === 'login'}
                   onClick={() => {
@@ -132,8 +135,8 @@ export function AuthScreen({
                   }`}
                 >
                   Sign in
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   aria-pressed={mode === 'register'}
                   onClick={() => {
@@ -147,7 +150,7 @@ export function AuthScreen({
                   }`}
                 >
                   Register
-                </button>
+                </Button>
             </div>
           </div>
 
@@ -236,14 +239,14 @@ export function AuthScreen({
               </p>
             )}
 
-            <button
+            <Button
               type="submit"
               disabled={loading || entering}
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-4 py-3 text-sm font-medium text-cream hover:bg-forestDeep transition-colors disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
             >
               <span>{loading ? 'Opening notebook…' : mode === 'login' ? 'Sign in' : 'Create & enter'}</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
+            </Button>
             </form>
 
             <div className="mt-6 border-t border-forest/15 pt-4">
@@ -252,7 +255,7 @@ export function AuthScreen({
                 <span>Quick demo access</span>
               </p>
               <div className="grid grid-cols-1 gap-2">
-                <button
+                <Button
                   type="button"
                   disabled={loading || entering}
                   onClick={() =>
@@ -271,7 +274,7 @@ export function AuthScreen({
                   <span className="font-mono text-[11px] text-forestDeep/75">
                     client@bakery.co
                   </span>
-                </button>
+                </Button>
               </div>
             </div>
           </>
