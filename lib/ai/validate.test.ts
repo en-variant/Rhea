@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AiGenerationSchema, PreviewPropsSchema } from './schemas';
 import { validateQuestions } from './validate';
+import { QUESTION_SYSTEM_PROMPT } from './prompts';
 import websiteTopics from '@/data/website.json';
 import brandingTopics from '@/data/branding.json';
 import { previewRegistry } from '@/components/stage/registry';
@@ -26,6 +27,12 @@ function generation() {
 }
 
 describe('AI question validation hard gates', () => {
+  it('prompts for the required AI id prefix and rejects unprefixed IDs', () => {
+    expect(QUESTION_SYSTEM_PROMPT).toContain('Every id MUST start with "ai-"');
+    const data = generation(); data.questions[0].id = 'pickup-method';
+    expect(validateQuestions(data, request, []).dropped[0].reason).toBe('invalid_id');
+  });
+
   it.each([
     ['ungrounded quote', (data: ReturnType<typeof generation>) => { data.questions[0].basis.quote = 'something absent'; }, 'quote_ungrounded'],
     ['currency or time amount', (data: ReturnType<typeof generation>) => { data.questions[0].options[0].whatChanges = 'This costs $20.'; }, 'currency'],
