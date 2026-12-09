@@ -468,11 +468,6 @@ export function LandingExperience({
               </div>
               <button data-thread-end data-magnetic data-focus-style="gold" type="button" onClick={navigateToRoleOptions} className="relative inline-flex w-fit items-center gap-2 rounded-xl bg-cream px-4 py-2.5 text-sm font-semibold text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream">
                 <span>See your path</span>
-                <span
-                  aria-hidden="true"
-                  data-pencil-underline
-                  className="pointer-events-none absolute bottom-1 left-4 right-4 h-px origin-left scale-x-0 bg-forestDeep"
-                />
               </button>
             </div>
           </motion.div>

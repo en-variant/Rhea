@@ -1,5 +1,6 @@
 // components/Logo.tsx - Rhea Notebook final logo
 import * as React from "react";
+import { gsap } from "gsap";
 
 type Props = {
   variant?: "dark" | "light";
@@ -19,10 +20,40 @@ export function Logo({
   className,
   title = "Rhea Notebook",
 }: Props) {
+  const svgRef = React.useRef<SVGSVGElement>(null);
   const c = C[variant];
   const w = Math.max(120, width);
+
+  React.useEffect(() => {
+    const svg = svgRef.current;
+    const mediaQuery = typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)")
+      : null;
+    if (!svg || mediaQuery?.matches) return;
+
+    const context = gsap.context(() => {
+      const left = svg.querySelectorAll<SVGPathElement>(".logo-bracket-left");
+      const right = svg.querySelectorAll<SVGPathElement>(".logo-bracket-right");
+      const letters = svg.querySelectorAll<SVGGElement>(".logo-letter");
+      const dot = svg.querySelectorAll<SVGCircleElement>(".logo-dot");
+      const shine = svg.querySelectorAll<SVGRectElement>(".logo-shine");
+      const timeline = gsap.timeline({ defaults: { ease: "expo.out" } });
+
+      timeline
+        .from(left, { x: -30, opacity: 0, duration: 0.7 })
+        .from(right, { x: 30, opacity: 0, duration: 0.7 }, "<")
+        .from(letters, { y: 24, opacity: 0, duration: 0.9, stagger: 0.05 }, "-=0.4")
+        .from(dot, { y: -36, opacity: 0, duration: 0.8, ease: "bounce.out" }, "-=0.3")
+        .fromTo(shine, { x: -80, opacity: 0 }, { x: 260, opacity: 0.32, duration: 0.8, ease: "power2.inOut", clearProps: "opacity" }, "-=0.2");
+    }, svg);
+
+    return () => context.revert();
+  }, [variant, width]);
+
   return (
     <svg
+      ref={svgRef}
+      data-logo-root
       className={className}
       width={w}
       height={(w * 150) / 370}
@@ -31,11 +62,37 @@ export function Logo({
       aria-label={title}
       style={{ display: "block", overflow: "visible" }}
     >
-      <path d="M40 40L16 70L40 100" fill="none" stroke={c.bracket} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-      <text x="58" y="100" fontFamily="var(--font-fraunces, Fraunces), Georgia, serif" fontWeight={600} fontSize="92" textLength="206" lengthAdjust="spacing" fill={c.word}>Rhea</text>
+      <path className="logo-bracket-left" d="M40 40L16 70L40 100" fill="none" stroke={c.bracket} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      <g className="logo-letters" clipPath={`url(#rhea-logo-clip-${variant}-${w})`}>
+        <defs>
+          <clipPath id={`rhea-logo-clip-${variant}-${w}`}>
+            <rect x="52" y="18" width="218" height="96" rx="4" />
+          </clipPath>
+        </defs>
+        {[
+          { letter: "R", x: 58 },
+          { letter: "h", x: 108 },
+          { letter: "e", x: 158 },
+          { letter: "a", x: 208 },
+        ].map(({ letter, x }) => (
+          <text
+            key={letter}
+            className="logo-letter"
+            x={x}
+            y="100"
+            fontFamily="var(--font-fraunces, Fraunces), Georgia, serif"
+            fontWeight={600}
+            fontSize="92"
+            fill={c.word}
+          >
+            {letter}
+          </text>
+        ))}
+      </g>
       <path d="M286 106C300 86 306 60 316 38" fill="none" stroke={c.bracket} strokeWidth="6" strokeLinecap="round" />
-      <circle cx="316" cy="38" r="6.5" fill={c.bead} />
-      <path d="M330 40L354 70L330 100" fill="none" stroke={c.bracket} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      <circle className="logo-dot" cx="316" cy="38" r="6.5" fill={c.bead} />
+      <path className="logo-bracket-right" d="M330 40L354 70L330 100" fill="none" stroke={c.bracket} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      <rect className="logo-shine" x="52" y="22" width="32" height="88" rx="16" fill="#ffffff" opacity="0" transform="skewX(-14)" />
       <text x="60" y="134" fontFamily="var(--font-jetbrains-mono, 'JetBrains Mono'), ui-monospace, monospace" fontWeight={500} fontSize="15" letterSpacing="9" fill={c.sub}>NOTEBOOK</text>
     </svg>
   );

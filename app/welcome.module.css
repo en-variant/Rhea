@@ -144,18 +144,6 @@
   box-shadow: 0 0 0 4px rgba(154, 186, 197, 0.22);
 }
 
-.pencilUnderline {
-  position: absolute;
-  right: 1.2rem;
-  bottom: 0.4rem;
-  left: 1.2rem;
-  height: 1px;
-  transform: scaleX(0);
-  transform-origin: left center;
-  background: #14392c;
-  pointer-events: none;
-}
-
 .scrollHint {
   display: flex;
   align-items: center;

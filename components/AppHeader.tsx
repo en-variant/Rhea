@@ -102,10 +102,11 @@ export function AppHeader({
               onClick={onReset}
               title="Start a new request"
               aria-label="Start a new request"
-              className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+              data-header-action
+              className="relative isolate inline-flex items-center gap-1 overflow-hidden rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest active:scale-[0.96] cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden lg:inline">New</span>
+              <RotateCcw className="relative z-10 w-3.5 h-3.5" aria-hidden="true" />
+              <span className="relative z-10 hidden lg:inline">New</span>
             </button>
           )}
 
@@ -115,10 +116,11 @@ export function AppHeader({
               setLogoutError(null);
               setLogoutDialogOpen(true);
             }}
-            className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:border-coral hover:text-coralInk transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+            data-header-action
+            className="relative isolate inline-flex items-center gap-1 overflow-hidden rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest active:scale-[0.96] cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Sign out</span>
+            <LogOut className="relative z-10 w-3.5 h-3.5" aria-hidden="true" />
+            <span className="relative z-10">Sign out</span>
           </button>
         </div>
       </div>

@@ -105,15 +105,6 @@ export function InteractiveEffects() {
                 overwrite: 'auto',
               });
           }
-          const underline = target.querySelector<HTMLElement>('[data-pencil-underline]');
-          if (underline) {
-            gsap.to(underline, {
-              scaleX: active ? 1 : 0,
-              duration: 0.3,
-              ease: 'power2.out',
-              overwrite: 'auto',
-            });
-          }
         }
 
         if (target.matches('[data-demo-button]')) {

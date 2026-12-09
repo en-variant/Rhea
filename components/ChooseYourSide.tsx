@@ -570,17 +570,18 @@ export function ChooseYourSide({
           const tween = gsap.fromTo(
             surface,
             isClient
-              ? { y: 12, rotationY: -16, rotationX: 3, transformPerspective: 800 }
-              : { y: -22, rotationZ: -5, scale: 0.94 },
+              ? { x: -120, y: 12, rotationY: 25, rotationX: 4, transformPerspective: 900, opacity: 0 }
+              : { x: 120, y: -12, rotationY: -25, rotationX: -4, transformPerspective: 900, opacity: 0 },
             {
+              x: 0,
               y: 0,
               rotationY: 0,
               rotationX: 0,
-              rotationZ: 0,
+              opacity: 1,
               scale: 1,
-              duration: 0.58,
+              duration: 1,
               delay: isClient ? 0 : 0.14,
-              ease: isClient ? 'power2.out' : 'back.out(1.65)',
+              ease: 'power4.out',
               clearProps: 'transform',
             },
           );
@@ -753,6 +754,34 @@ export function ChooseYourSide({
         data-interactive-tilt
         data-role={role}
         data-interactive-selected={selectedRole === role ? 'true' : undefined}
+        onMouseMove={(event) => {
+          if (reducedMotionRef.current) return;
+          const surface = event.currentTarget.querySelector<HTMLElement>('[data-interactive-surface]');
+          if (!surface) return;
+          const bounds = event.currentTarget.getBoundingClientRect();
+          const px = (event.clientX - bounds.left) / bounds.width - 0.5;
+          const py = (event.clientY - bounds.top) / bounds.height - 0.5;
+          gsap.to(surface, {
+            rotationY: px * 10,
+            rotationX: -py * 10,
+            transformPerspective: 900,
+            duration: 0.4,
+            ease: 'power2.out',
+            overwrite: 'auto',
+          });
+        }}
+        onMouseLeave={(event) => {
+          if (reducedMotionRef.current) return;
+          const surface = event.currentTarget.querySelector<HTMLElement>('[data-interactive-surface]');
+          if (!surface) return;
+          gsap.to(surface, {
+            rotationY: 0,
+            rotationX: 0,
+            duration: 0.7,
+            ease: 'elastic.out(1, 0.6)',
+            overwrite: 'auto',
+          });
+        }}
       >
         <div className={styles.cardFace} data-interactive-surface>
           <button

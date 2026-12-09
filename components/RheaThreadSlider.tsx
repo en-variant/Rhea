@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Check, CircleHelp } from 'lucide-react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { LogoIcon } from '@/components/Logo';
 
 const revealDelay = (milliseconds: number): CSSProperties =>
@@ -32,6 +34,66 @@ export function RheaThreadSlider() {
   const sliderRef = useRef<HTMLElement>(null);
   const [activeStory, setActiveStory] = useState(0);
   const manualStorySelectionRef = useRef(false);
+
+  useEffect(() => {
+    const root = sliderRef.current;
+    if (!root || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    gsap.registerPlugin(ScrollTrigger);
+    const context = gsap.context(() => {
+      const path = root.querySelector<SVGPathElement>('[data-thread-path]');
+      if (path) {
+        if (typeof path.getTotalLength === 'function') {
+          const length = path.getTotalLength();
+          gsap.set(path, { strokeDasharray: length, strokeDashoffset: length });
+          gsap.to(path, {
+            strokeDashoffset: 0,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: root,
+              start: 'top 70%',
+              end: 'bottom 60%',
+              scrub: true,
+            },
+          });
+        }
+      }
+
+      const cards = root.querySelectorAll<HTMLElement>('[data-thread-card]');
+      if (cards[0]) gsap.from(cards[0], { x: -60, opacity: 0, duration: 0.9, ease: 'power4.out', scrollTrigger: { trigger: cards[0], start: 'top 82%' } });
+      if (cards[1]) gsap.from(cards[1], { clipPath: 'inset(0 0 100% 0)', duration: 1, ease: 'expo.out', scrollTrigger: { trigger: cards[1], start: 'top 82%' } });
+      if (cards[2]) gsap.from(cards[2], { rotation: 4, y: 40, opacity: 0, duration: 1, ease: 'back.out(1.7)', scrollTrigger: { trigger: cards[2], start: 'top 82%' } });
+    }, root);
+
+    return () => {
+      context.revert();
+      ScrollTrigger.getAll().forEach((trigger) => {
+        if (trigger.trigger instanceof Element && root.contains(trigger.trigger)) trigger.kill();
+      });
+    };
+  }, []);
+
+  useEffect(() => {
+    const root = sliderRef.current;
+    if (!root || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const receipt = root.querySelector<HTMLElement>('[data-live-receipt]');
+    const badge = receipt?.querySelector<HTMLElement>('[data-live-receipt-badge]');
+    const content = receipt?.querySelector<HTMLElement>('[data-live-receipt-content]');
+    if (!receipt) return;
+
+    const timeline = gsap.timeline();
+    timeline
+      .fromTo(receipt, { x: 34, opacity: 0 }, { x: 0, opacity: 1, duration: 0.5, ease: 'power3.out' });
+    if (content) {
+      timeline.fromTo(content, { x: 28, opacity: 0 }, { x: 0, opacity: 1, duration: 0.42, ease: 'power3.out' }, '-=0.35');
+    }
+    if (badge) {
+      timeline.fromTo(badge, { scale: 0 }, { scale: 1, duration: 0.5, ease: 'back.out(1.7)' }, '-=0.2');
+    }
+    return () => {
+      timeline.kill();
+    };
+  }, [activeStory]);
 
   useEffect(() => {
     const root = sliderRef.current;
@@ -76,6 +138,9 @@ export function RheaThreadSlider() {
       data-rts-manual
       className="relative z-10 border-y border-forest/10 bg-creamSoft/55"
     >
+      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full opacity-35" preserveAspectRatio="none">
+        <path data-thread-path d="M-40,75 C260,20 520,130 780,70 S1220,20 1480,90" fill="none" stroke="#d9654a" strokeWidth="3" strokeLinecap="round" />
+      </svg>
       <div data-rts-stage>
         <div data-rts-track>
           <div id="receipt" data-rts-slide aria-labelledby="receipt-title">
@@ -147,6 +212,7 @@ export function RheaThreadSlider() {
                   {STORY_STEPS.map((item, index) => (
                     <article
                       key={item.title}
+                      data-thread-card
                       data-story-step={index}
                       data-rts-reveal
                       style={revealDelay(index * 120)}
@@ -196,6 +262,7 @@ export function RheaThreadSlider() {
 
               <div
                 data-rts-window
+                data-live-receipt
                 role="region"
                 aria-label="Rhea live receipt"
                 className="relative min-h-[25rem] overflow-hidden rounded-[2rem] border border-forest/15 bg-forest p-5 text-cream sm:min-h-[29rem] sm:p-7 lg:min-h-[calc(100svh-8rem)] lg:p-8"
@@ -207,12 +274,12 @@ export function RheaThreadSlider() {
                     <span className="font-mono text-xs text-coral">0{activeStory + 1} / 03</span>
                   </div>
 
-                  <div className="my-8 rounded-2xl border border-forest/10 bg-cream p-5 text-forestDeep sm:p-7">
+                  <div key={activeStory} data-live-receipt-content className="my-8 rounded-2xl border border-forest/10 bg-cream p-5 text-forestDeep sm:p-7">
                     <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/55">Sample client message</p>
                     <p className="mt-5 font-display text-2xl font-medium leading-snug sm:text-3xl">“{STORY_STEPS[activeStory].quote}”</p>
                     <div className="mt-7 border-t border-forest/15 pt-5">
                       <div className="flex items-center justify-between gap-3">
-                        <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] ${
+                        <span data-live-receipt-badge className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.1em] ${
                           activeStory === 2 ? 'bg-coral/15 text-coralInk' : activeStory === 1 ? 'bg-gold/20 text-forestDeep' : 'bg-forest/10 text-forest'
                         }`}>
                           {activeStory === 0 ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />}

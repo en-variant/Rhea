@@ -89,6 +89,7 @@ export function StepPaste() {
   const pasteRulesRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<HTMLSpanElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const gsapContextRef = useRef<gsap.Context | null>(null);
   const timelineRef = useRef<gsap.core.Timeline | null>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -368,6 +369,43 @@ export function StepPaste() {
     }, 420);
   }
 
+  function handleSampleClick(sampleText: string, button: HTMLButtonElement) {
+    if (!reducedMotion) {
+      const ripple = document.createElement('span');
+      ripple.setAttribute('aria-hidden', 'true');
+      ripple.className = 'pointer-events-none absolute inset-0 rounded-full bg-coral/25';
+      button.style.position = 'relative';
+      button.style.overflow = 'hidden';
+      button.appendChild(ripple);
+      gsap.fromTo(
+        ripple,
+        { scale: 0, opacity: 0.75 },
+        {
+          scale: 1.8,
+          opacity: 0,
+          duration: 0.55,
+          ease: 'power2.out',
+          onComplete: () => ripple.remove(),
+        },
+      );
+    }
+
+    if (reducedMotion) {
+      setText(sampleText);
+      textareaRef.current?.focus();
+      return;
+    }
+
+    const cursor = { i: 0 };
+    gsap.to(cursor, {
+      i: sampleText.length,
+      duration: Math.min(1.2, sampleText.length / 24),
+      ease: 'none',
+      onUpdate: () => setText(sampleText.slice(0, Math.round(cursor.i))),
+      onComplete: () => textareaRef.current?.focus(),
+    });
+  }
+
   return (
     <section
       ref={stepRef}
@@ -503,6 +541,7 @@ export function StepPaste() {
             }}
           />
           <textarea
+            ref={textareaRef}
             id="request-input"
             rows={6}
             maxLength={8000}
@@ -529,9 +568,7 @@ export function StepPaste() {
               ref={(element) => { sampleChipRefs.current[index] = element; }}
               type="button"
               data-focus-style="highlight"
-              onClick={() => {
-                setText(sample.text);
-              }}
+              onClick={(event) => handleSampleClick(sample.text, event.currentTarget)}
               data-sample-chip
               className="rounded-full border border-forest/20 bg-cream px-3 py-1 text-xs font-medium text-forestDeep hover:border-forest hover:bg-forest/5 transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer"
             >

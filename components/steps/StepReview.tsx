@@ -124,6 +124,22 @@ export function StepReview() {
           },
         );
       });
+      gsap.fromTo(
+        section.querySelectorAll<HTMLElement>('[data-review-status-card]'),
+        { clipPath: 'inset(100% 0 0 0)', opacity: 0 },
+        {
+          clipPath: 'inset(0% 0 0 0)',
+          opacity: 1,
+          duration: 0.9,
+          stagger: { each: 0.08, from: 'center' },
+          ease: 'expo.out',
+        },
+      );
+      gsap.fromTo(
+        section.querySelectorAll<HTMLElement>('[data-missing-outline]'),
+        { clipPath: 'inset(0 100% 0 0)' },
+        { clipPath: 'inset(0 0 0 0)', duration: 0.6, stagger: 0.08, ease: 'power2.out' },
+      );
     }, section);
 
     return () => context.revert();
@@ -188,7 +204,7 @@ export function StepReview() {
           <div>
             <p className="text-xs font-mono uppercase tracking-wider text-forest">Confirmed</p>
             <p className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep">
-              <CountUp value={counts.confirmed} />
+              <CountUp value={counts.confirmed} durationMs={1200} />
             </p>
           </div>
           <StatusBadge label="confirmed" compact />
@@ -198,7 +214,7 @@ export function StepReview() {
           <div>
             <p className="text-xs font-mono uppercase tracking-wider text-forestDeep/80">Unclear</p>
             <p className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep">
-              <CountUp value={counts.unclear} />
+              <CountUp value={counts.unclear} durationMs={1200} />
             </p>
           </div>
           <StatusBadge label="unclear" compact />
@@ -208,7 +224,7 @@ export function StepReview() {
           <div>
             <p className="text-xs font-mono uppercase tracking-wider text-forestDeep/80">Missing</p>
             <p className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep">
-              <CountUp value={counts.missing} />
+              <CountUp value={counts.missing} durationMs={1200} />
             </p>
           </div>
           <StatusBadge label="missing" compact />
@@ -288,12 +304,19 @@ export function StepReview() {
                         tabIndex={0}
                         data-review-status-card
                         data-review-status={item.label}
+                        data-receipt-card
                         data-missing-card={item.label === 'missing' ? '' : undefined}
                         data-focus-style="card"
                         onMouseEnter={() => setHoveredItemId(item.id)}
                         onMouseLeave={() => setHoveredItemId(null)}
                         onFocus={() => setHoveredItemId(item.id)}
                         onBlur={() => setHoveredItemId(null)}
+                        onMouseMove={(event) => {
+                          if (prefersReduced) return;
+                          const bounds = event.currentTarget.getBoundingClientRect();
+                          event.currentTarget.style.setProperty('--mx', `${event.clientX - bounds.left}px`);
+                          event.currentTarget.style.setProperty('--my', `${event.clientY - bounds.top}px`);
+                        }}
                         className={`relative rounded-2xl border p-4 transition-all focus-visible:outline-2 focus-visible:outline-forest ${
                           isHovered
                             ? 'bg-cream border-forest shadow-md -translate-y-0.5'

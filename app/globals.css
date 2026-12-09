@@ -473,6 +473,54 @@ button[data-interactive-kind="card"]::before {
   transform-style: preserve-3d;
 }
 
+[data-header-action]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #14392c;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition:
+    transform 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms ease;
+}
+
+[data-header-action]:hover,
+[data-header-action]:focus-visible {
+  color: #f7f1e3;
+  border-color: #14392c;
+}
+
+[data-header-action]:hover::before,
+[data-header-action]:focus-visible::before {
+  transform: scaleX(1);
+}
+
+[data-header-action] {
+  transition:
+    transform 140ms ease,
+    color 180ms ease,
+    border-color 180ms ease;
+}
+
+[data-receipt-card] {
+  --mx: 50%;
+  --my: 50%;
+  background-image: radial-gradient(
+    circle 120px at var(--mx) var(--my),
+    rgba(233, 185, 87, 0.16),
+    transparent 70%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-header-action],
+  [data-header-action]::before {
+    transition: none;
+  }
+}
+
 [data-interactive-motion-surface] {
   transition: border-color 400ms cubic-bezier(0.22, 1, 0.36, 1);
 }

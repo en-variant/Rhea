@@ -107,6 +107,7 @@ describe('LandingExperience', () => {
     expect(container.querySelector('[data-thread-story-cards]')).toBeInTheDocument();
     expect(container.querySelector('[data-scroll-hint]')).toHaveTextContent('Scroll down');
     expect(container.querySelector('[data-thread-end]')).toHaveTextContent('See your path');
+    expect(container.querySelector('[data-pencil-underline]')).not.toBeInTheDocument();
     const slider = container.querySelector('[data-rts]');
     expect(slider).toHaveAttribute('id', 'how-it-works');
     expect(slider?.querySelectorAll('[data-rts-slide]')).toHaveLength(2);

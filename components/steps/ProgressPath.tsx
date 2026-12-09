@@ -27,6 +27,9 @@ export function ProgressPath({
   const prefersReduced = useReducedMotion();
   const connectorRefs = useRef<Array<SVGPathElement | null>>([]);
   const activeInkRef = useRef<SVGPathElement | null>(null);
+  const activePillRef = useRef<HTMLButtonElement | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+  const highlightRef = useRef<HTMLSpanElement | null>(null);
 
   useEffect(() => {
     const reducedMotion = prefersReduced ?? false;
@@ -55,6 +58,24 @@ export function ProgressPath({
           ease: 'power2.out',
         }, 0.12);
       }
+      if (activePillRef.current && !reducedMotion) {
+        gsap.fromTo(
+          activePillRef.current,
+          { scale: 0.92, y: 3 },
+          { scale: 1, y: 0, duration: 0.5, ease: 'back.out(1.7)', overwrite: 'auto' },
+        );
+      }
+    }
+    if (navRef.current && highlightRef.current && activePillRef.current && !reducedMotion) {
+      const navBounds = navRef.current.getBoundingClientRect();
+      const pillBounds = activePillRef.current.getBoundingClientRect();
+      gsap.to(highlightRef.current, {
+        x: pillBounds.left - navBounds.left,
+        width: pillBounds.width,
+        duration: 0.6,
+        ease: 'power3.inOut',
+        overwrite: 'auto',
+      });
     }
 
     return () => {
@@ -63,7 +84,15 @@ export function ProgressPath({
   }, [currentStep, hasAnalysis, prefersReduced]);
 
   return (
-    <nav aria-label="Workflow steps" className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
+    <nav ref={navRef} aria-label="Workflow steps" className="relative flex flex-wrap items-center justify-center gap-1 sm:gap-2">
+      {!prefersReduced && (
+        <span
+          ref={highlightRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 left-0 h-[calc(100%-0.25rem)] rounded-full border border-gold/55 bg-gold/10"
+          style={{ width: 0 }}
+        />
+      )}
       {STEPS.map(({ step, label, Icon }, idx) => {
         const isCurrent = step === currentStep;
         const canNavigate = step === 1 || hasAnalysis;
@@ -71,6 +100,9 @@ export function ProgressPath({
         return (
           <div key={step} className="flex items-center gap-1 sm:gap-2">
             <button
+              ref={(button) => {
+                if (isCurrent) activePillRef.current = button;
+              }}
               type="button"
               disabled={!canNavigate}
               onClick={() => canNavigate && onSelectStep(step)}

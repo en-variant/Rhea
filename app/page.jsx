@@ -146,11 +146,6 @@ export default function Home() {
           onClick={requestIntroExit}
         >
           <span>Get started</span>
-          <span
-            aria-hidden="true"
-            data-pencil-underline
-            className={styles.pencilUnderline}
-          />
         </button>
       </section>
 
