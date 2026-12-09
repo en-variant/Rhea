@@ -1,55 +1,98 @@
-import { NextResponse } from 'next/server';
-import { z } from 'zod';
+import { randomUUID } from 'node:crypto';
+import type { NextRequest } from 'next/server';
+import { setAuthCookies } from '@/lib/auth/cookies';
 import {
-  createSessionToken,
-  deriveDisplayName,
-  SESSION_COOKIE_NAME,
-  type AuthUser,
-} from '@/lib/auth';
+  authError,
+  authJson,
+  getClientIp,
+  getUserAgent,
+  parseJsonBody,
+  validateOriginAndContentType,
+} from '@/lib/auth/http';
+import { verifyPassword } from '@/lib/auth/password';
+import {
+  checkRateLimit,
+  clearRateLimit,
+  LOGIN_MAX_FAILURES,
+  LOGIN_WINDOW_MS,
+  makeRateLimitKey,
+  recordRateLimitFailure,
+} from '@/lib/auth/rate-limit';
+import { getAuthRepo } from '@/lib/auth/repo';
+import { LoginSchema } from '@/lib/auth/schemas';
+import {
+  hashRefreshToken,
+  signAccessToken,
+  signRefreshToken,
+} from '@/lib/auth/tokens';
+import { toPublicUser } from '@/lib/auth/types';
 
-const LoginSchema = z.object({
-  email: z.string().trim().email('Please enter a valid email address.'),
-  password: z.string().min(6, 'Password must be at least 6 characters.'),
-  name: z.string().trim().max(80).optional(),
-  role: z.literal('client').optional(),
-});
+export const runtime = 'nodejs';
 
-export async function POST(request: Request) {
-  try {
-    const body = await request.json();
-    const parsed = LoginSchema.safeParse(body);
+export async function POST(request: NextRequest) {
+  const originError = validateOriginAndContentType(request);
+  if (originError) return originError;
 
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? 'Invalid login details.' },
-        { status: 400 }
-      );
-    }
-
-    const { email, name } = parsed.data;
-    const normalizedEmail = email.toLowerCase();
-    const user: AuthUser = {
-      email: normalizedEmail,
-      name: deriveDisplayName(normalizedEmail, name),
-      role: 'client',
-    };
-
-    const token = createSessionToken(user);
-    const response = NextResponse.json({ user });
-    const isHttps =
-      request.headers.get('x-forwarded-proto') === 'https' ||
-      request.url.startsWith('https://');
-
-    response.cookies.set(SESSION_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      secure: isHttps,
-      maxAge: 60 * 60 * 24 * 7,
-    });
-
-    return response;
-  } catch {
-    return NextResponse.json({ error: 'Unable to process login request.' }, { status: 400 });
+  const repo = await getAuthRepo();
+  if (!repo) {
+    return authError(
+      503,
+      'disabled',
+      'Accounts are unavailable right now. You can continue as a guest.',
+    );
   }
+
+  const parsedBody = await parseJsonBody(request);
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const parsed = LoginSchema.safeParse(parsedBody.data);
+  if (!parsed.success) {
+    return authError(400, 'invalid_input', 'Enter a valid email and password.');
+  }
+
+  const { email, password, remember } = parsed.data;
+  const ip = getClientIp(request);
+  const rateKey = makeRateLimitKey(ip, 'login', email);
+  const limit = await checkRateLimit(repo, rateKey, LOGIN_MAX_FAILURES);
+  if (!limit.allowed) {
+    return authError(
+      429,
+      'rate_limited',
+      'Too many failed sign-in attempts. Please try again later.',
+      { 'Retry-After': String(limit.retryAfterSeconds) },
+    );
+  }
+
+  const user = await repo.findUserByEmail(email);
+  const valid = await verifyPassword(password, user?.passwordHash);
+
+  if (!user || !valid) {
+    await recordRateLimitFailure(repo, rateKey, LOGIN_WINDOW_MS);
+    return authError(401, 'invalid_credentials', 'Incorrect email or password.');
+  }
+
+  await clearRateLimit(repo, rateKey);
+
+  const family = randomUUID();
+  const accessToken = await signAccessToken({ sub: user._id, role: user.role });
+  const refresh = await signRefreshToken(
+    { sub: user._id, family },
+    { remember },
+  );
+
+  await repo.createSession({
+    userId: user._id,
+    refreshHash: hashRefreshToken(refresh.token),
+    family,
+    expiresAt: refresh.expiresAt,
+    userAgent: getUserAgent(request),
+  });
+
+  const response = authJson({ ok: true, user: toPublicUser(user) });
+  setAuthCookies(response, {
+    accessToken,
+    refreshToken: refresh.token,
+    remember,
+  });
+  return response;
 }

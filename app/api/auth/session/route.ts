@@ -1,10 +1,19 @@
-import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
+import type { NextRequest } from 'next/server';
+import { authJson } from '@/lib/auth/http';
+import { getAuthRepo } from '@/lib/auth/repo';
+import { getSessionFromRequest } from '@/lib/auth/session';
 
-export async function GET() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  const user = verifySessionToken(token);
-  return NextResponse.json({ user });
+export const runtime = 'nodejs';
+
+export async function GET(request: NextRequest) {
+  const [user, repo] = await Promise.all([
+    getSessionFromRequest(request),
+    getAuthRepo(),
+  ]);
+
+  return authJson({
+    ok: true,
+    user,
+    accountsAvailable: Boolean(repo),
+  });
 }
