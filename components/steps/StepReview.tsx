@@ -284,7 +284,6 @@ export function StepReview() {
         <div className="lg:col-span-7 space-y-6">
           {GROUP_ORDER.map(({ label, heading }) => {
             const groupItems = analysis.items.filter((i) => i.label === label);
-            if (groupItems.length === 0) return null;
 
             return (
               <div key={label} className="space-y-3">
@@ -295,7 +294,12 @@ export function StepReview() {
                   </span>
                 </h2>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {groupItems.length === 0 && label === 'unclear' ? (
+                  <p className="rounded-2xl border border-dashed border-gold/60 bg-gold/10 px-4 py-3 text-sm text-forestDeep/75">
+                    No unclear wording was found in this request.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {groupItems.map((item) => {
                     const isHovered = hoveredItemId === item.id;
                     return (
@@ -350,7 +354,8 @@ export function StepReview() {
                       </article>
                     );
                   })}
-                </div>
+                  </div>
+                )}
               </div>
             );
           })}
