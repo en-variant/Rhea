@@ -1,0 +1,305 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowRight } from 'lucide-react';
+import {
+  AuthErrorSummary,
+  AuthField,
+  type AuthErrorItem,
+} from '@/components/auth/AuthField';
+import { AuthLayout } from '@/components/auth/AuthLayout';
+import { useAuth } from '@/components/auth/AuthProvider';
+import { Button } from '@/components/ui/AuthPrimitives';
+import type { AuthUser, UserRole } from '@/lib/auth';
+import { LoginSchema } from '@/lib/auth/schemas';
+import { continueAsGuest } from '@/lib/auth-client';
+
+export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
+  const router = useRouter();
+  const { user, accountsAvailable, setUser } = useAuth();
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(false);
+
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [summaryErrors, setSummaryErrors] = useState<AuthErrorItem[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [guestPending, setGuestPending] = useState<string | null>(null);
+  const [accountsDisabled, setAccountsDisabled] = useState(false);
+  const summaryRef = useRef<HTMLDivElement>(null);
+
+  const unavailable = !accountsAvailable || accountsDisabled;
+
+  useEffect(() => {
+    if (user && !user.guest) {
+      router.replace(nextPath);
+    }
+  }, [nextPath, router, user]);
+
+  function focusSummary() {
+    window.requestAnimationFrame(() => {
+      summaryRef.current?.focus();
+    });
+  }
+
+  function validateFields(): AuthErrorItem[] {
+    const errors: AuthErrorItem[] = [];
+    const nextFieldErrors: Record<string, string> = {};
+
+    const emailCheck = LoginSchema.shape.email.safeParse(email);
+    if (!emailCheck.success) {
+      const msg = 'Enter a valid email address.';
+      nextFieldErrors.email = msg;
+      errors.push({ fieldId: 'login-email', message: msg });
+    }
+
+    if (password.length === 0) {
+      const msg = 'Enter your password.';
+      nextFieldErrors.password = msg;
+      errors.push({ fieldId: 'login-password', message: msg });
+    }
+
+    setFieldErrors(nextFieldErrors);
+    return errors;
+  }
+
+  function validateFieldOnBlur(field: 'email' | 'password') {
+    if (field === 'email') {
+      const check = LoginSchema.shape.email.safeParse(email);
+      setFieldErrors((prev) => ({
+        ...prev,
+        email: check.success ? '' : 'Enter a valid email address.',
+      }));
+    } else {
+      setFieldErrors((prev) => ({
+        ...prev,
+        password: password.length > 0 ? '' : 'Enter your password.',
+      }));
+    }
+  }
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    const errors = validateFields();
+    if (errors.length > 0) {
+      setSummaryErrors(errors);
+      focusSummary();
+      return;
+    }
+
+    setSummaryErrors([]);
+    setFieldErrors({});
+    setSubmitting(true);
+
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), password, remember }),
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        code?: string;
+        message?: string;
+        user?: AuthUser;
+      };
+
+      if (response.status === 429) {
+        const retryAfter = Number(response.headers.get('retry-after'));
+        const waitText =
+          Number.isFinite(retryAfter) && retryAfter > 0
+            ? ` Please wait ${retryAfter} seconds before trying again.`
+            : ' Please try again later.';
+        setSummaryErrors([
+          {
+            fieldId: 'login-email',
+            message: `Too many failed sign-in attempts.${waitText}`,
+          },
+        ]);
+        focusSummary();
+        return;
+      }
+
+      if (payload.code === 'disabled' || response.status === 503) {
+        setAccountsDisabled(true);
+        setSummaryErrors([
+          {
+            fieldId: 'login-guest-btn',
+            message:
+              'Accounts are unavailable right now. You can continue as a guest.',
+          },
+        ]);
+        focusSummary();
+        return;
+      }
+
+      if (!response.ok || !payload.user) {
+        setSummaryErrors([
+          {
+            fieldId: 'login-email',
+            message: 'Incorrect email or password.',
+          },
+        ]);
+        focusSummary();
+        return;
+      }
+
+      setUser(payload.user);
+      router.push(nextPath);
+      router.refresh();
+    } catch {
+      setSummaryErrors([
+        {
+          fieldId: 'login-email',
+          message: 'Could not complete sign in. Please try again.',
+        },
+      ]);
+      focusSummary();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleGuest(role: UserRole, label: string) {
+    setGuestPending(label);
+    try {
+      const guestUser = await continueAsGuest(role);
+      setUser(guestUser);
+      router.push('/workspace');
+      router.refresh();
+    } catch (cause) {
+      setSummaryErrors([
+        {
+          fieldId: 'login-guest-btn',
+          message:
+            cause instanceof Error
+              ? cause.message
+              : 'Could not start guest mode.',
+        },
+      ]);
+      focusSummary();
+    } finally {
+      setGuestPending(null);
+    }
+  }
+
+  return (
+    <AuthLayout headline="Welcome back to your project notebook.">
+      <div>
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-forestDeep">
+          Sign in
+        </h1>
+        <p className="mt-2 text-base text-forestDeep/80">
+          Open your saved briefs and continue confirming project decisions.
+        </p>
+
+        {unavailable && (
+          <div
+            role="status"
+            className="mt-6 rounded-xl border border-forest/20 bg-creamSoft p-4 text-sm text-forestDeep"
+          >
+            Accounts are unavailable right now because no database is connected. You can continue as a guest or try a demo below.
+          </div>
+        )}
+
+        <div className="mt-6">
+          <AuthErrorSummary ref={summaryRef} errors={summaryErrors} />
+        </div>
+
+        <form onSubmit={handleSubmit} noValidate className="space-y-5">
+          <AuthField
+            id="login-email"
+            label="Email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            onBlur={() => validateFieldOnBlur('email')}
+            error={fieldErrors.email}
+            placeholder="you@studio.com"
+          />
+
+          <div className="space-y-2">
+            <AuthField
+              id="login-password"
+              label="Password"
+              isPassword
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onBlur={() => validateFieldOnBlur('password')}
+              error={fieldErrors.password}
+              placeholder="Enter your password"
+            />
+            <p className="text-sm text-forestDeep/75">
+              Password reset is not available yet.
+            </p>
+          </div>
+
+          <label className="flex min-h-12 cursor-pointer items-center gap-3 text-sm text-forestDeep">
+            <input
+              id="login-remember"
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+              className="h-4 w-4 rounded border-forest/40 text-forest focus:ring-forest"
+            />
+            <span>Keep me signed in</span>
+          </label>
+
+          <Button
+            type="submit"
+            disabled={submitting}
+            aria-busy={submitting}
+            className="w-full"
+          >
+            <span>{submitting ? 'Signing in…' : 'Sign in'}</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </form>
+
+        <div className="mt-8 border-t border-forest/15 pt-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link
+              href="/register"
+              className="text-sm font-semibold text-forestDeep underline underline-offset-4 hover:text-forest focus-visible:outline-2 focus-visible:outline-forest"
+            >
+              Create an account
+            </Link>
+            <Button
+              id="login-guest-btn"
+              variant="secondary"
+              disabled={guestPending !== null}
+              onClick={() => void handleGuest('client', 'guest')}
+            >
+              {guestPending === 'guest' ? 'Opening guest…' : 'Continue as guest'}
+            </Button>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Button
+              variant="secondary"
+              disabled={guestPending !== null}
+              onClick={() => void handleGuest('client', 'client')}
+              className="w-full"
+            >
+              {guestPending === 'client' ? 'Opening…' : 'Try demo as Client'}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={guestPending !== null}
+              onClick={() => void handleGuest('freelancer', 'freelancer')}
+              className="w-full"
+            >
+              {guestPending === 'freelancer' ? 'Opening…' : 'Try demo as Freelancer'}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </AuthLayout>
+  );
+}
