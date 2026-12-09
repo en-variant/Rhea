@@ -60,38 +60,31 @@
 
 .floatingCard {
   position: absolute;
-  width: clamp(4.5rem, 17vw, 210px);
-  aspect-ratio: 3 / 4;
+  width: clamp(6.5rem, 20vw, 260px);
+  aspect-ratio: 1144 / 792;
   border: 1px solid rgb(20 57 44 / 16%);
-  border-radius: 12px;
+  border-radius: 10px;
   background-color: #fff;
   background-position: center;
+  background-repeat: no-repeat;
   background-size: cover;
-  box-shadow: 0 10px 24px rgb(20 57 44 / 18%);
   opacity: 0;
-  overflow: hidden;
   transform-style: preserve-3d;
   pointer-events: none;
-}
-
-.showcaseImage {
-  border-radius: inherit;
-  object-fit: cover;
 }
 
 .fallbackPanel {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: clamp(6.5rem, 19vw, 15rem);
-  height: clamp(11rem, 35vh, 22rem);
+  width: clamp(9rem, 22vw, 18rem);
+  aspect-ratio: 1144 / 792;
   border: 1px solid rgb(20 57 44 / 16%);
-  border-radius: 12px;
+  border-radius: 14px;
   background-position: center;
+  background-repeat: no-repeat;
   background-size: cover;
-  box-shadow: 0 10px 24px rgb(20 57 44 / 18%);
   opacity: 0;
-  overflow: hidden;
   transform-style: preserve-3d;
 }
 
@@ -132,22 +125,6 @@
   line-height: 0.98;
 }
 
-.headingWordMask {
-  display: inline-block;
-  overflow: hidden;
-  vertical-align: bottom;
-  margin-right: 0.16em;
-}
-
-.headingWordMask:last-child {
-  margin-right: 0;
-}
-
-.headingWordMask > span {
-  display: inline-block;
-  transform-origin: 50% 100%;
-}
-
 .introDescription {
   max-width: 460px;
   margin: 1rem 0 0;
@@ -170,6 +147,22 @@
   opacity: 0;
   visibility: visible;
   pointer-events: none;
+}
+
+.options[data-path-highlight='true'] {
+  animation: roleOptionsPulse 600ms ease-out;
+}
+
+@keyframes roleOptionsPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.88;
+    transform: scale(1.015);
+  }
 }
 
 .optionsTitle {
@@ -236,7 +229,11 @@
 }
 
 .scrollHint svg {
-  will-change: transform;
+  animation: scrollHintNudge 1.4s ease-in-out infinite;
+}
+
+@keyframes scrollHintNudge {
+  50% { transform: translateY(3px); }
 }
 
 .signInButton,
@@ -249,12 +246,19 @@
   background: #14392c;
   font: 600 0.875rem var(--font-dm-sans), system-ui, sans-serif;
   cursor: pointer;
-  transition: background-color 180ms ease;
+  transition:
+    transform 180ms ease,
+    background-color 180ms ease;
 }
 
 .demoButton {
   color: #14392c;
   background: transparent;
+}
+
+.signInButton:hover:not(:disabled),
+.demoButton:hover:not(:disabled) {
+  transform: translateY(-2px);
 }
 
 .demoButton:hover:not(:disabled) {
@@ -263,9 +267,8 @@
 
 .signInButton:focus-visible,
 .demoButton:focus-visible {
-  outline: 3px solid #537b89;
+  outline: 3px solid #14392c;
   outline-offset: 3px;
-  box-shadow: 0 0 0 4px rgb(83 123 137 / 22%);
 }
 
 .signInButton:disabled,
@@ -312,7 +315,7 @@
 }
 
 .cardFreelancer {
-  background: #f6dccf;
+  background: #ece5cc;
 }
 
 .cardFace {
@@ -323,8 +326,19 @@
   align-items: flex-start;
   padding: clamp(1.15rem, 3vw, 1.75rem);
   border-radius: inherit;
+  transition: transform 220ms cubic-bezier(0.2, 0.75, 0.25, 1);
 }
 
+.card:focus-within, .card[data-role-selected="true"] {
+  border-color: #1f4d3a;
+  box-shadow: 0 10px 24px -15px rgb(20 57 44 / 45%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    border-color: #1f4d3a;
+    box-shadow: 0 10px 24px -15px rgb(20 57 44 / 45%);
+  }
+}
 
 .cardButton {
   display: flex;
@@ -344,10 +358,9 @@
 
 .cardButton:focus-visible,
 .cardLink:focus-visible {
-  outline: 3px solid #537b89;
+  outline: 3px solid #14392c;
   outline-offset: 4px;
   border-radius: 8px;
-  box-shadow: 0 0 0 5px rgb(83 123 137 / 23%);
 }
 
 .iconTile {
@@ -361,9 +374,7 @@
   color: #f5f0e1;
 }
 
-.cardFreelancer .iconTile {
-  background: #d9534f;
-}
+
 
 .cardLabel {
   margin-top: 1rem;
@@ -477,10 +488,6 @@
     gap: 0.75rem;
   }
 
-  .fallbackPanel:nth-child(n + 7) {
-    display: none;
-  }
-
   .card {
     height: clamp(11rem, 27vh, 14rem);
   }
@@ -520,5 +527,6 @@
   .preview,
   .scrollHint svg {
     transition: none;
+    animation: none;
   }
 }
