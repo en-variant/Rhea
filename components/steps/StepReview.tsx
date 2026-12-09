@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowLeft, FileText } from 'lucide-react';
 import { RightArrowIcon } from '@/components/RightArrowIcon';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
-import { CountUp } from '@/components/anim/CountUp';
 import { CursorTooltip } from '@/components/anim/CursorTooltip';
 import { HighlightSweep } from '@/components/anim/HighlightSweep';
 import { SplitText } from '@/components/anim/SplitText';
@@ -60,6 +60,38 @@ const GROUP_ORDER: { label: Label; heading: string }[] = [
   { label: 'missing', heading: 'Missing (not mentioned)' },
 ];
 
+function rollOdometer(el: HTMLElement, value: number) {
+  el.setAttribute('aria-label', String(value));
+  el.textContent = '';
+  el.style.display = 'inline-flex';
+  el.style.overflow = 'hidden';
+  el.style.height = '1em';
+  el.style.lineHeight = '1';
+
+  String(value).split('').forEach((digit, index) => {
+    const column = document.createElement('span');
+    column.style.display = 'inline-block';
+    column.style.height = '1em';
+    column.style.overflow = 'hidden';
+    const strip = document.createElement('span');
+    strip.style.display = 'flex';
+    strip.style.flexDirection = 'column';
+    for (let number = 0; number <= 9; number += 1) {
+      const item = document.createElement('span');
+      item.style.height = '1em';
+      item.textContent = String(number);
+      strip.appendChild(item);
+    }
+    column.appendChild(strip);
+    el.appendChild(column);
+    gsap.fromTo(
+      strip,
+      { yPercent: 0 },
+      { yPercent: -Number(digit) * 10, duration: 1.1 + index * 0.2, ease: 'power4.out' },
+    );
+  });
+}
+
 export function StepReview() {
   const prefersReduced = useReducedMotion();
   const analysis = useRheaStore((s) => s.analysis);
@@ -79,71 +111,122 @@ export function StepReview() {
   useEffect(() => {
     const section = sectionRef.current;
     if (!section || prefersReduced) return;
+    const statCleanups: Array<() => void> = [];
+    gsap.registerPlugin(ScrollTrigger);
 
     const context = gsap.context(() => {
+      const statCards = Array.from(section.querySelectorAll<HTMLElement>('[data-anim="stat-card"]'));
       gsap.fromTo(
-        section,
-        { opacity: 0, y: 12 },
-        { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' },
+        statCards,
+        { clipPath: 'inset(0 100% 0 0)', opacity: 0.6 },
+        { clipPath: 'inset(0 0 0 0)', opacity: 1, duration: 0.8, stagger: 0.12, ease: 'expo.out' },
       );
-      const entrances = [
-        {
-          selector: '[data-review-status="confirmed"]',
-          from: { opacity: 0, y: 18, scale: 0.96 },
-          ease: 'power2.out',
-          delay: 0.08,
-        },
-        {
-          selector: '[data-review-status="unclear"]',
-          from: { opacity: 0, x: -12, rotation: -1 },
-          ease: 'power2.out',
-          delay: 0.16,
-        },
-        {
-          selector: '[data-review-status="missing"]',
-          from: { opacity: 0, y: 12, scale: 0.93 },
-          ease: 'back.out(1.4)',
-          delay: 0.24,
-        },
-      ] as const;
-      entrances.forEach(({ selector, from, ease, delay }) => {
-        gsap.fromTo(
-          section.querySelectorAll<HTMLElement>(selector),
-          from,
-          {
-            opacity: 1,
-            x: 0,
-            y: 0,
-            rotation: 0,
-            scale: 1,
-            duration: 0.42,
-            stagger: 0.055,
-            delay,
-            ease,
-            clearProps: 'transform',
-          },
-        );
+      statCards.forEach((card, index) => {
+        const number = card.querySelector<HTMLElement>('[data-anim="stat-number"]');
+        if (!number) return;
+        const value = Number(number.dataset.value ?? number.textContent ?? 0);
+        gsap.delayedCall(0.3 + index * 0.12, () => rollOdometer(number, value));
+      });
+      const largestCard = statCards.reduce<HTMLElement | null>((largest, card) => {
+        if (!largest) return card;
+        const largestValue = Number(largest.querySelector<HTMLElement>('[data-anim="stat-number"]')?.dataset.value ?? 0);
+        const cardValue = Number(card.querySelector<HTMLElement>('[data-anim="stat-number"]')?.dataset.value ?? 0);
+        return cardValue > largestValue ? card : largest;
+      }, null);
+      if (largestCard) {
+        gsap.delayedCall(1.05, () => {
+          gsap.timeline()
+            .to(largestCard, { boxShadow: '0 0 0 7px rgba(233,185,87,0.22)', duration: 0.35, ease: 'power2.out' })
+            .to(largestCard, { boxShadow: '0 0 0 0 rgba(233,185,87,0)', duration: 0.45, ease: 'power2.out' });
+        });
+      }
+
+      gsap.fromTo(
+        section.querySelectorAll<HTMLElement>('[data-anim="original-wording"]'),
+        { backgroundSize: '0% 100%' },
+        { backgroundSize: '100% 100%', duration: 0.5, stagger: 0.25, ease: 'power2.out', delay: 0.6 },
+      );
+      section.querySelectorAll<HTMLElement>('[data-anim="receipt-card"]').forEach((card) => {
+        const column = card.dataset.receiptColumn === 'right' ? 1 : -1;
+        gsap.set(card, { opacity: 1 });
+        const timeline = gsap.timeline({
+          scrollTrigger: { trigger: card, start: 'top 90%', once: true },
+        });
+        timeline.from(card, {
+          x: 80 * column,
+          skewX: -6 * column,
+          duration: 0.9,
+          ease: 'power4.out',
+        });
+        const pill = card.querySelector<HTMLElement>('[data-anim="status-pill"]');
+        if (pill) {
+          timeline
+            .from(pill, { scale: 2.2, rotate: -10 * column, opacity: 0, duration: 0.45, ease: 'power4.in' }, '-=0.35')
+            .fromTo(card, { y: 0 }, { y: 3, duration: 0.06, yoyo: true, repeat: 1, ease: 'none' });
+        }
+        const scan = card.querySelector<HTMLElement>('[data-anim="scanline"]');
+        if (scan) {
+          card.addEventListener('mouseenter', () => {
+            gsap.fromTo(
+              scan,
+              { y: 0, opacity: 1 },
+              { y: card.offsetHeight, opacity: 0, duration: 0.7, ease: 'power1.inOut' },
+            );
+          });
+        }
+        const quote = card.querySelector<HTMLElement>('[data-anim="quote-evidence"]');
+        if (quote) {
+          card.addEventListener('mouseenter', () => {
+            gsap.fromTo(quote, { scale: 1 }, { scale: 1.03, duration: 0.18, yoyo: true, repeat: 1, ease: 'power1.out' });
+          });
+        }
+      });
+      section.querySelectorAll<HTMLElement>('[data-anim="group-heading"]').forEach((heading) => {
+        const underline = heading.querySelector<HTMLElement>('[data-anim="group-heading-underline"]');
+        if (!underline) return;
+        gsap.set(underline, { clipPath: 'inset(0 100% 0 0)' });
+        gsap.to(underline, {
+          clipPath: 'inset(0 0 0 0)',
+          duration: 0.8,
+          ease: 'power3.out',
+          scrollTrigger: { trigger: heading, start: 'top 90%', once: true },
+        });
+      });
+      section.querySelectorAll<HTMLElement>('[data-review-stat-card]').forEach((card) => {
+        gsap.set(card, { transformPerspective: 800 });
+        const onMouseEnter = () => gsap.to(card, { rotateX: -2, rotateY: 3, duration: 0.35, ease: 'power2.out' });
+        const onMouseLeave = () => gsap.to(card, { rotateX: 0, rotateY: 0, duration: 0.45, ease: 'power2.out' });
+        card.addEventListener('mouseenter', onMouseEnter);
+        card.addEventListener('mouseleave', onMouseLeave);
+        card.dataset.motionCleanup = 'true';
+        statCleanups.push(() => {
+          card.removeEventListener('mouseenter', onMouseEnter);
+          card.removeEventListener('mouseleave', onMouseLeave);
+        });
       });
       gsap.fromTo(
-        section.querySelectorAll<HTMLElement>('[data-review-status-card]'),
-        { clipPath: 'inset(100% 0 0 0)', opacity: 0 },
-        {
-          clipPath: 'inset(0% 0 0 0)',
-          opacity: 1,
-          duration: 0.9,
-          stagger: { each: 0.08, from: 'center' },
-          ease: 'expo.out',
-        },
-      );
-      gsap.fromTo(
-        section.querySelectorAll<HTMLElement>('[data-missing-outline]'),
-        { clipPath: 'inset(0 100% 0 0)' },
-        { clipPath: 'inset(0 0 0 0)', duration: 0.6, stagger: 0.08, ease: 'power2.out' },
+        section.querySelectorAll<HTMLElement>('[data-not-mentioned]'),
+        { opacity: 0.25 },
+        { opacity: 1, duration: 0.08, repeat: 3, yoyo: true, ease: 'steps(1)' },
       );
     }, section);
 
-    return () => context.revert();
+    return () => {
+      statCleanups.forEach((cleanup) => cleanup());
+      context.revert();
+    };
   }, [analysis, prefersReduced]);
+
+  useEffect(() => {
+    if (!hoveredItemId) return;
+    const highlight = document.querySelector<HTMLElement>(`#highlight-${hoveredItemId}`);
+    if (!highlight) return;
+    gsap.fromTo(
+      highlight,
+      { backgroundSize: '100% 100%' },
+      { backgroundSize: '0% 100%', duration: 0.18, yoyo: true, repeat: 1, ease: 'power1.out' },
+    );
+  }, [hoveredItemId]);
 
   if (!analysis) return null;
 
@@ -193,6 +276,13 @@ export function StepReview() {
                 {openCount > 0 ? 'Ask me the right questions' : 'Build confirmed brief'}
               </span>
               <RightArrowIcon />
+              <span
+                data-anim="ask-chevron"
+                aria-hidden="true"
+                className="transition-transform motion-reduce:transition-none"
+              >
+                ›
+              </span>
             </button>
           </div>
         </div>
@@ -200,41 +290,59 @@ export function StepReview() {
 
       {/* Count-up Summary Strip */}
       <div className="grid grid-cols-3 gap-3 mb-6">
-        <div className="paper-card rounded-2xl border border-forest/20 p-4 flex items-center justify-between">
+        <div
+          data-anim="stat-card"
+          data-review-stat-card
+          data-review-stat-count={counts.confirmed}
+          className="paper-card rounded-2xl border border-forest/20 p-4 flex items-center justify-between"
+        >
           <div>
             <p className="text-xs font-mono uppercase tracking-wider text-forest">Confirmed</p>
             <p className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep">
-              <CountUp value={counts.confirmed} durationMs={1200} />
+              <span data-anim="stat-number" data-value={counts.confirmed}>{counts.confirmed}</span>
             </p>
           </div>
-          <StatusBadge label="confirmed" compact />
+          <StatusBadge label="confirmed" compact stampIn />
         </div>
 
-        <div className="paper-card rounded-2xl border border-gold/40 p-4 flex items-center justify-between">
+        <div
+          data-anim="stat-card"
+          data-review-stat-card
+          data-review-stat-count={counts.unclear}
+          className="paper-card rounded-2xl border border-gold/40 p-4 flex items-center justify-between"
+        >
           <div>
             <p className="text-xs font-mono uppercase tracking-wider text-forestDeep/80">Unclear</p>
             <p className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep">
-              <CountUp value={counts.unclear} durationMs={1200} />
+              <span data-anim="stat-number" data-value={counts.unclear}>{counts.unclear}</span>
             </p>
           </div>
-          <StatusBadge label="unclear" compact />
+          <StatusBadge label="unclear" compact stampIn />
         </div>
 
-        <div className="paper-card rounded-2xl border border-coral/40 p-4 flex items-center justify-between">
+        <div
+          data-anim="stat-card"
+          data-review-stat-card
+          data-review-stat-count={counts.missing}
+          className="paper-card rounded-2xl border border-coral/40 p-4 flex items-center justify-between"
+        >
           <div>
             <p className="text-xs font-mono uppercase tracking-wider text-forestDeep/80">Missing</p>
             <p className="font-display text-2xl sm:text-3xl font-semibold text-forestDeep">
-              <CountUp value={counts.missing} durationMs={1200} />
+              <span data-anim="stat-number" data-value={counts.missing}>{counts.missing}</span>
             </p>
           </div>
-          <StatusBadge label="missing" compact />
+          <StatusBadge label="missing" compact stampIn />
         </div>
       </div>
 
       {/* Split View (stacks on mobile) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Original Wording */}
-        <div className="lg:col-span-5 lg:sticky lg:top-20 paper-card rounded-3xl border border-forest/15 p-6">
+        <div
+          data-anim="original-wording-card"
+          className="lg:col-span-5 lg:sticky lg:top-20 paper-card rounded-3xl border border-forest/15 p-6"
+        >
           <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-forest/15">
             <div className="inline-flex items-center gap-2 text-sm font-display font-semibold text-forestDeep">
               <FileText className="w-4 h-4 text-forest" aria-hidden="true" />
@@ -256,7 +364,6 @@ export function StepReview() {
                   key={item.id}
                   id={`highlight-${item.id}`}
                   controls={`review-card-${item.id}`}
-                  sweepDelay={Math.min(i * 0.045, 0.45)}
                   onActivate={() => setHoveredItemId(item.id)}
                   text={seg.text}
                   label={item.label}
@@ -287,15 +394,26 @@ export function StepReview() {
 
             return (
               <div key={label} className="space-y-3">
-                <h2 className="font-display text-lg font-semibold text-forestDeep flex items-center gap-2">
+                <h2
+                  data-anim="group-heading"
+                  className="relative font-display text-lg font-semibold text-forestDeep flex items-center gap-2"
+                >
                   <span>{heading}</span>
+                  <span
+                    aria-hidden="true"
+                    data-anim="group-heading-underline"
+                    className="pointer-events-none absolute bottom-[-4px] left-0 h-px w-28 origin-left bg-coral"
+                  />
                   <span className="font-mono text-xs text-forestDeep/60">
                     ({groupItems.length})
                   </span>
                 </h2>
 
                 {groupItems.length === 0 && label === 'unclear' ? (
-                  <p className="rounded-2xl border border-dashed border-gold/60 bg-gold/10 px-4 py-3 text-sm text-forestDeep/75">
+                  <p
+                    data-anim="unclear-empty-state"
+                    className="rounded-2xl border border-dashed border-gold/60 bg-gold/10 px-4 py-3 text-sm text-forestDeep/75"
+                  >
                     No unclear wording was found in this request.
                   </p>
                 ) : (
@@ -306,6 +424,8 @@ export function StepReview() {
                       <article
                         key={item.id}
                         tabIndex={0}
+                        data-anim="receipt-card"
+                        data-receipt-column={groupItems.findIndex((candidate) => candidate.id === item.id) % 2 === 0 ? 'left' : 'right'}
                         data-review-status-card
                         data-review-status={item.label}
                         data-receipt-card
@@ -315,18 +435,17 @@ export function StepReview() {
                         onMouseLeave={() => setHoveredItemId(null)}
                         onFocus={() => setHoveredItemId(item.id)}
                         onBlur={() => setHoveredItemId(null)}
-                        onMouseMove={(event) => {
-                          if (prefersReduced) return;
-                          const bounds = event.currentTarget.getBoundingClientRect();
-                          event.currentTarget.style.setProperty('--mx', `${event.clientX - bounds.left}px`);
-                          event.currentTarget.style.setProperty('--my', `${event.clientY - bounds.top}px`);
-                        }}
                         className={`relative rounded-2xl border p-4 transition-all focus-visible:outline-2 focus-visible:outline-forest ${
                           isHovered
-                            ? 'bg-cream border-forest shadow-md -translate-y-0.5'
+                            ? 'bg-cream border-forest shadow-md'
                             : 'bg-cream/85 border-forest/15'
                         }`}
                       >
+                        <span
+                          data-anim="scanline"
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-0 right-0 top-0 z-20 h-px bg-coral opacity-0"
+                        />
                         {item.label === 'missing' && (
                           <span
                             aria-hidden="true"
@@ -339,21 +458,21 @@ export function StepReview() {
                           <h3 className="font-display text-base font-semibold text-forestDeep leading-snug">
                             {item.topic}
                           </h3>
-                          <StatusBadge label={item.label} compact />
+                          <StatusBadge label={item.label} compact stampIn />
                         </div>
 
                         {item.quote ? (
-                          <div className="rounded-xl bg-creamSoft px-2.5 py-1.5 mb-2 font-mono text-xs text-forestDeep">
+                          <div data-anim="quote-evidence" className="rounded-xl bg-creamSoft px-2.5 py-1.5 mb-2 font-mono text-xs text-forestDeep">
                             &ldquo;<Typewriter text={item.quote.text} />&rdquo;
                           </div>
                         ) : (
-                          <p className="font-mono text-xs text-coral mb-2">Not mentioned</p>
+                          <p data-not-mentioned className="font-mono text-xs text-coral mb-2">Not mentioned</p>
                         )}
 
                         <p className="text-xs text-forestDeep/80 leading-relaxed">{item.reason}</p>
                       </article>
                     );
-                  })}
+                    })}
                   </div>
                 )}
               </div>

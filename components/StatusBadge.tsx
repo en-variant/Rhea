@@ -8,6 +8,7 @@ import type { Label } from '@/lib/schemas';
 interface StatusBadgeProps {
   label: Label;
   compact?: boolean;
+  stampIn?: boolean;
 }
 
 const CONFIG: Record<
@@ -35,17 +36,26 @@ const CONFIG: Record<
   },
 };
 
-export function StatusBadge({ label, compact = false }: StatusBadgeProps) {
+export function StatusBadge({ label, compact = false, stampIn = false }: StatusBadgeProps) {
   const { text, classes, Icon } = CONFIG[label];
   const iconRef = useRef<SVGSVGElement>(null);
+  const badgeRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const icon = iconRef.current;
-    if (!icon || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return;
     }
 
     const context = gsap.context(() => {
+      if (stampIn && badgeRef.current) {
+        gsap.fromTo(
+          badgeRef.current,
+          { scale: 2.2, rotate: label === 'confirmed' ? -8 : label === 'unclear' ? 8 : -6, opacity: 0 },
+          { scale: 1, rotate: 0, opacity: 1, duration: 0.45, ease: 'power4.out' },
+        );
+      }
+      if (!icon) return;
       if (label === 'confirmed') {
         const strokes = Array.from(
           icon.querySelectorAll<SVGGeometryElement>('path, circle, polyline, line'),
@@ -106,13 +116,15 @@ export function StatusBadge({ label, compact = false }: StatusBadgeProps) {
           },
         );
       }
-    }, icon);
+    }, icon ?? badgeRef.current ?? undefined);
 
     return () => context.revert();
-  }, [label]);
+  }, [label, stampIn]);
 
   return (
     <span
+      ref={badgeRef}
+      data-anim={stampIn ? 'status-pill' : undefined}
       data-status-badge={label}
       className={`inline-flex items-center gap-1.5 rounded-full border font-medium ${classes} ${
         compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-0.5 text-xs'

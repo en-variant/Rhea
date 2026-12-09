@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { gsap } from 'gsap';
+import { Flip } from 'gsap/Flip';
 import { LandingExperience } from './LandingExperience';
 import type { AuthUser } from '@/lib/auth';
 
@@ -80,6 +82,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   window.history.replaceState(null, '', '/');
   if (originalMatchMedia) Object.defineProperty(window, 'matchMedia', originalMatchMedia);
   else Reflect.deleteProperty(window, 'matchMedia');
@@ -102,7 +105,7 @@ describe('LandingExperience', () => {
     expect(screen.getByRole('link', { name: 'How it works' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Two sides. One shared understanding.' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Choose your side' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Explore the client experience' })).toHaveAttribute('href', '/client');
+    expect(screen.getByRole('button', { name: 'Explore the client experience' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Explore the freelancer experience' })).toBeInTheDocument();
     expect(container.querySelector('[data-thread-story-cards]')).toBeInTheDocument();
     expect(container.querySelector('[data-scroll-hint]')).toHaveTextContent('Scroll down');
@@ -157,18 +160,38 @@ describe('LandingExperience', () => {
   it('restores role cards after the sign-in dialog closes', async () => {
     const { container } = renderLanding();
     const clientCard = container.querySelector<HTMLElement>('[data-role="client"]');
+    const freelancerCard = container.querySelector<HTMLElement>('[data-role="freelancer"]');
     if (!clientCard) throw new Error('Expected the Client role card to render.');
+    if (!freelancerCard) throw new Error('Expected the Freelancer role card to render.');
+    const bounds = () => new DOMRect(0, 0, 320, 220);
+    vi.spyOn(clientCard, 'getBoundingClientRect').mockImplementation(bounds);
+    vi.spyOn(freelancerCard, 'getBoundingClientRect').mockImplementation(bounds);
 
     fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Close client sign in' }));
+    fireEvent.click(await screen.findByRole(
+      'button',
+      { name: 'Close client sign in' },
+      { timeout: 5000 },
+    ));
 
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), {
+      timeout: 3000,
+    });
     await waitFor(() => expect(clientCard.style.getPropertyValue('--reveal-opacity')).toBe('1'));
     expect(clientCard.style.getPropertyValue('--card-pointer-events')).toBe('auto');
+    expect(clientCard.style.position).toBe('');
+    expect(clientCard.style.width).toBe('');
+    expect(clientCard.style.height).toBe('');
+    expect(clientCard.style.transform).toBe('');
+    expect(freelancerCard.style.pointerEvents).toBe('');
+    expect(freelancerCard.style.opacity).toBe('');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Try the demo' })).toBeEnabled();
-  });
+  }, 10000);
 
   it('opens and closes the portaled modal ten times for both roles', async () => {
+    document.body.style.overflow = 'clip';
+    document.body.style.pointerEvents = 'auto';
     const { container } = renderLanding();
     const client = screen.getByRole('button', { name: 'Choose Client' });
     const freelancer = screen.getByRole('button', { name: 'Choose Freelancer' });
@@ -189,9 +212,74 @@ describe('LandingExperience', () => {
       expect(document.activeElement).toBe(trigger);
     }
     expect(container.querySelector('.landing-dialog')).not.toBeInTheDocument();
-    expect(document.body.style.overflow).toBe('');
+    expect(document.body.style.overflow).toBe('clip');
     expect(document.body.style.paddingRight).toBe('');
+    expect(document.body.style.pointerEvents).toBe('auto');
+    document.body.style.overflow = '';
+    document.body.style.pointerEvents = '';
   }, 15000);
+
+  it.each([
+    ['Client', 'Client sign in'],
+    ['Freelancer', 'Freelancer workspace is launching soon'],
+  ])('advances to the %s screen if its card animation never completes', async (role, heading) => {
+    const { container } = renderLanding();
+    const cards = container.querySelectorAll<HTMLElement>('[data-role]');
+    cards.forEach((card) => {
+      vi.spyOn(card, 'getBoundingClientRect').mockImplementation(
+        () => new DOMRect(0, 0, 320, 220),
+      );
+    });
+    const animation = gsap.timeline({ paused: true });
+    const flipFrom = vi.spyOn(Flip, 'from').mockReturnValue(animation);
+
+    fireEvent.click(screen.getByRole('button', { name: `Choose ${role}` }));
+    expect(await screen.findByRole('heading', { name: heading }, { timeout: 3000 }))
+      .toBeInTheDocument();
+
+    flipFrom.mockRestore();
+  }, 5000);
+
+  it('restores a card when Escape is pressed during its expansion', () => {
+    const { container } = renderLanding();
+    const clientCard = container.querySelector<HTMLElement>('[data-role="client"]');
+    const freelancerCard = container.querySelector<HTMLElement>('[data-role="freelancer"]');
+    if (!clientCard || !freelancerCard) throw new Error('Expected both role cards.');
+    vi.spyOn(clientCard, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, 0, 320, 220),
+    );
+    vi.spyOn(freelancerCard, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, 0, 320, 220),
+    );
+    vi.spyOn(Flip, 'from').mockReturnValue(gsap.timeline({ paused: true }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(clientCard.style.position).toBe('');
+    expect(clientCard.style.width).toBe('');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('resets the card and closes the dialog if its return animation fails', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Flip, 'getState').mockImplementation(() => {
+      throw new Error('Unable to capture card state.');
+    });
+    const { container } = renderLanding();
+    const clientCard = container.querySelector<HTMLElement>('[data-role="client"]');
+    if (!clientCard) throw new Error('Expected the Client role card.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Close client sign in' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(clientCard.style.position).toBe('');
+    expect(clientCard.style.width).toBe('');
+    expect(document.body.style.overflow).toBe('');
+    expect(document.body.style.pointerEvents).toBe('');
+    expect(warning).toHaveBeenCalledOnce();
+  });
 
   it('closes on Escape and backdrop clicks', async () => {
     renderLanding();
@@ -205,6 +293,37 @@ describe('LandingExperience', () => {
     fireEvent.click(client);
     fireEvent.click(document.body.querySelector('dialog')!);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('closes on browser back and resets the role-card transition', async () => {
+    const { container } = renderLanding();
+    const clientCard = container.querySelector<HTMLElement>('[data-role="client"]');
+    if (!clientCard) throw new Error('Expected the Client role card to render.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
+    await screen.findByRole('button', { name: 'Close client sign in' });
+    window.history.back();
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(clientCard.style.position).toBe('');
+    expect(clientCard.style.width).toBe('');
+  });
+
+  it('ignores a rapid second card click and allows the other role after closing', async () => {
+    renderLanding();
+    const client = screen.getByRole('button', { name: 'Choose Client' });
+    fireEvent.click(client);
+    fireEvent.click(client);
+
+    expect(await screen.findByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
+    expect(document.body.querySelectorAll('dialog')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Close client sign in' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Freelancer' }));
+    expect(await screen.findByRole('heading', {
+      name: 'Freelancer workspace is launching soon',
+    })).toBeInTheDocument();
   });
 
   it('shows a role-specific preview window on hover and keyboard focus', async () => {

@@ -19,8 +19,8 @@ export function SplitText({ text, className = '', delay = 0 }: SplitTextProps) {
         {words.map((word, index) => (
           <motion.span
             key={`${index}-${word}`}
-            initial={prefersReduced ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={prefersReduced ? false : { opacity: 0, clipPath: 'inset(0 100% 0 0)' }}
+            animate={{ opacity: 1, clipPath: 'inset(0 0 0 0)' }}
             transition={
               prefersReduced
                 ? { duration: 0 }

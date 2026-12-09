@@ -290,9 +290,16 @@ export function StepBrief() {
             return (
               <div
                 key={section.topicId}
-                className={`paper-card rounded-2xl border p-5 ${
+                className={`brief-card paper-card rounded-2xl border p-5 ${
                   isTbc ? 'border-coral/50' : 'border-forest/15'
                 }`}
+                data-state={isTbc ? 'open' : 'confirmed'}
+                onPointerMove={(event) => {
+                  const card = event.currentTarget;
+                  const rect = card.getBoundingClientRect();
+                  card.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+                  card.style.setProperty('--my', `${event.clientY - rect.top}px`);
+                }}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                   <label

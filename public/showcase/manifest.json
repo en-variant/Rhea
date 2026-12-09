@@ -1,0 +1,56 @@
+[
+  {
+    "slug": "rhea-home",
+    "url": "http://localhost:3000/",
+    "device": "desktop",
+    "src": "/showcase/rhea-home-desktop.webp",
+    "width": 1440,
+    "height": 900,
+    "license": "First-party Rhea Notebook content"
+  },
+  {
+    "slug": "rhea-choose",
+    "url": "http://localhost:3000/choose",
+    "device": "desktop",
+    "src": "/showcase/rhea-choose-desktop.webp",
+    "width": 1440,
+    "height": 900,
+    "license": "First-party Rhea Notebook content"
+  },
+  {
+    "slug": "rhea-workspace",
+    "url": "http://localhost:3000/workspace",
+    "device": "desktop",
+    "src": "/showcase/rhea-workspace-desktop.webp",
+    "width": 1440,
+    "height": 900,
+    "license": "First-party Rhea Notebook content"
+  },
+  {
+    "slug": "rhea-home",
+    "url": "http://localhost:3000/",
+    "device": "mobile",
+    "src": "/showcase/rhea-home-mobile.webp",
+    "width": 390,
+    "height": 844,
+    "license": "First-party Rhea Notebook content"
+  },
+  {
+    "slug": "rhea-choose",
+    "url": "http://localhost:3000/choose",
+    "device": "mobile",
+    "src": "/showcase/rhea-choose-mobile.webp",
+    "width": 390,
+    "height": 844,
+    "license": "First-party Rhea Notebook content"
+  },
+  {
+    "slug": "rhea-workspace",
+    "url": "http://localhost:3000/workspace",
+    "device": "mobile",
+    "src": "/showcase/rhea-workspace-mobile.webp",
+    "width": 390,
+    "height": 844,
+    "license": "First-party Rhea Notebook content"
+  }
+]

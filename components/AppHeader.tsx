@@ -71,7 +71,7 @@ export function AppHeader({
             <LogoIcon size={32} />
           </span>
           <span className="hidden sm:block">
-            <Logo variant="light" width={132} />
+            <Logo variant="light" width={132} animName="header-logo" />
           </span>
           <div className="hidden items-baseline gap-2 min-w-0 xl:flex">
             <span className="hidden 2xl:inline-block font-hand text-base text-coralInk truncate">

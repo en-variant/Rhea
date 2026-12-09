@@ -27,3 +27,20 @@ node tools/capture-shots.mjs \
 The capture script writes 560px-wide JPEGs at quality 85 into this directory's
 `tiles/` folder. Update the tile count in `components/RadialTunnel.tsx` and
 `components/PageTwoBackdrop.tsx` if you add or remove tile files.
+
+## Choose-your-side showcase
+
+The Choose-your-side fly-through uses the first-party screenshots in
+`public/showcase/`. Its manifest pairs desktop (1440×900) and mobile
+(390×844) WebP captures for the ring and floating cards. The capture script
+uses the local Rhea homepage, choose page, and demo workspace:
+
+```sh
+node scripts/capture-screenshots.mjs
+```
+
+Set `RHEA_SCREENSHOT_ORIGIN` when capturing from a different local Rhea server.
+Each WebP is optimized to stay below 150 KB. If the manifest or an image is
+unavailable, the Choose-your-side scene falls back to the existing `cards/`
+screenshots. Only capture third-party sites when you have permission to use
+their screenshots.

@@ -112,6 +112,11 @@
 .rts-w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .14em; margin-bottom: -.14em; }
 .rts-w__i { display: inline-block; transform: translate3d(0, 115%, 0) rotate(4deg); transform-origin: 0 100%;
   transition: transform 1s var(--rts-ease) calc(var(--i, 0) * 70ms + var(--d, 0ms)); }
+[data-anim="section02-text"] [data-rts-split] .rts-w__i,
+[data-anim="section02-card"] [data-rts-split] .rts-w__i {
+  transform: none;
+  transition: none;
+}
 .rts-reveal-on [data-rts-split] { opacity: 1 !important; transform: none !important; }
 .rts-reveal-on [data-rts-split].is-in .rts-w__i { transform: none; }
 

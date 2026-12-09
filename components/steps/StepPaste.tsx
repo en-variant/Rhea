@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { Globe, Loader2, Palette, Sparkles } from 'lucide-react';
 import { gsap } from 'gsap';
@@ -103,15 +104,54 @@ export function StepPaste() {
   const canSubmit = text.trim().length > 0 && text.length <= 8000 && !isAnalyzing;
   const reducedMotion = prefersReduced ?? false;
 
+  useEffect(() => {
+    if (!isAnalyzing || reducedMotion) return;
+    const panel = stepRef.current;
+    const shimmer = panel?.querySelector<HTMLElement>('[data-paste-loading-shimmer]');
+    if (!shimmer) return;
+    gsap.set(shimmer, { xPercent: -180 });
+    const tween = gsap.to(shimmer, {
+      xPercent: 400,
+      duration: 0.75,
+      repeat: 1,
+      ease: 'power1.inOut',
+    });
+    return () => {
+      tween.kill();
+    };
+  }, [isAnalyzing, reducedMotion]);
+
+  useEffect(() => {
+    if (!isAnalyzing) return;
+    const interval = window.setInterval(() => {
+      setLoadingLineIdx((prev) => (prev + 1) % LOADING_LINES.length);
+    }, 900);
+    return () => window.clearInterval(interval);
+  }, [isAnalyzing]);
+
+  useEffect(() => {
+    if (!isAnalyzing || reducedMotion) return;
+    const status = stepRef.current?.querySelector<HTMLElement>('[data-paste-loading-status]');
+    if (!status) return;
+    const tween = gsap.fromTo(
+      status,
+      { y: 8, opacity: 0, clipPath: 'inset(100% 0 0 0)' },
+      { y: 0, opacity: 1, clipPath: 'inset(0 0 0 0)', duration: 0.35, ease: 'power2.out' },
+    );
+    return () => {
+      tween.kill();
+    };
+  }, [loadingLineIdx, isAnalyzing, reducedMotion]);
+
   useLayoutEffect(() => {
     const section = stepRef.current;
     if (!section || reducedMotion) return;
 
     const context = gsap.context(() => {
       gsap.fromTo(
-        section,
-        { opacity: 0, y: 14 },
-        { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' },
+        section.querySelectorAll<HTMLElement>('[data-paste-reveal]'),
+        { opacity: 0, clipPath: 'inset(0 0 100% 0)' },
+        { opacity: 1, clipPath: 'inset(0 0 0 0)', duration: 0.65, stagger: 0.08, ease: 'expo.out' },
       );
     }, section);
 
@@ -197,14 +237,14 @@ export function StepPaste() {
 
     const context = gsap.context(() => {
       gsap.fromTo(
-        panel,
-        { scaleY: 0.94, opacity: 0, transformOrigin: 'top center' },
+        panel.querySelectorAll<HTMLElement>('[data-paste-panel-reveal]'),
+        { clipPath: 'inset(100% 0 0 0)', opacity: 0 },
         {
-          scaleY: 1,
+          clipPath: 'inset(0 0 0 0)',
           opacity: 1,
-          duration: 0.65,
-          ease: 'power2.out',
-          clearProps: 'transform',
+          duration: 0.75,
+          stagger: 0.06,
+          ease: 'expo.out',
         },
       );
     }, panel);
@@ -330,27 +370,28 @@ export function StepPaste() {
       }
 
       timeline
-        .to(card, {
-          rotationY: nextRotation,
-          duration: 0.7,
-          ease: 'power2.inOut',
-        }, 0)
-        .to(card, {
-          scale: 1.03,
-          boxShadow: '0 14px 28px rgba(20, 53, 42, 0.18)',
-          duration: 0.35,
-          ease: 'power2.out',
-        }, 0)
-        .to(card, {
-          scale: 1,
-          boxShadow: '0 1px 3px rgba(20, 53, 42, 0.08)',
-          duration: 0.35,
+        .to(card.querySelectorAll<HTMLElement>('[data-paste-mode-face][aria-hidden="false"]'), {
+          clipPath: 'inset(0 0 100% 0)',
+          y: -18,
+          opacity: 0,
+          duration: 0.32,
           ease: 'power2.in',
-        }, 0.35)
+        }, 0)
         .call(() => {
           setDisplayedProjectType(nextType);
           setLiveAnnouncement(`Switched to ${PROJECT_MODE_COPY[nextType].heading}`);
-        }, [], 0.35);
+        }, [], 0.32)
+        .fromTo(card.querySelectorAll<HTMLElement>(`[data-paste-mode-face][data-face="${nextType}"]`), {
+          clipPath: 'inset(100% 0 0 0)',
+          y: 18,
+          opacity: 0,
+        }, {
+          clipPath: 'inset(0 0 0 0)',
+          y: 0,
+          opacity: 1,
+          duration: 0.5,
+          ease: 'expo.out',
+        }, 0.34);
     });
   }
 
@@ -369,13 +410,19 @@ export function StepPaste() {
     }, 420);
   }
 
-  function handleSampleClick(sampleText: string, button: HTMLButtonElement) {
+  function handleSampleClick(sampleText: string, event: ReactMouseEvent<HTMLButtonElement>) {
+    const button = event.currentTarget;
     if (!reducedMotion) {
       const ripple = document.createElement('span');
       ripple.setAttribute('aria-hidden', 'true');
       ripple.className = 'pointer-events-none absolute inset-0 rounded-full bg-coral/25';
       button.style.position = 'relative';
       button.style.overflow = 'hidden';
+      const bounds = button.getBoundingClientRect();
+      ripple.style.left = `${event.clientX - bounds.left - bounds.height / 2}px`;
+      ripple.style.top = `${event.clientY - bounds.top - bounds.height / 2}px`;
+      ripple.style.width = `${bounds.height}px`;
+      ripple.style.height = `${bounds.height}px`;
       button.appendChild(ripple);
       gsap.fromTo(
         ripple,
@@ -409,6 +456,7 @@ export function StepPaste() {
   return (
     <section
       ref={stepRef}
+      data-anim="paste-step"
       className="mx-auto w-full max-w-4xl px-4 py-8 sm:py-12"
     >
       <div className="background-media-scope mb-7 rounded-3xl px-4 py-4 sm:px-6 sm:py-5">
@@ -426,6 +474,7 @@ export function StepPaste() {
 
       <div
         ref={pastePanelRef}
+        data-anim="paste-panel"
         className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-8"
         data-paste-panel
       >
@@ -437,12 +486,14 @@ export function StepPaste() {
             </span>
             <div
               ref={toggleRef}
+              data-anim="paste-type-toggle"
               role="radiogroup"
               aria-label="Project type"
               className="relative inline-flex rounded-xl bg-cream p-1 border border-forest/15"
             >
               <span
                 ref={indicatorRef}
+                data-anim="paste-type-highlight"
                 aria-hidden="true"
                 className="pointer-events-none absolute bottom-1 left-0 top-1 z-0 rounded-lg bg-forest shadow-sm"
               />
@@ -489,11 +540,9 @@ export function StepPaste() {
           <div className="relative h-28 w-full" style={{ perspective: 1200 }}>
             <div
               ref={cardRef}
+              data-anim="paste-mode-panel"
               className="absolute inset-0 rounded-2xl shadow-sm"
-              style={{
-                transform: `rotateY(${initialRotation}deg)`,
-                transformStyle: 'preserve-3d',
-              }}
+              style={{ transformStyle: 'preserve-3d' }}
             >
               {(['website', 'branding'] as const).map((faceType) => {
                 const isActive = displayedProjectType === faceType;
@@ -501,13 +550,16 @@ export function StepPaste() {
                 return (
                   <section
                     key={faceType}
+                    data-paste-mode-face
+                    data-face={faceType}
                     aria-hidden={!isActive}
                     inert={!isActive}
                     className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-2xl border border-forest/15 bg-cream p-4 text-center"
                     style={{
                       backfaceVisibility: 'hidden',
                       WebkitBackfaceVisibility: 'hidden',
-                      transform: faceType === 'branding' ? 'rotateY(180deg)' : 'rotateY(0deg)',
+                      clipPath: isActive ? 'inset(0 0 0 0)' : 'inset(100% 0 0 0)',
+                      opacity: isActive ? 1 : 0,
                     }}
                   >
                     <h2 className="flex items-center gap-2 text-sm font-semibold text-forestDeep">
@@ -529,7 +581,7 @@ export function StepPaste() {
         <label htmlFor="request-input" className="sr-only">
           Client project request
         </label>
-        <div className="relative">
+        <div className="relative" data-anim="paste-textarea">
           <div
             ref={pasteRulesRef}
             aria-hidden="true"
@@ -567,10 +619,11 @@ export function StepPaste() {
               key={sample.id}
               ref={(element) => { sampleChipRefs.current[index] = element; }}
               type="button"
+              data-anim="paste-sample-pill"
               data-focus-style="highlight"
-              onClick={(event) => handleSampleClick(sample.text, event.currentTarget)}
+              onClick={(event) => handleSampleClick(sample.text, event)}
               data-sample-chip
-              className="rounded-full border border-forest/20 bg-cream px-3 py-1 text-xs font-medium text-forestDeep hover:border-forest hover:bg-forest/5 transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer"
+              className="rounded-full border border-forest/20 bg-cream px-3 py-1 text-xs font-medium text-forestDeep hover:border-forest hover:bg-forest/5 transition-[color,background-color,border-color,transform] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-forest cursor-pointer"
             >
               {sample.label}
             </button>
@@ -581,7 +634,11 @@ export function StepPaste() {
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-forest/15 pt-5">
           <p className="text-xs text-forestDeep/70">
             {isAnalyzing ? (
-              <span className="inline-flex items-center gap-2 font-mono text-forest">
+              <span
+                key={loadingLineIdx}
+                data-paste-loading-status
+                className="inline-flex items-center gap-2 font-mono text-forest"
+              >
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                 <span>{LOADING_LINES[loadingLineIdx]}</span>
               </span>
@@ -594,12 +651,26 @@ export function StepPaste() {
             type="button"
             disabled={!canSubmit}
             onClick={handleAnalyze}
+            data-anim="paste-review-button"
             data-magnetic
             data-focus-style="ink"
-            className="rhea-right-arrow-target inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream shadow-sm hover:bg-forestDeep transition-colors disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+            className="rhea-right-arrow-target relative isolate inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream shadow-sm hover:bg-forestDeep transition-colors disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
           >
-            <span>{isAnalyzing ? 'Checking receipts…' : 'Review my request'}</span>
+            <span>
+              {isAnalyzing
+                ? (loadingLineIdx % 2 === 0
+                    ? 'Checking what you actually said…'
+                    : 'Checking receipts…')
+                : 'Review my request'}
+            </span>
             <RightArrowIcon />
+            {isAnalyzing && (
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-0 left-0 w-1/3 -skew-x-12 bg-cream/35"
+                data-paste-loading-shimmer
+              />
+            )}
           </button>
         </div>
       </div>

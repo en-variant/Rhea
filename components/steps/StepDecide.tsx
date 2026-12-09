@@ -374,9 +374,9 @@ export function StepDecide() {
       ref={(section) => {
         decideSectionRef.current = section;
       }}
-      initial={prefersReduced ? false : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
+      initial={prefersReduced ? false : { opacity: 0, clipPath: 'inset(100% 0 0 0)' }}
+      animate={{ opacity: 1, clipPath: 'inset(0 0 0 0)' }}
+      transition={{ duration: 0.5, ease: [0.33, 1, 0.68, 1] }}
       className="relative h-full min-h-0 w-full overflow-hidden"
     >
       <DecideWorkspace stageOpen={stageOpen} stageWidthPercent={stageWidthPercent}>
@@ -423,9 +423,9 @@ export function StepDecide() {
       <motion.div
         data-decision-question
         key={displayQuestion.itemId}
-        initial={prefersReduced ? false : { opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
+        initial={prefersReduced ? false : { opacity: 0, x: 60 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.5, ease: [0.33, 1, 0.68, 1] }}
         className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-7"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">

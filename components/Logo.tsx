@@ -7,6 +7,7 @@ type Props = {
   width?: number;
   className?: string;
   title?: string;
+  animName?: "header-logo";
 };
 
 const C = {
@@ -19,41 +20,47 @@ export function Logo({
   width = 180,
   className,
   title = "Rhea Notebook",
+  animName,
 }: Props) {
   const svgRef = React.useRef<SVGSVGElement>(null);
+  const clipPrefix = React.useId().replace(/:/g, "");
   const c = C[variant];
   const w = Math.max(120, width);
 
   React.useEffect(() => {
     const svg = svgRef.current;
+    if (!svg || !animName) return;
     const mediaQuery = typeof window.matchMedia === "function"
       ? window.matchMedia("(prefers-reduced-motion: reduce)")
       : null;
-    if (!svg || mediaQuery?.matches) return;
+    if (mediaQuery?.matches) return;
 
     const context = gsap.context(() => {
-      const left = svg.querySelectorAll<SVGPathElement>(".logo-bracket-left");
-      const right = svg.querySelectorAll<SVGPathElement>(".logo-bracket-right");
-      const letters = svg.querySelectorAll<SVGGElement>(".logo-letter");
-      const dot = svg.querySelectorAll<SVGCircleElement>(".logo-dot");
-      const shine = svg.querySelectorAll<SVGRectElement>(".logo-shine");
+      const left = svg.querySelectorAll<SVGPathElement>("[data-logo-bracket='left']");
+      const right = svg.querySelectorAll<SVGPathElement>("[data-logo-bracket='right']");
+      const letters = svg.querySelectorAll<SVGTextElement>("[data-logo-letter]");
+      const dot = svg.querySelectorAll<SVGCircleElement>("[data-logo-dot]");
+      const shine = svg.querySelectorAll<SVGRectElement>("[data-logo-shine]");
       const timeline = gsap.timeline({ defaults: { ease: "expo.out" } });
 
       timeline
         .from(left, { x: -30, opacity: 0, duration: 0.7 })
         .from(right, { x: 30, opacity: 0, duration: 0.7 }, "<")
-        .from(letters, { y: 24, opacity: 0, duration: 0.9, stagger: 0.05 }, "-=0.4")
-        .from(dot, { y: -36, opacity: 0, duration: 0.8, ease: "bounce.out" }, "-=0.3")
+        .from(letters, { yPercent: 115, opacity: 0, duration: 0.9, stagger: 0.05, transformOrigin: "50% 100%" }, "-=0.4")
+        .from(dot, { y: -40, opacity: 0, duration: 0.8, ease: "power3.out" }, "-=0.3")
+        .to(dot, { y: 6, duration: 0.16, ease: "power2.out" }, "-=0.12")
+        .to(dot, { y: 0, duration: 0.22, ease: "power2.out" })
         .fromTo(shine, { x: -80, opacity: 0 }, { x: 260, opacity: 0.32, duration: 0.8, ease: "power2.inOut", clearProps: "opacity" }, "-=0.2");
     }, svg);
 
     return () => context.revert();
-  }, [variant, width]);
+  }, [variant, width, animName]);
 
   return (
     <svg
       ref={svgRef}
       data-logo-root
+      data-anim={animName}
       className={className}
       width={w}
       height={(w * 150) / 370}
@@ -62,12 +69,19 @@ export function Logo({
       aria-label={title}
       style={{ display: "block", overflow: "visible" }}
     >
-      <path className="logo-bracket-left" d="M40 40L16 70L40 100" fill="none" stroke={c.bracket} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-      <g className="logo-letters" clipPath={`url(#rhea-logo-clip-${variant}-${w})`}>
+      <path data-logo-bracket="left" d="M40 40L16 70L40 100" fill="none" stroke={c.bracket} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      <g>
         <defs>
-          <clipPath id={`rhea-logo-clip-${variant}-${w}`}>
-            <rect x="52" y="18" width="218" height="96" rx="4" />
-          </clipPath>
+          {[
+            { letter: "R", x: 52, width: 48 },
+            { letter: "h", x: 100, width: 48 },
+            { letter: "e", x: 148, width: 48 },
+            { letter: "a", x: 196, width: 68 },
+          ].map(({ letter, x, width: letterWidth }) => (
+            <clipPath key={letter} id={`rhea-logo-${clipPrefix}-${letter}`}>
+              <rect x={x} y="18" width={letterWidth} height="96" rx="4" />
+            </clipPath>
+          ))}
         </defs>
         {[
           { letter: "R", x: 58 },
@@ -75,24 +89,25 @@ export function Logo({
           { letter: "e", x: 158 },
           { letter: "a", x: 208 },
         ].map(({ letter, x }) => (
-          <text
-            key={letter}
-            className="logo-letter"
-            x={x}
-            y="100"
-            fontFamily="var(--font-fraunces, Fraunces), Georgia, serif"
-            fontWeight={600}
-            fontSize="92"
-            fill={c.word}
-          >
-            {letter}
-          </text>
+          <g key={letter} clipPath={`url(#rhea-logo-${clipPrefix}-${letter})`}>
+            <text
+              data-logo-letter
+              x={x}
+              y="100"
+              fontFamily="var(--font-fraunces, Fraunces), Georgia, serif"
+              fontWeight={600}
+              fontSize="92"
+              fill={c.word}
+            >
+              {letter}
+            </text>
+          </g>
         ))}
       </g>
       <path d="M286 106C300 86 306 60 316 38" fill="none" stroke={c.bracket} strokeWidth="6" strokeLinecap="round" />
-      <circle className="logo-dot" cx="316" cy="38" r="6.5" fill={c.bead} />
-      <path className="logo-bracket-right" d="M330 40L354 70L330 100" fill="none" stroke={c.bracket} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-      <rect className="logo-shine" x="52" y="22" width="32" height="88" rx="16" fill="#ffffff" opacity="0" transform="skewX(-14)" />
+      <circle data-logo-dot cx="316" cy="38" r="6.5" fill={c.bead} />
+      <path data-logo-bracket="right" d="M330 40L354 70L330 100" fill="none" stroke={c.bracket} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+      <rect data-logo-shine x="52" y="22" width="32" height="88" rx="16" fill="#ffffff" opacity="0" transform="skewX(-14)" />
       <text x="60" y="134" fontFamily="var(--font-jetbrains-mono, 'JetBrains Mono'), ui-monospace, monospace" fontWeight={500} fontSize="15" letterSpacing="9" fill={c.sub}>NOTEBOOK</text>
     </svg>
   );

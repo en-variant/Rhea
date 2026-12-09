@@ -24,6 +24,9 @@ import type { AuthUser } from '@/lib/auth';
 type Role = SideRole;
 type DialogStatus = 'closed' | 'opening' | 'open' | 'closing';
 type DialogKind = 'signIn' | 'launchingSoon';
+type RoleCloseTransition = (onComplete?: () => void, animate?: boolean) => void;
+
+const DIALOG_HISTORY_KEY = '__rheaLandingDialog';
 
 const ROLE_QUESTIONS: Record<Role, { intro: string; questions: { text: string; note: string }[] }> = {
   client: {
@@ -65,10 +68,15 @@ export function LandingExperience({
   const [dialogKind, setDialogKind] = useState<DialogKind>('signIn');
   const dialogRef = useRef<HTMLDialogElement>(null);
   const roleTriggerRef = useRef<HTMLButtonElement>(null);
+  const roleCloseHandlerRef = useRef<RoleCloseTransition | null>(null);
+  const afterDialogCloseRef = useRef<(() => void) | null>(null);
+  const modalHistoryEntryRef = useRef(false);
+  const ignoreDialogPopRef = useRef(false);
   const modalTimeoutRef = useRef<number | null>(null);
   const bodyLockRef = useRef<{
     overflow: string;
     paddingRight: string;
+    pointerEvents: string;
     scrollY: number;
   } | null>(null);
   const pathname = usePathname();
@@ -84,6 +92,29 @@ export function LandingExperience({
     damping: reducedMotion ? 100 : 30,
     restDelta: 0.001,
   });
+
+  const registerRoleCloser = useCallback((closeRole: RoleCloseTransition | null) => {
+    roleCloseHandlerRef.current = closeRole;
+  }, []);
+  const closeDialog = useCallback((afterClose?: () => void, fromPopState = false) => {
+    if (afterClose) afterDialogCloseRef.current = afterClose;
+    if (modalStatus === 'closed') return;
+    if (modalStatus === 'closing') return;
+
+    if (modalHistoryEntryRef.current) {
+      modalHistoryEntryRef.current = false;
+      if (!fromPopState) {
+        ignoreDialogPopRef.current = true;
+        window.history.back();
+      }
+    }
+    const startClosing = () => setModalStatus('closing');
+    if (roleCloseHandlerRef.current) {
+      roleCloseHandlerRef.current(startClosing);
+    } else {
+      startClosing();
+    }
+  }, [modalStatus]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -304,13 +335,18 @@ export function LandingExperience({
       if (previousLock) {
         document.body.style.overflow = previousLock.overflow;
         document.body.style.paddingRight = previousLock.paddingRight;
+        document.body.style.pointerEvents = previousLock.pointerEvents;
         if (window.scrollY !== previousLock.scrollY) {
           window.scrollTo(0, previousLock.scrollY);
         }
         bodyLockRef.current = null;
       }
-      if (roleTriggerRef.current?.isConnected) {
-        roleTriggerRef.current.focus({ preventScroll: true });
+      const trigger = roleTriggerRef.current;
+      if (trigger?.isConnected) {
+        trigger.focus({ preventScroll: true });
+        window.requestAnimationFrame(() => {
+          if (trigger.isConnected) trigger.focus({ preventScroll: true });
+        });
       }
       roleTriggerRef.current = null;
       return;
@@ -321,6 +357,7 @@ export function LandingExperience({
       bodyLockRef.current = {
         overflow: document.body.style.overflow,
         paddingRight: document.body.style.paddingRight,
+        pointerEvents: document.body.style.pointerEvents,
         scrollY: window.scrollY,
       };
       const scrollbarWidth = Math.max(
@@ -345,6 +382,9 @@ export function LandingExperience({
       } else {
         setModalRole(null);
         setModalStatus('closed');
+        const afterClose = afterDialogCloseRef.current;
+        afterDialogCloseRef.current = null;
+        afterClose?.();
       }
     }, delay);
     return () => {
@@ -354,6 +394,32 @@ export function LandingExperience({
       }
     };
   }, [modalStatus]);
+
+  useEffect(() => {
+    if (modalStatus !== 'opening' || modalHistoryEntryRef.current) return;
+    const currentState = window.history.state;
+    const nextState: Record<string, unknown> =
+      currentState !== null && typeof currentState === 'object'
+        ? { ...currentState }
+        : {};
+    nextState[DIALOG_HISTORY_KEY] = true;
+    window.history.pushState(nextState, '', window.location.href);
+    modalHistoryEntryRef.current = true;
+  }, [modalStatus]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (ignoreDialogPopRef.current) {
+        ignoreDialogPopRef.current = false;
+        return;
+      }
+      if (!modalHistoryEntryRef.current) return;
+      modalHistoryEntryRef.current = false;
+      closeDialog(undefined, true);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [closeDialog]);
 
   useEffect(() => {
     if (modalStatus === 'opening' || modalStatus === 'closing') {
@@ -368,20 +434,39 @@ export function LandingExperience({
       window.clearTimeout(modalTimeoutRef.current);
       modalTimeoutRef.current = null;
     }
+    roleCloseHandlerRef.current?.(undefined, false);
+    modalHistoryEntryRef.current = false;
+    afterDialogCloseRef.current = null;
     roleTriggerRef.current = null;
     setModalRole(null);
     setDialogKind('signIn');
     setModalStatus('closed');
   }, [pathname]);
 
+  useEffect(() => {
+    const resetOnPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      roleCloseHandlerRef.current?.(undefined, false);
+      modalHistoryEntryRef.current = false;
+      afterDialogCloseRef.current = null;
+      setModalRole(null);
+      setDialogKind('signIn');
+      setModalStatus('closed');
+    };
+    window.addEventListener('pageshow', resetOnPageShow);
+    return () => window.removeEventListener('pageshow', resetOnPageShow);
+  }, []);
+
   useEffect(() => () => {
     if (modalTimeoutRef.current !== null) {
       window.clearTimeout(modalTimeoutRef.current);
     }
+    roleCloseHandlerRef.current?.(undefined, false);
     const previousLock = bodyLockRef.current;
     if (previousLock) {
       document.body.style.overflow = previousLock.overflow;
       document.body.style.paddingRight = previousLock.paddingRight;
+      document.body.style.pointerEvents = previousLock.pointerEvents;
       bodyLockRef.current = null;
     }
     if (dialogRef.current?.open) dialogRef.current.close();
@@ -393,12 +478,6 @@ export function LandingExperience({
     setModalRole(role);
     setDialogKind(role === 'freelancer' ? 'launchingSoon' : 'signIn');
     setModalStatus('opening');
-  }
-
-  function closeDialog() {
-    if (modalStatus !== 'closed' && modalStatus !== 'closing') {
-      setModalStatus('closing');
-    }
   }
 
   function openSignIn(trigger: HTMLButtonElement) {
@@ -436,7 +515,7 @@ export function LandingExperience({
             className="inline-flex items-center gap-2.5 rounded-lg text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest"
             aria-label="Rhea Notebook — home"
           >
-            <Logo variant="light" width={132} />
+            <Logo variant="light" width={132} animName="header-logo" />
           </Link>
           <nav aria-label="Main navigation" className="flex items-center gap-3 text-xs font-medium sm:gap-6 sm:text-sm">
             <a href="#how-it-works" onClick={navigateToHowItWorks} className="rounded-md text-forestDeep/80 hover:text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">How it works</a>
@@ -449,6 +528,7 @@ export function LandingExperience({
         selectedRole={selectedRole}
         onChooseRole={chooseRole}
         onOpenSignIn={openSignIn}
+        onRegisterRoleCloser={registerRoleCloser}
         modalOpen={modalStatus !== 'closed'}
         onDemo={onDemo ?? (() => undefined)}
         entering={entering}
@@ -577,7 +657,7 @@ export function LandingExperience({
                   type="button"
                   autoFocus
                   aria-label={dialogKind === 'launchingSoon' ? 'Close freelancer launch notice' : 'Close client sign in'}
-                  onClick={closeDialog}
+                  onClick={() => closeDialog()}
                   className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-forest/20 bg-cream text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
@@ -606,8 +686,7 @@ export function LandingExperience({
                   <AuthScreen
                     key={modalRole}
                     onSuccess={(user) => {
-                      closeDialog();
-                      onSuccess(user);
+                      closeDialog(() => onSuccess(user));
                     }}
                     entering={entering}
                     embedded

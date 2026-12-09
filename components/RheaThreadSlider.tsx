@@ -63,6 +63,71 @@ export function RheaThreadSlider() {
       if (cards[0]) gsap.from(cards[0], { x: -60, opacity: 0, duration: 0.9, ease: 'power4.out', scrollTrigger: { trigger: cards[0], start: 'top 82%' } });
       if (cards[1]) gsap.from(cards[1], { clipPath: 'inset(0 0 100% 0)', duration: 1, ease: 'expo.out', scrollTrigger: { trigger: cards[1], start: 'top 82%' } });
       if (cards[2]) gsap.from(cards[2], { rotation: 4, y: 40, opacity: 0, duration: 1, ease: 'back.out(1.7)', scrollTrigger: { trigger: cards[2], start: 'top 82%' } });
+
+      const section02Text = root.querySelector<HTMLElement>('[data-anim="section02-text"]');
+      const section02Card = root.querySelector<HTMLElement>('[data-anim="section02-card"]');
+      if (section02Text) {
+        gsap.set(section02Text, { clipPath: 'inset(0 100% 0 0)', opacity: 1 });
+        gsap.to(section02Text, {
+          clipPath: 'inset(0 0% 0 0)',
+          duration: 0.9,
+          ease: 'expo.out',
+          scrollTrigger: { trigger: section02Text, start: 'top 78%' },
+        });
+      }
+      if (section02Card) {
+        gsap.set(section02Card, { rotateY: -22, x: 45, opacity: 0, transformPerspective: 900 });
+        gsap.to(section02Card, {
+          rotateY: 0,
+          x: 0,
+          opacity: 1,
+          duration: 0.9,
+          ease: 'power4.out',
+          scrollTrigger: { trigger: section02Card, start: 'top 78%' },
+        });
+      }
+
+      const quote = root.querySelector<HTMLElement>('[data-anim="section02-quote"]');
+      if (quote) {
+        const fullText = quote.textContent ?? '';
+        const quoteObj = { i: 0 };
+        gsap.set(quote, { textContent: '' });
+        gsap.to(quoteObj, {
+          i: fullText.length,
+          duration: Math.min(1.2, fullText.length / 28),
+          ease: 'none',
+          scrollTrigger: { trigger: section02Card ?? quote, start: 'top 72%' },
+          onUpdate: () => {
+            quote.textContent = fullText.slice(0, Math.round(quoteObj.i));
+          },
+        });
+      }
+      gsap.from(root.querySelectorAll<HTMLElement>('[data-anim="section02-chip"]'), {
+        scale: 0.6,
+        opacity: 0,
+        duration: 0.5,
+        stagger: 0.08,
+        ease: 'back.out(1.7)',
+        scrollTrigger: { trigger: section02Card ?? root, start: 'top 68%' },
+      });
+      const handwriting = root.querySelector<HTMLElement>('[data-anim="section02-handwriting"]');
+      if (handwriting) {
+        gsap.set(handwriting, { clipPath: 'inset(0 100% 0 0)' });
+        gsap.to(handwriting, {
+          clipPath: 'inset(0 0% 0 0)',
+          duration: 0.8,
+          ease: 'power2.out',
+          scrollTrigger: { trigger: section02Card ?? handwriting, start: 'top 62%' },
+        });
+      }
+      gsap.from(root.querySelectorAll<HTMLElement>('[data-anim="section02-pill"]'), {
+        y: -20,
+        opacity: 0,
+        scale: 0.8,
+        duration: 0.5,
+        ease: 'back.out(1.7)',
+        scrollTrigger: { trigger: section02Card ?? root, start: 'top 58%' },
+      });
     }, root);
 
     return () => {
@@ -145,7 +210,7 @@ export function RheaThreadSlider() {
         <div data-rts-track>
           <div id="receipt" data-rts-slide aria-labelledby="receipt-title">
             <div className="site-container grid w-full items-center gap-6 md:grid-cols-2">
-              <div>
+              <div data-anim="section02-text">
                 <p data-rts-reveal className="font-mono text-[11px] uppercase tracking-[0.16em] text-coralInk">02 / The receipt</p>
                 <h2 id="receipt-title" data-rts-split className="mt-3 font-display text-4xl font-semibold leading-tight tracking-tight text-forestDeep sm:text-6xl">Start with what was actually said.</h2>
                 <p data-rts-reveal style={revealDelay(300)} className="mt-5 max-w-lg text-sm leading-relaxed text-forestDeep/75 sm:text-base">Every confirmed detail has a source. Everything else stays open until both sides decide.</p>
@@ -157,6 +222,7 @@ export function RheaThreadSlider() {
 
               <div
                 data-rts-window
+                data-anim="section02-card"
                 className="relative overflow-hidden rounded-[2rem] border border-forest/15 bg-forest p-5 text-cream sm:p-8"
               >
                 <div className="rts-window__media" aria-hidden="true" />
@@ -174,24 +240,27 @@ export function RheaThreadSlider() {
                       <LogoIcon size={44} />
                     </div>
 
-                    <blockquote className="py-7 font-display text-2xl leading-snug text-cream sm:py-9 sm:text-3xl">
+                    <blockquote
+                      data-anim="section02-quote"
+                      className="py-7 font-display text-2xl leading-snug text-cream sm:py-9 sm:text-3xl"
+                    >
                       “I need a landing page for my bakery. Make it feel welcoming.”
                     </blockquote>
 
                     <div className="grid gap-6 border-t border-cream/15 pt-5 xl:grid-cols-2">
-                      <div className="rounded-xl border border-cream/10 bg-cream/5 p-4">
+                      <div data-anim="section02-chip" className="rounded-xl border border-cream/10 bg-cream/5 p-4">
                         <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-cream/55">Evidence found</p>
                         <p className="mt-2 flex items-center gap-2 text-sm font-medium"><Check className="h-4 w-4 text-coral" aria-hidden="true" /> “A landing page”</p>
                       </div>
-                      <div className="rounded-xl border border-gold/25 bg-gold/10 p-4">
+                      <div data-anim="section02-chip" className="rounded-xl border border-gold/25 bg-gold/10 p-4">
                         <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-cream/65">Needs a conversation</p>
                         <p className="mt-2 flex items-center gap-2 text-sm font-medium"><CircleHelp className="h-4 w-4 text-gold" aria-hidden="true" /> “Welcoming” style</p>
                       </div>
                     </div>
 
                     <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                      <span className="font-hand text-xl text-coral">The words stay attached.</span>
-                      <span className="rounded-full border border-cream/20 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-cream/70">Receipt 01</span>
+                      <span data-anim="section02-handwriting" className="font-hand text-xl text-coral">The words stay attached.</span>
+                      <span data-anim="section02-pill" className="rounded-full border border-cream/20 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-cream/70">Receipt 01</span>
                     </div>
                   </div>
                 </div>

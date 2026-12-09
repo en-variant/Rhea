@@ -63,13 +63,20 @@
   width: clamp(4.5rem, 17vw, 210px);
   aspect-ratio: 3 / 4;
   border: 1px solid rgb(20 57 44 / 16%);
-  border-radius: 10px;
+  border-radius: 12px;
   background-color: #fff;
   background-position: center;
   background-size: cover;
+  box-shadow: 0 10px 24px rgb(20 57 44 / 18%);
   opacity: 0;
+  overflow: hidden;
   transform-style: preserve-3d;
   pointer-events: none;
+}
+
+.showcaseImage {
+  border-radius: inherit;
+  object-fit: cover;
 }
 
 .fallbackPanel {
@@ -79,10 +86,12 @@
   width: clamp(6.5rem, 19vw, 15rem);
   height: clamp(11rem, 35vh, 22rem);
   border: 1px solid rgb(20 57 44 / 16%);
-  border-radius: 14px;
+  border-radius: 12px;
   background-position: center;
   background-size: cover;
+  box-shadow: 0 10px 24px rgb(20 57 44 / 18%);
   opacity: 0;
+  overflow: hidden;
   transform-style: preserve-3d;
 }
 
@@ -121,6 +130,22 @@
   font-weight: 600;
   letter-spacing: -0.045em;
   line-height: 0.98;
+}
+
+.headingWordMask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  margin-right: 0.16em;
+}
+
+.headingWordMask:last-child {
+  margin-right: 0;
+}
+
+.headingWordMask > span {
+  display: inline-block;
+  transform-origin: 50% 100%;
 }
 
 .introDescription {
@@ -300,6 +325,7 @@
   border-radius: inherit;
 }
 
+
 .cardButton {
   display: flex;
   width: 100%;
@@ -449,6 +475,10 @@
     width: min(100%, 26rem);
     grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
+  }
+
+  .fallbackPanel:nth-child(n + 7) {
+    display: none;
   }
 
   .card {

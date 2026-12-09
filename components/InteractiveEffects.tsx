@@ -128,13 +128,7 @@ export function InteractiveEffects() {
         }
 
         if (target.matches('[data-sample-chip]')) {
-          gsap.to(target, {
-            y: active ? -4 : 0,
-            rotation: 0,
-            duration: active ? 0.2 : 0.3,
-            ease: 'power2.out',
-            overwrite: 'auto',
-          });
+          // Sample-chip pop, ripple, and press motion are handled by StepPaste.
         }
 
         if (target.matches('[data-project-option]')) {

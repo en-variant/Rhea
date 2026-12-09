@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { FileCheck2, HelpCircle, ListChecks, PenLine } from 'lucide-react';
 import { gsap } from 'gsap';
+import { Flip } from 'gsap/Flip';
 import type { WorkflowStep } from '@/lib/store';
 
 interface ProgressPathProps {
@@ -33,6 +34,7 @@ export function ProgressPath({
 
   useEffect(() => {
     const reducedMotion = prefersReduced ?? false;
+    gsap.registerPlugin(Flip);
     const timeline = gsap.timeline();
 
     connectorRefs.current.forEach((path, index) => {
@@ -69,12 +71,14 @@ export function ProgressPath({
     if (navRef.current && highlightRef.current && activePillRef.current && !reducedMotion) {
       const navBounds = navRef.current.getBoundingClientRect();
       const pillBounds = activePillRef.current.getBoundingClientRect();
-      gsap.to(highlightRef.current, {
+      const highlightState = Flip.getState(highlightRef.current);
+      gsap.set(highlightRef.current, {
         x: pillBounds.left - navBounds.left,
         width: pillBounds.width,
+      });
+      Flip.from(highlightState, {
         duration: 0.6,
         ease: 'power3.inOut',
-        overwrite: 'auto',
       });
     }
 

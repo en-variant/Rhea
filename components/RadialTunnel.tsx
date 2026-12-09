@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type CSSProperties } from 'react';
+import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { CustomEase } from 'gsap/CustomEase';
 import { CustomWiggle } from 'gsap/CustomWiggle';
@@ -15,6 +16,96 @@ interface RadialTunnelProps {
 
 const SCRAP_COUNT = 14;
 const INK_DOT_COUNT = 12;
+const TUNNEL_IMAGES = Array.from(
+  { length: 70 },
+  (_, index) => `/shots/tiles/t${String(index).padStart(2, '0')}.jpg`,
+);
+
+function loadTunnelImage(source: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = source;
+  });
+}
+
+function buildTunnelAtlas(images: HTMLImageElement[]): HTMLCanvasElement {
+  const columns = 8;
+  const rows = 8;
+  const cellWidth = 256;
+  const cellHeight = 160;
+  const canvas = document.createElement('canvas');
+  canvas.width = columns * cellWidth;
+  canvas.height = rows * cellHeight;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Tunnel atlas canvas unavailable');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  images.slice(0, columns * rows).forEach((image, index) => {
+    const x = (index % columns) * cellWidth;
+    const y = Math.floor(index / columns) * cellHeight;
+    const scale = Math.max(cellWidth / image.naturalWidth, cellHeight / image.naturalHeight);
+    const width = image.naturalWidth * scale;
+    const height = image.naturalHeight * scale;
+    context.save();
+    context.beginPath();
+    context.rect(x, y, cellWidth, cellHeight);
+    context.clip();
+    context.drawImage(image, x + (cellWidth - width) / 2, y + (cellHeight - height) / 2, width, height);
+    context.restore();
+  });
+  return canvas;
+}
+
+function buildTunnelGeometry(radius: number): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const rings = 90;
+  const sectors = 18;
+  const ringHeight = 2.1;
+  let cell = 0;
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+
+  for (let ring = 0; ring < rings; ring += 1) {
+    const near = -ring * ringHeight;
+    const far = near - ringHeight;
+    for (let sector = 0; sector < sectors; sector += 1) {
+      cell = (cell + 1 + Math.floor(random() * 5)) % 64;
+      const column = cell % 8;
+      const row = Math.floor(cell / 8);
+      const u0 = column / 8 + 0.003;
+      const u1 = (column + 1) / 8 - 0.003;
+      const v0 = 1 - (row + 1) / 8 + 0.003;
+      const v1 = 1 - row / 8 - 0.003;
+      const base = positions.length / 3;
+      for (let step = 0; step <= 3; step += 1) {
+        const fraction = step / 3;
+        const angle = ((sector + fraction) / sectors) * Math.PI * 2;
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+        positions.push(x, y, near, x, y, far);
+        uvs.push(u0 + (u1 - u0) * fraction, v0, u0 + (u1 - u0) * fraction, v1);
+      }
+      for (let step = 0; step < 3; step += 1) {
+        const vertex = base + step * 2;
+        indices.push(vertex, vertex + 1, vertex + 2, vertex + 1, vertex + 3, vertex + 2);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  return geometry;
+}
 
 export default function RadialTunnel({
   onCover,
@@ -47,6 +138,13 @@ export default function RadialTunnel({
     let completed = false;
     let mainTimeline: gsap.core.Timeline | null = null;
     let revealTimeline: gsap.core.Timeline | null = null;
+    let tunnelRenderer: THREE.WebGLRenderer | null = null;
+    let tunnelScene: THREE.Scene | null = null;
+    let tunnelCamera: THREE.PerspectiveCamera | null = null;
+    let tunnelMesh: THREE.Mesh | null = null;
+    let tunnelGeometry: THREE.BufferGeometry | null = null;
+    let tunnelTexture: THREE.CanvasTexture | null = null;
+    let tunnelFrame = 0;
 
     const finishReveal = () => {
       if (disposed || completed) return;
@@ -91,6 +189,9 @@ export default function RadialTunnel({
     const skip = () => {
       if (disposed || completed || !wipe) return;
       mainTimeline?.kill();
+      cancelAnimationFrame(tunnelFrame);
+      const tunnelCanvas = host.querySelector<HTMLCanvasElement>('[data-screenshot-tunnel]');
+      if (tunnelCanvas) gsap.set(tunnelCanvas, { autoAlpha: 0 });
       gsap.set(wipe, { yPercent: 0 });
       if (rocket) gsap.set(rocket, { autoAlpha: 0 });
       scraps.forEach((scrap) => gsap.set(scrap, { autoAlpha: 0 }));
@@ -98,6 +199,93 @@ export default function RadialTunnel({
       visualCovered = true;
       cover();
       maybeReveal();
+    };
+
+    const startScreenshotTunnel = async () => {
+      const canvas = host.querySelector<HTMLCanvasElement>('[data-screenshot-tunnel]');
+      if (!canvas) return;
+      const loaded = (await Promise.all(TUNNEL_IMAGES.map(loadTunnelImage))).filter(
+        (image): image is HTMLImageElement => image !== null,
+      );
+      if (disposed || !loaded.length) return;
+
+      try {
+        tunnelRenderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          powerPreference: 'high-performance',
+        });
+        tunnelRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        tunnelRenderer.setSize(window.innerWidth, window.innerHeight);
+        tunnelRenderer.setClearColor(0xf7f1e3, 1);
+        tunnelRenderer.outputColorSpace = THREE.SRGBColorSpace;
+
+        tunnelScene = new THREE.Scene();
+        tunnelScene.background = new THREE.Color(0xf7f1e3);
+        tunnelScene.fog = new THREE.Fog(0xf7f1e3, 22, 125);
+        tunnelCamera = new THREE.PerspectiveCamera(
+          62,
+          window.innerWidth / Math.max(1, window.innerHeight),
+          0.1,
+          200,
+        );
+        tunnelCamera.position.set(0, 0, 4);
+
+        tunnelTexture = new THREE.CanvasTexture(buildTunnelAtlas(loaded));
+        tunnelTexture.colorSpace = THREE.SRGBColorSpace;
+        tunnelTexture.generateMipmaps = true;
+        tunnelTexture.minFilter = THREE.LinearMipmapLinearFilter;
+        tunnelTexture.magFilter = THREE.LinearFilter;
+        tunnelTexture.anisotropy = tunnelRenderer.capabilities.getMaxAnisotropy();
+
+        tunnelGeometry = buildTunnelGeometry(9);
+        const material = new THREE.MeshBasicMaterial({
+          map: tunnelTexture,
+          side: THREE.DoubleSide,
+          fog: true,
+        });
+        tunnelMesh = new THREE.Mesh(tunnelGeometry, material);
+        tunnelScene.add(tunnelMesh);
+
+        const startedAt = performance.now();
+        const travel = 90 * 2.1 - 14;
+        const frame = (now: number) => {
+          if (
+            disposed ||
+            !tunnelRenderer ||
+            !tunnelCamera ||
+            !tunnelScene ||
+            !tunnelMesh
+          ) return;
+          const progress = Math.min(1, Math.max(0, (now - startedAt) / 1450));
+          const eased = progress * progress * (3 - 2 * progress);
+          tunnelCamera.position.z = 4 - travel * eased;
+          tunnelCamera.fov = 62 + 38 * progress * progress * progress;
+          tunnelCamera.updateProjectionMatrix();
+          tunnelMesh.rotation.z = 0.18 * progress + 1.1 * progress * progress;
+          canvas.style.filter =
+            progress > 0.62
+              ? `blur(${(7 * Math.min(1, (progress - 0.62) / 0.33)).toFixed(1)}px)`
+              : 'none';
+          tunnelRenderer.render(tunnelScene, tunnelCamera);
+          if (progress < 1) {
+            tunnelFrame = requestAnimationFrame(frame);
+          } else {
+            gsap.to(canvas, {
+              opacity: 0,
+              duration: 0.24,
+              ease: 'power2.in',
+              onComplete: () => {
+                canvas.style.visibility = 'hidden';
+              },
+            });
+          }
+        };
+        tunnelFrame = requestAnimationFrame(frame);
+      } catch (cause) {
+        console.warn('[tunnel] Screenshot tunnel unavailable.', cause);
+        gsap.set(canvas, { autoAlpha: 0 });
+      }
     };
 
     const context = gsap.context(() => {
@@ -123,6 +311,12 @@ export default function RadialTunnel({
         return;
       }
 
+      const tunnelCanvas = host.querySelector<HTMLCanvasElement>('[data-screenshot-tunnel]');
+      if (tunnelCanvas) {
+        gsap.set(tunnelCanvas, { autoAlpha: 1, opacity: 1 });
+      }
+      void startScreenshotTunnel();
+
       const width = window.innerWidth;
       const height = window.innerHeight;
       const rocketPath = [
@@ -141,7 +335,7 @@ export default function RadialTunnel({
         });
       }
 
-      mainTimeline = gsap.timeline();
+      mainTimeline = gsap.timeline({ delay: 1.35 });
 
       if (rocket) {
         mainTimeline
@@ -255,12 +449,16 @@ export default function RadialTunnel({
 
     return () => {
       disposed = true;
+      cancelAnimationFrame(tunnelFrame);
       mainTimeline?.kill();
       revealTimeline?.kill();
       context.revert();
       document.removeEventListener('keydown', onKeyDown);
       host.removeEventListener('pointerdown', onPointerDown);
       skipButton?.removeEventListener('click', skip);
+      tunnelGeometry?.dispose();
+      tunnelTexture?.dispose();
+      tunnelRenderer?.dispose();
       root.style.overflow = previousOverflow;
     };
   }, [onComplete, onCover]);
@@ -274,6 +472,11 @@ export default function RadialTunnel({
       <p className={styles.srOnly} role="status" aria-live="polite">
         Opening your Rhea workspace. Press Escape to skip the transition.
       </p>
+      <canvas
+        className={styles.screenshotTunnel}
+        data-screenshot-tunnel
+        aria-hidden="true"
+      />
       <div className={styles.paperWipe} data-paper-wipe aria-hidden="true" />
       <div className={styles.brand} data-transition-brand aria-hidden="true">
         <Logo variant="light" width={144} title="Rhea Notebook" />

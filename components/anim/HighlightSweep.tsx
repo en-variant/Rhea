@@ -1,8 +1,5 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { useReducedMotion } from 'framer-motion';
-import { gsap } from 'gsap';
 import type { Label } from '@/lib/schemas';
 
 interface HighlightSweepProps {
@@ -10,7 +7,6 @@ interface HighlightSweepProps {
   id: string;
   controls: string;
   overlapping?: boolean;
-  sweepDelay?: number;
   onActivate: () => void;
   label: Label;
   ariaLabel?: string;
@@ -46,7 +42,6 @@ export function HighlightSweep({
   id,
   controls,
   overlapping = false,
-  sweepDelay = 0,
   onActivate,
   label,
   ariaLabel,
@@ -58,47 +53,12 @@ export function HighlightSweep({
   onFocus,
   onBlur,
 }: HighlightSweepProps) {
-  const prefersReduced = useReducedMotion();
   const styles = HIGHLIGHT_CLASSES[label];
-  const sweepRef = useRef<HTMLSpanElement>(null);
-  const enteredRef = useRef(false);
-
-  useEffect(() => {
-    const sweep = sweepRef.current;
-    if (!sweep || prefersReduced) return;
-
-    if (!enteredRef.current) {
-      enteredRef.current = true;
-      gsap.fromTo(
-        sweep,
-        { scaleX: 0 },
-        {
-          scaleX: isActive ? 1 : 0.92,
-          duration: 0.32,
-          delay: sweepDelay,
-          ease: 'power2.out',
-          transformOrigin: 'left center',
-          overwrite: 'auto',
-        },
-      );
-    } else {
-      gsap.to(sweep, {
-        scaleX: isActive ? 1 : 0.92,
-        duration: 0.32,
-        ease: 'power2.out',
-        transformOrigin: 'left center',
-        overwrite: 'auto',
-      });
-    }
-
-    return () => {
-      gsap.killTweensOf(sweep);
-    };
-  }, [isActive, prefersReduced, sweepDelay]);
 
   return (
     <span
       id={id}
+      data-anim="original-wording"
       tabIndex={0}
       role="button"
       aria-controls={controls}
@@ -116,18 +76,16 @@ export function HighlightSweep({
       onMouseMove={onMouseMove}
       onFocus={onFocus}
       onBlur={onBlur}
+      style={{
+        backgroundImage: 'linear-gradient(rgba(233,185,87,0.38), rgba(233,185,87,0.38))',
+        backgroundSize: '0% 100%',
+        backgroundRepeat: 'no-repeat',
+        backgroundPosition: 'left center',
+      }}
       className={`relative isolate inline box-decoration-clone rounded py-0.5 transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${styles.base} ${
         isActive ? styles.active : ''
       } ${overlapping ? 'decoration-double underline underline-offset-4' : ''} scroll-mt-40`}
     >
-      {!prefersReduced && (
-        <span
-          ref={sweepRef}
-          aria-hidden="true"
-          style={{ transform: 'scaleX(0)', transformOrigin: 'left center' }}
-          className={`pointer-events-none absolute inset-0 rounded z-0 ${styles.sweep}`}
-        />
-      )}
       <span className="relative z-10">{text}</span>
     </span>
   );
