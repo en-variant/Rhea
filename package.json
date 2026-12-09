@@ -13,15 +13,19 @@
     "ai:smoke": "tsx scripts/ai-smoke.ts",
     "e2e": "playwright test",
     "verify": "npm run lint && npm run typecheck && npm test && npm run eval",
-    "data:check": "tsx tests/data-check.ts"
+    "data:check": "tsx tests/data-check.ts",
+    "db:init": "tsx scripts/db-init.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
+    "bcryptjs": "^3.0.3",
     "framer-motion": "^15.0.1",
     "html-to-image": "^1.11.13",
+    "jose": "^6.3.1",
     "jszip": "^3.10.2",
     "lucide-react": "^1.88.0",
     "lz-string": "^1.5.0",
+    "mongodb": "^7.10.0",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -37,6 +41,7 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
+    "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.20.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
