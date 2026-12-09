@@ -11,8 +11,6 @@ import { getAuthRepo } from '@/lib/auth/repo';
 import { DeleteAccountSchema } from '@/lib/auth/schemas';
 import { getSessionFromRequest } from '@/lib/auth/session';
 
-export const runtime = 'nodejs';
-
 export async function DELETE(request: NextRequest) {
   const originError = validateOriginAndContentType(request);
   if (originError) return originError;

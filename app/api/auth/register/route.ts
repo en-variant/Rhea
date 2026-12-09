@@ -26,8 +26,6 @@ import {
 } from '@/lib/auth/tokens';
 import { toPublicUser, type Currency } from '@/lib/auth/types';
 
-export const runtime = 'nodejs';
-
 export async function POST(request: NextRequest) {
   const originError = validateOriginAndContentType(request);
   if (originError) return originError;

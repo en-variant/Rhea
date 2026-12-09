@@ -11,8 +11,6 @@ import { GuestSchema } from '@/lib/auth/schemas';
 import { signAccessToken } from '@/lib/auth/tokens';
 import type { AuthUser } from '@/lib/auth/types';
 
-export const runtime = 'nodejs';
-
 const GUEST_TTL_SECONDS = 2 * 60 * 60; // 2 hours
 
 export async function POST(request: NextRequest) {

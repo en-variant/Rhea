@@ -9,8 +9,6 @@ import { getAuthRepo } from '@/lib/auth/repo';
 import { SaveBriefSchema } from '@/lib/auth/schemas';
 import { getSessionFromRequest } from '@/lib/auth/session';
 
-export const runtime = 'nodejs';
-
 const MAX_BRIEF_STATE_BYTES = 200 * 1024;
 const MAX_BRIEFS_PER_USER = 50;
 

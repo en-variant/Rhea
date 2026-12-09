@@ -13,8 +13,6 @@ import {
   verifyRefreshToken,
 } from '@/lib/auth/tokens';
 
-export const runtime = 'nodejs';
-
 export async function GET(request: NextRequest) {
   const nextPath = sanitizeNextPath(request.nextUrl.searchParams.get('next'));
   const redirectHome = () => {

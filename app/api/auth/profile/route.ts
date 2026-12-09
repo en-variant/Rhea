@@ -10,8 +10,6 @@ import { ProfilePatchSchema } from '@/lib/auth/schemas';
 import { getSessionFromRequest } from '@/lib/auth/session';
 import { toPublicUser, type Currency } from '@/lib/auth/types';
 
-export const runtime = 'nodejs';
-
 export async function PATCH(request: NextRequest) {
   const originError = validateOriginAndContentType(request);
   if (originError) return originError;

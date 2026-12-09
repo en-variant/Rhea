@@ -9,8 +9,6 @@ import { getAuthRepo } from '@/lib/auth/repo';
 import { getSessionFromRequest } from '@/lib/auth/session';
 import { verifyRefreshToken } from '@/lib/auth/tokens';
 
-export const runtime = 'nodejs';
-
 export async function POST(request: NextRequest) {
   const originError = validateOriginAndContentType(request);
   if (originError) return originError;

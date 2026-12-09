@@ -7,8 +7,6 @@ import {
 import { getAuthRepo } from '@/lib/auth/repo';
 import { getSessionFromRequest } from '@/lib/auth/session';
 
-export const runtime = 'nodejs';
-
 export async function DELETE(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
