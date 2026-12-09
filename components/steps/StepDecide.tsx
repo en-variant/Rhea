@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { gsap } from 'gsap';
 import {
   AlertCircle,
   ArrowLeft,
-  ArrowRight,
   Check,
   Clock,
   Coins,
@@ -14,6 +14,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
+import { RightArrowIcon } from '@/components/RightArrowIcon';
 import { EMPTY_STATES } from '@/lib/copy';
 import { getQuestion, getTopicsForProject } from '@/lib/engine';
 import { getDecisionProgress } from '@/lib/progress';
@@ -55,6 +56,8 @@ export function StepDecide() {
   const toggleDecideOptionLock = useRheaStore((s) => s.toggleDecideOptionLock);
   const compareDecideOptions = useRheaStore((s) => s.compareDecideOptions);
   const stageOpenerRef = useRef<HTMLElement | null>(null);
+  const decideSectionRef = useRef<HTMLElement | null>(null);
+  const previousIndexRef = useRef(0);
 
   const initialTopicIds = useMemo(() => {
     if (!analysis) return [];
@@ -178,6 +181,42 @@ export function StepDecide() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [closeStage, stageOpen]);
 
+  useEffect(() => {
+    const root = decideSectionRef.current;
+    if (!root || prefersReduced) return;
+    const direction = safeIndex >= previousIndexRef.current ? 1 : -1;
+    previousIndexRef.current = safeIndex;
+
+    const context = gsap.context(() => {
+      gsap.fromTo(
+        root.querySelector('[data-decision-question]'),
+        { x: 60 * direction, opacity: 0 },
+        { x: 0, opacity: 1, duration: 0.5, ease: 'power3.out' },
+      );
+      gsap.fromTo(
+        root.querySelectorAll('[data-decision-dot]'),
+        { scale: 0.4, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.5, stagger: 0.05, ease: 'back.out(1.7)' },
+      );
+    }, root);
+
+    return () => context.revert();
+  }, [safeIndex, prefersReduced]);
+
+  useEffect(() => {
+    const root = decideSectionRef.current;
+    if (!root || prefersReduced) return;
+    const context = gsap.context(() => {
+      root.querySelectorAll<HTMLElement>('[data-option-card][aria-pressed="true"]').forEach((card) => {
+        const border = card.querySelector<HTMLElement>('[data-option-border]');
+        const check = card.querySelector<HTMLElement>('[data-option-check]');
+        if (border) gsap.fromTo(border, { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)', duration: 0.5, ease: 'power2.out' });
+        if (check) gsap.fromTo(check, { scale: 0 }, { scale: 1, duration: 0.4, ease: 'back.out(1.7)' });
+      });
+    }, root);
+    return () => context.revert();
+  }, [stage.pinned, prefersReduced]);
+
   const existingAnswer = currentItem
     ? answers.find((a) => a.topicId === currentItem.topicId)
     : undefined;
@@ -232,10 +271,12 @@ export function StepDecide() {
           <button
             type="button"
             onClick={() => setCurrentStep(4)}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep cursor-pointer"
+            data-magnetic
+            data-focus-style="ink"
+            className="rhea-right-arrow-target mt-4 inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep cursor-pointer"
           >
             <span>Open brief &amp; checklist</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            <RightArrowIcon />
           </button>
         </div>
       </section>
@@ -274,6 +315,12 @@ export function StepDecide() {
   function handleSelectOption(optId: OptionId, opener: HTMLElement) {
     stageOpenerRef.current = opener;
     toggleDecideOptionLock(optId);
+    if (!prefersReduced) {
+      const border = opener.querySelector<HTMLElement>('[data-option-border]');
+      const check = opener.querySelector<HTMLElement>('[data-option-check]');
+      if (border) gsap.fromTo(border, { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)', duration: 0.5, ease: 'power2.out' });
+      if (check) gsap.fromTo(check, { scale: 0 }, { scale: 1, duration: 0.4, ease: 'back.out(1.7)' });
+    }
   }
 
   function handleSaveCustom() {
@@ -372,9 +419,12 @@ export function StepDecide() {
 
   return (
     <motion.section
-      initial={prefersReduced ? false : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35 }}
+      ref={(section) => {
+        decideSectionRef.current = section;
+      }}
+      initial={prefersReduced ? false : { opacity: 0, clipPath: 'inset(100% 0 0 0)' }}
+      animate={{ opacity: 1, clipPath: 'inset(0 0 0 0)' }}
+      transition={{ duration: 0.5, ease: [0.33, 1, 0.68, 1] }}
       className="relative h-full min-h-0 w-full overflow-hidden"
     >
       <DecideWorkspace stageOpen={stageOpen} stageWidthPercent={stageWidthPercent}>
@@ -402,6 +452,7 @@ export function StepDecide() {
                     onClick={() => setIndex(i)}
                     title={`${status}: ${item.topic}`}
                     aria-label={`Jump to question ${i + 1}, ${item.topic}. ${status}`}
+                    data-decision-dot
                     className="group flex h-6 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-forest"
                   >
                     <span
@@ -418,10 +469,11 @@ export function StepDecide() {
 
       {/* Active Question Card */}
       <motion.div
+        data-decision-question
         key={displayQuestion.itemId}
-        initial={prefersReduced ? false : { opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
+        initial={prefersReduced ? false : { opacity: 0, x: 60 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.5, ease: [0.33, 1, 0.68, 1] }}
         className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-7"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -495,16 +547,28 @@ export function StepDecide() {
               <button
                 key={opt.id}
                 type="button"
+                data-option-card
                 onClick={(event) => handleSelectOption(opt.id, event.currentTarget)}
                 onMouseEnter={(event) => previewOptionFromCard(opt.id, event.currentTarget)}
                 onFocus={(event) => previewOptionFromCard(opt.id, event.currentTarget)}
                 aria-pressed={stage.pinned.includes(opt.id)}
-                className={`text-left rounded-2xl border-2 p-5 focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
+                className={`relative overflow-hidden text-left rounded-2xl border-2 p-5 focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
                   isSelected
                     ? 'border-forest bg-forest/10 shadow-md'
                     : 'border-forest/15 bg-cream hover:border-forest hover:shadow-sm'
                 }`}
               >
+                <span
+                  aria-hidden="true"
+                  data-option-border
+                  className="pointer-events-none absolute inset-0 rounded-2xl border-2 border-forest"
+                  style={{ clipPath: 'inset(0 100% 0 0)' }}
+                />
+                {(isSelected || stage.pinned.includes(opt.id)) && (
+                  <span data-option-check className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full bg-forest text-cream">
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                )}
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-forest text-cream text-xs font-mono font-semibold">
                     {opt.id}
@@ -611,10 +675,12 @@ export function StepDecide() {
               <button
                 type="button"
                 onClick={() => setCurrentStep(4)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-forestDeep px-4 py-2 text-xs font-medium text-cream hover:bg-forest cursor-pointer"
+                data-magnetic
+                data-focus-style="ink"
+                className="rhea-right-arrow-target inline-flex items-center justify-center gap-2 rounded-xl bg-forestDeep px-5 py-2 text-xs font-medium text-cream hover:bg-forest cursor-pointer"
               >
                 <span>View brief</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <RightArrowIcon />
               </button>
             </div>
           </div>

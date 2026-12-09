@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
+import { RightArrowIcon } from '@/components/RightArrowIcon';
 import { getQuestion } from '@/lib/engine';
 import type { Answer, OptionId } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
@@ -255,7 +256,7 @@ export function SlideOverEditor({ onAnnounce, onPulse }: SlideOverEditorProps) {
       <div className="flex items-center justify-between border-t border-neutral-300 px-5 py-3">
         <button type="button" disabled={currentIndex <= 0} onClick={() => moveTo(currentIndex - 1)} className="flex items-center gap-1 border border-neutral-300 px-3 py-2 text-xs disabled:opacity-40"><ArrowLeft className="h-3.5 w-3.5" />Previous</button>
         <span className="font-mono text-[10px] text-neutral-600">{currentIndex >= 0 ? `${currentIndex + 1} of ${openItems.length}` : 'Decision complete'}</span>
-        <button type="button" disabled={currentIndex < 0 || currentIndex >= openItems.length - 1} onClick={() => moveTo(currentIndex + 1)} className="flex items-center gap-1 border border-neutral-300 px-3 py-2 text-xs disabled:opacity-40">Next<ArrowRight className="h-3.5 w-3.5" /></button>
+        <button type="button" disabled={currentIndex < 0 || currentIndex >= openItems.length - 1} onClick={() => moveTo(currentIndex + 1)} className="rhea-right-arrow-target flex items-center justify-center gap-2 border border-neutral-300 px-4 py-2 text-xs disabled:opacity-40"><span>Next</span><RightArrowIcon /></button>
       </div>
     </motion.aside>
   );

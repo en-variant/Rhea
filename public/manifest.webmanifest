@@ -1,0 +1,20 @@
+{
+  "name": "Rhea Notebook",
+  "short_name": "Rhea",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#1f4d38",
+  "background_color": "#f1ecd9",
+  "icons": [
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

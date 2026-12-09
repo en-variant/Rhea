@@ -40,7 +40,7 @@ describe('POST /api/auth/login', () => {
     expect(body.user.role).toBe('client');
   });
 
-  it('rejects freelancer sign-in or registration without creating a session', async () => {
+  it('rejects attempts to create a freelancer session', async () => {
     const response = await POST(
       loginRequest({
         email: 'freelancer@example.com',
@@ -49,10 +49,7 @@ describe('POST /api/auth/login', () => {
         role: 'freelancer',
       }),
     );
-    const body = await response.json();
-
-    expect(response.status).toBe(403);
-    expect(body.error).toContain('Landing Soon');
+    expect(response.status).toBe(400);
     expect(response.headers.get('set-cookie')).toBeNull();
   });
 });

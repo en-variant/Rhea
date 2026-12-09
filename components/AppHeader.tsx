@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, LogOut, RotateCcw } from 'lucide-react';
+import { LogOut, RotateCcw } from 'lucide-react';
+import { Logo, LogoIcon } from '@/components/Logo';
 import { ProgressPath } from '@/components/steps/ProgressPath';
 import type { AuthUser } from '@/lib/auth';
 import type { WorkflowStep } from '@/lib/store';
@@ -55,7 +56,7 @@ export function AppHeader({
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95">
       <div className="site-container flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5 md:flex-nowrap sm:py-3">
         <button
           type="button"
@@ -66,13 +67,13 @@ export function AppHeader({
           aria-label="Open sign-out confirmation"
           className="flex items-center gap-2.5 min-w-0 rounded-lg transition-colors hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest cursor-pointer"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest text-cream shadow-sm">
-            <BookOpen className="w-4 h-4" aria-hidden="true" />
-          </div>
-          <div className="flex items-baseline gap-2 min-w-0">
-            <span className="font-display text-lg font-semibold tracking-tight text-forestDeep">
-              Rhea
-            </span>
+          <span className="sm:hidden">
+            <LogoIcon size={32} />
+          </span>
+          <span className="hidden sm:block">
+            <Logo variant="light" width={132} animName="header-logo" />
+          </span>
+          <div className="hidden items-baseline gap-2 min-w-0 xl:flex">
             <span className="hidden 2xl:inline-block font-hand text-base text-coralInk truncate">
               receipts for every requirement
             </span>
@@ -101,10 +102,11 @@ export function AppHeader({
               onClick={onReset}
               title="Start a new request"
               aria-label="Start a new request"
-              className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+              data-header-action
+              className="relative isolate inline-flex items-center gap-1 overflow-hidden rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest active:scale-[0.96] cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden lg:inline">New</span>
+              <RotateCcw className="relative z-10 w-3.5 h-3.5" aria-hidden="true" />
+              <span className="relative z-10 hidden lg:inline">New</span>
             </button>
           )}
 
@@ -114,10 +116,11 @@ export function AppHeader({
               setLogoutError(null);
               setLogoutDialogOpen(true);
             }}
-            className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:border-coral hover:text-coralInk transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+            data-header-action
+            className="relative isolate inline-flex items-center gap-1 overflow-hidden rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest active:scale-[0.96] cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Sign out</span>
+            <LogOut className="relative z-10 w-3.5 h-3.5" aria-hidden="true" />
+            <span className="relative z-10">Sign out</span>
           </button>
         </div>
       </div>

@@ -1,6 +1,5 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
 import type { Label } from '@/lib/schemas';
 
 interface HighlightSweepProps {
@@ -54,12 +53,12 @@ export function HighlightSweep({
   onFocus,
   onBlur,
 }: HighlightSweepProps) {
-  const prefersReduced = useReducedMotion();
   const styles = HIGHLIGHT_CLASSES[label];
 
   return (
     <span
       id={id}
+      data-anim="original-wording"
       tabIndex={0}
       role="button"
       aria-controls={controls}
@@ -77,20 +76,16 @@ export function HighlightSweep({
       onMouseMove={onMouseMove}
       onFocus={onFocus}
       onBlur={onBlur}
+      style={{
+        backgroundImage: 'linear-gradient(rgba(233,185,87,0.38), rgba(233,185,87,0.38))',
+        backgroundSize: '0% 100%',
+        backgroundRepeat: 'no-repeat',
+        backgroundPosition: 'left center',
+      }}
       className={`relative isolate inline box-decoration-clone rounded py-0.5 transition-colors motion-reduce:transition-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${styles.base} ${
         isActive ? styles.active : ''
       } ${overlapping ? 'decoration-double underline underline-offset-4' : ''} scroll-mt-40`}
     >
-      {!prefersReduced && (
-        <motion.span
-          aria-hidden="true"
-          initial={{ scaleX: 0 }}
-          animate={{ scaleX: isActive ? 1 : 0.92 }}
-          transition={{ duration: 0.32, ease: 'easeOut' }}
-          style={{ transformOrigin: 'left center' }}
-          className={`pointer-events-none absolute inset-0 rounded z-0 ${styles.sweep}`}
-        />
-      )}
       <span className="relative z-10">{text}</span>
     </span>
   );

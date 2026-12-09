@@ -1,0 +1,70 @@
+'use client';
+
+import { AppHeader } from '@/components/AppHeader';
+import { ThreeBackdrop } from '@/components/anim/ThreeBackdrop';
+import { StepBrief } from '@/components/steps/StepBrief';
+import { StepDecide } from '@/components/steps/StepDecide';
+import { StepPaste } from '@/components/steps/StepPaste';
+import { StepReview } from '@/components/steps/StepReview';
+import { useLayoutEffect } from 'react';
+import type { AuthUser } from '@/lib/auth';
+import { useRheaStore } from '@/lib/store';
+
+interface AuthenticatedWorkspaceProps {
+  user: AuthUser;
+  onLogout: () => Promise<void>;
+}
+
+export default function AuthenticatedWorkspace({
+  user,
+  onLogout,
+}: AuthenticatedWorkspaceProps) {
+  const currentStep = useRheaStore((state) => state.currentStep);
+  const analysis = useRheaStore((state) => state.analysis);
+  const text = useRheaStore((state) => state.text);
+  const projectType = useRheaStore((state) => state.projectType);
+  const setCurrentStep = useRheaStore((state) => state.setCurrentStep);
+  const resetFlow = useRheaStore((state) => state.resetFlow);
+  const setUser = useRheaStore((state) => state.setUser);
+  const setAuthChecked = useRheaStore((state) => state.setAuthChecked);
+
+  useLayoutEffect(() => {
+    setUser(user);
+    setAuthChecked(true);
+  }, [setAuthChecked, setUser, user]);
+
+  return (
+    <div
+      className={
+        currentStep === 3
+          ? 'grid h-dvh grid-rows-[auto_1fr] overflow-hidden'
+          : 'relative flex min-h-screen flex-col'
+      }
+    >
+      {currentStep !== 3 && currentStep !== 4 && (
+        <ThreeBackdrop step={currentStep} />
+      )}
+      <AppHeader
+        user={user}
+        currentStep={currentStep}
+        hasAnalysis={analysis !== null}
+        canReset={analysis !== null || text.length > 0 || projectType !== 'website'}
+        onSelectStep={setCurrentStep}
+        onReset={resetFlow}
+        onLogout={onLogout}
+      />
+      <main
+        className={
+          currentStep === 3
+            ? 'relative z-10 min-h-0 overflow-hidden'
+            : 'relative z-10 flex-1 overflow-x-hidden'
+        }
+      >
+        {currentStep === 1 && <StepPaste />}
+        {currentStep === 2 && <StepReview />}
+        {currentStep === 3 && <StepDecide />}
+        {currentStep === 4 && <StepBrief />}
+      </main>
+    </div>
+  );
+}

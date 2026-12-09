@@ -49,22 +49,27 @@ describe('InteractiveEffects', () => {
     expect(container.querySelector('.rhea-interactive-arrow-clone')).not.toBeInTheDocument();
   });
 
-  it('moves role-card arrows without rendering a duplicate arrow', () => {
+  it('does not duplicate nested role-card arrows', () => {
     render(
       <>
         <InteractiveEffects />
-        <button type="button" data-interactive-card="role">
-          Choose Client <svg className="lucide lucide-arrow-right" aria-hidden="true" />
-        </button>
+        <article data-interactive-card="role">
+          <a href="#client">
+            Explore <svg className="lucide lucide-arrow-right" aria-hidden="true" />
+          </a>
+        </article>
       </>,
     );
-    const button = screen.getByRole('button', { name: 'Choose Client' });
-    const arrow = button.querySelector('svg');
+    const card = document.querySelector('article[data-interactive-card="role"]');
+    const link = screen.getByRole('link', { name: 'Explore' });
+    const arrow = link.querySelector('svg');
     if (!arrow) throw new Error('Expected the role card arrow to render.');
 
-    fireEvent.pointerOver(button);
+    if (!card) throw new Error('Expected the role card to render.');
+    fireEvent.pointerOver(card);
+    fireEvent.pointerOver(link, { relatedTarget: card });
 
-    expect(arrow).toHaveAttribute('data-interactive-arrow-active', 'true');
+    expect(arrow).not.toHaveAttribute('data-interactive-arrow-active');
     expect(document.body.querySelector('.rhea-interactive-arrow-clone')).not.toBeInTheDocument();
   });
 
