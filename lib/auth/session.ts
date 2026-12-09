@@ -61,11 +61,11 @@ export async function requireSessionOrRefresh(nextPath: string): Promise<AuthUse
   const user = await resolveUserFromAccessToken(accessToken);
   if (user) return user;
 
+  const safeNext = sanitizeNextPath(nextPath);
   const refreshToken = cookieStore.get(getRefreshCookieName())?.value;
   if (refreshToken) {
-    const safeNext = sanitizeNextPath(nextPath);
     redirect(`/auth/refresh?next=${encodeURIComponent(safeNext)}`);
   }
 
-  redirect('/choose');
+  redirect(`/login?next=${encodeURIComponent(safeNext)}`);
 }

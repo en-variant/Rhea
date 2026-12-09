@@ -11,17 +11,19 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const safeNext = sanitizeNextPath(
+    `${request.nextUrl.pathname}${request.nextUrl.search}`,
+  );
   const refreshToken = request.cookies.get(getRefreshCookieName())?.value;
   if (refreshToken) {
-    const safeNext = sanitizeNextPath(
-      `${request.nextUrl.pathname}${request.nextUrl.search}`,
-    );
     return NextResponse.redirect(
       new URL(`/auth/refresh?next=${encodeURIComponent(safeNext)}`, request.url),
     );
   }
 
-  return NextResponse.redirect(new URL('/choose', request.url));
+  return NextResponse.redirect(
+    new URL(`/login?next=${encodeURIComponent(safeNext)}`, request.url),
+  );
 }
 
 export const config = {
