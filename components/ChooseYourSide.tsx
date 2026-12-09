@@ -7,14 +7,10 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type SyntheticEvent,
 } from 'react';
 import * as THREE from 'three';
-import { gsap } from 'gsap';
-import { Flip } from 'gsap/Flip';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Image from 'next/image';
-import { ChevronDown, Paperclip, UserRound, UsersRound } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronDown, UserRound, UsersRound } from 'lucide-react';
 import {
   clamp,
   easeInOutCubic,
@@ -25,8 +21,6 @@ import { useWorkspaceTransitionActive } from '@/components/TransitionProvider';
 import styles from './ChooseYourSide.module.css';
 
 export type SideRole = 'client' | 'freelancer';
-type RoleTransitionState = 'idle' | 'expanding' | 'modal-open' | 'closing';
-type CloseRoleTransition = (onComplete?: () => void, animate?: boolean) => void;
 
 interface SideRoleContent {
   intro: string;
@@ -38,7 +32,6 @@ interface ChooseYourSideProps {
   selectedRole: SideRole | null;
   onChooseRole: (role: SideRole, trigger: HTMLButtonElement) => void;
   onOpenSignIn: (trigger: HTMLButtonElement) => void;
-  onRegisterRoleCloser?: (closeRole: CloseRoleTransition | null) => void;
   modalOpen: boolean;
   onDemo: () => void;
   entering: boolean;
@@ -55,20 +48,19 @@ interface ThreeScene {
   textures: THREE.Texture[];
 }
 
-interface ShowcaseImage {
-  slug: string;
-  url: string;
-  device: 'desktop' | 'mobile';
-  src: string;
-}
-
 const PANEL_COUNT = 10;
-const PANEL_ANGLE = 0.36;
+const PANEL_ANGLE = 0.48;
 const SCREENSHOT_CARDS = [
-  '/shots/cards/c0.jpg',
-  '/shots/cards/c4.jpg',
-  '/shots/cards/c5.jpg',
-  '/shots/cards/c7.jpg',
+  '/shots/full/app_1.jpg',
+  '/shots/full/app_2.jpg',
+  '/shots/full/app_3.jpg',
+  '/shots/full/app_4.jpg',
+  '/shots/full/app_5.jpg',
+  '/shots/full/app_6.jpg',
+  '/shots/full/app_7.jpg',
+  '/shots/full/app_8.jpg',
+  '/shots/full/app_9.jpg',
+  '/shots/full/app_10.jpg',
 ] as const;
 const FLOATING_CARD_POSITIONS = [
   [1, 14],
@@ -76,39 +68,6 @@ const FLOATING_CARD_POSITIONS = [
   [85, 10],
   [86, 50],
 ] as const;
-
-function isShowcaseImage(value: unknown): value is ShowcaseImage {
-  if (!value || typeof value !== 'object') return false;
-  const image = value as Record<string, unknown>;
-  return (
-    typeof image.slug === 'string' &&
-    typeof image.url === 'string' &&
-    (image.device === 'desktop' || image.device === 'mobile') &&
-    typeof image.src === 'string'
-  );
-}
-
-function getShowcaseSource(
-  images: ShowcaseImage[],
-  index: number,
-  device: ShowcaseImage['device'],
-): string {
-  const matchingImages = images.filter((image) => image.device === device);
-  return matchingImages.length
-    ? matchingImages[index % matchingImages.length].src
-    : SCREENSHOT_CARDS[index % SCREENSHOT_CARDS.length];
-}
-
-function applyFallbackImage(
-  event: SyntheticEvent<HTMLImageElement>,
-  fallbackSource: string,
-): void {
-  const image = event.currentTarget;
-  if (image.dataset.fallbackApplied === 'true') return;
-  image.dataset.fallbackApplied = 'true';
-  image.removeAttribute('srcset');
-  image.src = fallbackSource;
-}
 
 function loadScreenshotTexture(
   loader: THREE.TextureLoader,
@@ -171,7 +130,6 @@ export function ChooseYourSide({
   selectedRole,
   onChooseRole,
   onOpenSignIn,
-  onRegisterRoleCloser,
   modalOpen,
   onDemo,
   entering,
@@ -185,30 +143,13 @@ export function ChooseYourSide({
   const scrollHintRef = useRef<HTMLParagraphElement | null>(null);
   const titleWordsRef = useRef<Array<HTMLSpanElement | null>>([]);
   const cardRefs = useRef<Array<HTMLElement | null>>([]);
-  const roleTransitionRef = useRef<{
-    state: RoleTransitionState;
-    chosen: HTMLElement | null;
-    other: HTMLElement | null;
-    trigger: HTMLElement | null;
-  }>({ state: 'idle', chosen: null, other: null, trigger: null });
-  const roleFlipTweenRef = useRef<gsap.core.Tween | gsap.core.Timeline | null>(null);
-  const roleResetSafetyRef = useRef<gsap.core.Tween | null>(null);
-  const roleExpandSafetyRef = useRef<number | null>(null);
-  const pausedScrollTriggersRef = useRef<ScrollTrigger[]>([]);
-  const roleEntrancesPlayedRef = useRef(new Set<number>());
-  const roleEntranceTweensRef = useRef<Array<gsap.core.Tween | gsap.core.Timeline>>([]);
   const fallbackPanelRefs = useRef<Array<HTMLDivElement | null>>([]);
   const floatingCardRefs = useRef<Array<HTMLDivElement | null>>([]);
   const threeSceneRef = useRef<ThreeScene | null>(null);
-  const threeSceneReadyRef = useRef(false);
-  const loadShowcaseTexturesRef = useRef<(() => void) | null>(null);
-  const loadRemainingShowcaseRef = useRef<(() => void) | null>(null);
   const [isOn, setIsOn] = useState(false);
-  const [roleTransitionActive, setRoleTransitionActive] = useState(false);
   const [previewRoleCurrent, setPreviewRoleCurrent] =
     useState<SideRole | null>(null);
   const [collageVisible, setCollageVisible] = useState(true);
-  const [showcaseImages, setShowcaseImages] = useState<ShowcaseImage[]>([]);
   const isOnRef = useRef(false);
   const reducedMotionRef = useRef(false);
   const modalWasOpenRef = useRef(false);
@@ -217,206 +158,6 @@ export function ChooseYourSide({
   const navigationBypassRef = useRef(false);
   const previousTargetProgressRef = useRef(0);
   const transitionActive = useWorkspaceTransitionActive();
-
-  const pauseScrollTriggers = useCallback(() => {
-    if (pausedScrollTriggersRef.current.length) return;
-    pausedScrollTriggersRef.current = ScrollTrigger.getAll();
-    pausedScrollTriggersRef.current.forEach((trigger) => trigger.disable(false));
-  }, []);
-
-  const resumeScrollTriggers = useCallback(() => {
-    const triggers = pausedScrollTriggersRef.current;
-    pausedScrollTriggersRef.current = [];
-    if (!triggers.length) return;
-    triggers.forEach((trigger) => trigger.enable(false, false));
-    ScrollTrigger.refresh();
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetch('/showcase/manifest.json')
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error(`Showcase manifest request failed (${response.status}).`);
-        }
-        const payload: unknown = await response.json();
-        if (!Array.isArray(payload)) {
-          throw new Error('Showcase manifest must be a JSON array.');
-        }
-        const images = payload.filter(isShowcaseImage);
-        if (!images.length) {
-          throw new Error('Showcase manifest contains no usable images.');
-        }
-        if (!cancelled) setShowcaseImages(images);
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        console.warn(
-          'Using the existing Rhea screenshots because the showcase manifest could not be loaded.',
-          error,
-        );
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const hardResetRoleCards = useCallback(() => {
-    const { chosen, other } = roleTransitionRef.current;
-    const cards = [chosen, other].filter(
-      (card): card is HTMLElement => card !== null,
-    );
-    roleFlipTweenRef.current?.kill();
-    roleFlipTweenRef.current = null;
-    if (roleExpandSafetyRef.current !== null) {
-      window.clearTimeout(roleExpandSafetyRef.current);
-      roleExpandSafetyRef.current = null;
-    }
-    roleResetSafetyRef.current?.kill();
-    roleResetSafetyRef.current = null;
-    roleEntranceTweensRef.current.forEach((tween) => tween.kill());
-    roleEntranceTweensRef.current = [];
-    gsap.killTweensOf(cards);
-    cards.forEach((card) => {
-      card.classList.remove('is-expanded', 'is-collapsed');
-    });
-    if (cards.length) gsap.set(cards, { clearProps: 'all' });
-    cards.forEach((card) => revealStyle(card, 1, 0, 0));
-    if (other) other.style.pointerEvents = '';
-    cards.forEach((card) => {
-      const surface = card.querySelector<HTMLElement>('[data-interactive-surface]');
-      if (surface) gsap.set(surface, { clearProps: 'transform,opacity' });
-    });
-    roleTransitionRef.current = {
-      state: 'idle',
-      chosen: null,
-      other: null,
-      trigger: null,
-    };
-    setRoleTransitionActive(false);
-    resumeScrollTriggers();
-  }, [resumeScrollTriggers]);
-
-  const closeRole = useCallback<CloseRoleTransition>((onComplete, animate = true) => {
-    const transition = roleTransitionRef.current;
-    if (transition.state === 'idle') {
-      onComplete?.();
-      return;
-    }
-    if (transition.state === 'closing') return;
-    transition.state = 'closing';
-
-    const { chosen, other } = transition;
-    if (!animate || reducedMotionRef.current || !chosen || !other) {
-      hardResetRoleCards();
-      onComplete?.();
-      return;
-    }
-
-    let completionScheduled = false;
-    const complete = () => {
-      if (completionScheduled || roleTransitionRef.current.state !== 'closing') return;
-      completionScheduled = true;
-      window.setTimeout(() => {
-        if (roleTransitionRef.current.state !== 'closing') return;
-        roleFlipTweenRef.current = null;
-        hardResetRoleCards();
-        onComplete?.();
-      });
-    };
-
-    roleResetSafetyRef.current = gsap.delayedCall(1.2, complete);
-    try {
-      gsap.killTweensOf([chosen, other]);
-      const snapshot = Flip.getState([chosen, other]);
-      chosen.classList.remove('is-expanded');
-      other.classList.remove('is-collapsed');
-      gsap.set([chosen, other], { clearProps: 'all' });
-      revealStyle(chosen, 1, 0, 0);
-      revealStyle(other, 1, 0, 0);
-      other.style.pointerEvents = '';
-      gsap.set(other, { opacity: 0 });
-
-      roleFlipTweenRef.current = Flip.from(snapshot, {
-        duration: 0.6,
-        ease: 'power3.inOut',
-        absolute: true,
-        onComplete: complete,
-      });
-      gsap.to(other, { opacity: 1, duration: 0.4, ease: 'power2.out', overwrite: 'auto' });
-    } catch (error) {
-      console.warn('Role card reset animation failed; restoring the role cards.', error);
-      complete();
-    }
-  }, [hardResetRoleCards]);
-
-  useEffect(() => {
-    onRegisterRoleCloser?.(closeRole);
-    return () => {
-      closeRole(undefined, false);
-      onRegisterRoleCloser?.(null);
-    };
-  }, [closeRole, onRegisterRoleCloser]);
-
-  useEffect(() => {
-    if (!roleTransitionActive) return;
-    const handleEscape = (event: KeyboardEvent) => {
-      if (
-        event.key !== 'Escape' ||
-        roleTransitionRef.current.state !== 'expanding'
-      ) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      hardResetRoleCards();
-    };
-    window.addEventListener('keydown', handleEscape, true);
-    return () => window.removeEventListener('keydown', handleEscape, true);
-  }, [hardResetRoleCards, roleTransitionActive]);
-
-  useEffect(() => {
-    const intro = introRef.current;
-    if (!intro) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return;
-    }
-
-    const context = gsap.context(() => {
-      const eyebrow = intro.querySelector<HTMLElement>('[data-anim="section01-eyebrow"]');
-      const words = intro.querySelectorAll<HTMLElement>('[data-anim="section01-heading-word"]');
-      const subtext = intro.querySelector<HTMLElement>('[data-anim="section01-subtext"]');
-      const timeline = gsap.timeline({ defaults: { ease: 'expo.out' } });
-
-      if (eyebrow) {
-        gsap.set(eyebrow, { letterSpacing: '0.18em', opacity: 0 });
-        timeline.to(eyebrow, { letterSpacing: '0.12em', opacity: 1, duration: 0.55 }, 0);
-      }
-      if (words.length) {
-        gsap.set(words, { yPercent: 115, opacity: 0, transformOrigin: '50% 100%' });
-        timeline.to(words, { yPercent: 0, opacity: 1, duration: 0.75, stagger: 0.08, ease: 'power4.out' }, 0.12);
-      }
-      if (subtext) {
-        timeline.fromTo(subtext, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.55, ease: 'power2.out' }, 0.58);
-      }
-      const scrollIcon = scrollHintRef.current?.querySelector('svg');
-      if (scrollIcon) {
-        gsap.to(scrollIcon, {
-          y: 4,
-          duration: 0.7,
-          repeat: -1,
-          yoyo: true,
-          ease: 'sine.inOut',
-        });
-      }
-    }, intro);
-    return () => context.revert();
-  }, []);
-
-  useEffect(() => () => {
-    roleEntranceTweensRef.current.forEach((tween) => tween.kill());
-    roleEntranceTweensRef.current = [];
-  }, []);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -442,23 +183,11 @@ export function ChooseYourSide({
 
   useEffect(() => {
     let timeout = 0;
-    let pulse: gsap.core.Tween | null = null;
-    const options = optionsRef.current;
     const highlightOptions = () => {
+      const options = optionsRef.current;
       if (!options) return;
       if (timeout) window.clearTimeout(timeout);
       options.dataset.pathHighlight = 'true';
-      pulse?.kill();
-      if (!reducedMotionRef.current) {
-        pulse = gsap.to(options, {
-          scale: 1.015,
-          duration: 0.3,
-          repeat: 1,
-          yoyo: true,
-          ease: 'power1.inOut',
-          onComplete: () => gsap.set(options, { clearProps: 'scale' }),
-        });
-      }
       timeout = window.setTimeout(() => {
         options.removeAttribute('data-path-highlight');
         timeout = 0;
@@ -469,22 +198,12 @@ export function ChooseYourSide({
     return () => {
       window.removeEventListener('rhea:highlight-role-options', highlightOptions);
       if (timeout) window.clearTimeout(timeout);
-      pulse?.kill();
-      if (options) {
-        gsap.set(options, { clearProps: 'scale' });
-      }
     };
   }, []);
 
   useLayoutEffect(() => {
     if (modalOpen) {
       modalWasOpenRef.current = true;
-      roleEntranceTweensRef.current.forEach((tween) => tween.kill());
-      roleEntranceTweensRef.current = [];
-      cardRefs.current.forEach((card) => {
-        const surface = card?.querySelector<HTMLElement>('[data-interactive-surface]');
-        if (surface) gsap.set(surface, { clearProps: 'transform,opacity' });
-      });
       return;
     }
     if (!modalWasOpenRef.current) return;
@@ -504,11 +223,6 @@ export function ChooseYourSide({
       card?.style.setProperty('--reveal-y', '0px');
       card?.style.setProperty('--reveal-rotate', '0deg');
       card?.style.setProperty('--card-pointer-events', 'auto');
-      const surface = card?.querySelector<HTMLElement>('[data-interactive-surface]');
-      if (surface) {
-        gsap.killTweensOf(surface);
-        gsap.set(surface, { clearProps: 'transform,opacity' });
-      }
     });
 
     const clearRestore = () => {
@@ -535,7 +249,7 @@ export function ChooseYourSide({
     const geometry = new THREE.CylinderGeometry(
       4,
       4,
-      2.6,
+      1.33,
       32,
       1,
       true,
@@ -596,7 +310,7 @@ export function ChooseYourSide({
         });
         const panel = new THREE.Mesh(geometry, material);
         panel.rotation.y = (i / PANEL_COUNT) * Math.PI * 2;
-        panel.position.y = ((i % 3) - 1) * 2.6;
+        panel.position.y = ((i % 3) - 1) * 1.65;
         panel.userData.panelIndex = i;
         group.add(panel);
         materials.push(material);
@@ -643,10 +357,8 @@ export function ChooseYourSide({
           textures.push(texture);
         });
         materials.forEach((material, index) => {
-          if (!material.map) {
-            material.map = textures[index % textures.length];
-            material.needsUpdate = true;
-          }
+          material.map = textures[index % textures.length];
+          material.needsUpdate = true;
         });
       });
 
@@ -670,14 +382,10 @@ export function ChooseYourSide({
         if (renderer && !reducedMotionRef.current) {
           renderer.domElement.style.display = 'block';
         }
-        threeSceneReadyRef.current = true;
-        loadShowcaseTexturesRef.current?.();
       }
 
       return () => {
         disposed = true;
-        threeSceneReadyRef.current = false;
-        loadRemainingShowcaseRef.current = null;
         window.removeEventListener('resize', resize);
         threeSceneRef.current = null;
         geometry.dispose();
@@ -705,93 +413,12 @@ export function ChooseYourSide({
     }
   }, []);
 
-  useEffect(() => {
-    const portraitImages = showcaseImages.filter((image) => image.device === 'mobile');
-    if (!portraitImages.length) return;
-
-    let disposed = false;
-    let activeScene: ThreeScene | null = null;
-    let initialLoadStarted = false;
-    const loadedIndices = new Set<number>();
-    const loadingIndices = new Set<number>();
-    const failedIndices = new Set<number>();
-    const loader = new THREE.TextureLoader();
-    loader.setCrossOrigin('anonymous');
-
-    const loadRange = (start: number, end: number) => {
-      if (!activeScene || !threeSceneReadyRef.current) return;
-      const scene = activeScene;
-      const indices = Array.from({ length: Math.max(0, end - start) }, (_, offset) => start + offset)
-        .filter((index) =>
-          !loadedIndices.has(index) &&
-          !loadingIndices.has(index) &&
-          !failedIndices.has(index),
-        );
-      indices.forEach((index) => loadingIndices.add(index));
-      void Promise.all(
-        indices.map(async (index) => ({
-          index,
-          texture: await loadScreenshotTexture(loader, portraitImages[index].src),
-        })),
-      ).then((loaded) => {
-        loaded.forEach(({ index, texture }) => {
-          loadingIndices.delete(index);
-          if (!texture) {
-            failedIndices.add(index);
-            console.warn(`Could not load showcase image ${portraitImages[index].src}; keeping its fallback panel.`);
-            return;
-          }
-          if (disposed || threeSceneRef.current !== scene) {
-            texture.dispose();
-            return;
-          }
-          const anisotropy = Math.min(8, scene.renderer.capabilities.getMaxAnisotropy());
-          texture.colorSpace = THREE.SRGBColorSpace;
-          texture.generateMipmaps = true;
-          texture.minFilter = THREE.LinearMipmapLinearFilter;
-          texture.magFilter = THREE.LinearFilter;
-          texture.anisotropy = anisotropy;
-          scene.textures.push(texture);
-          loadedIndices.add(index);
-          scene.materials.forEach((material, panelIndex) => {
-            if (panelIndex % portraitImages.length === index) {
-              material.map = texture;
-              material.needsUpdate = true;
-            }
-          });
-        });
-      });
-    };
-
-    const initialize = () => {
-      const scene = threeSceneRef.current;
-      if (!threeSceneReadyRef.current || !scene) return;
-      activeScene = scene;
-      if (!initialLoadStarted) {
-        initialLoadStarted = true;
-        loadRange(0, Math.min(3, portraitImages.length));
-      }
-      loadRemainingShowcaseRef.current = () => loadRange(3, portraitImages.length);
-    };
-
-    loadShowcaseTexturesRef.current = initialize;
-    initialize();
-    return () => {
-      disposed = true;
-      if (loadShowcaseTexturesRef.current === initialize) {
-        loadShowcaseTexturesRef.current = null;
-        loadRemainingShowcaseRef.current = null;
-      }
-    };
-  }, [showcaseImages]);
-
   const updateScene = useCallback((
     progress: number,
     time: number,
     targetProgress = progress,
   ) => {
     const reducedMotion = reducedMotionRef.current;
-    if (progress > 0.02) loadRemainingShowcaseRef.current?.();
     const finalState = progress >= 0.98 || modalRestoreRef.current;
     const keyboardOpen =
       stageRef.current?.dataset.keyboardOpen === 'true';
@@ -854,50 +481,12 @@ export function ChooseYourSide({
       revealStyle(
         word,
         visibleReveal,
-        0,
+        (1 - visibleReveal) * 30,
       );
     });
 
     const ringProgress = seg(progress, 0.1, 0.8);
     const cardStart = reducedMotion ? 0.35 : 0.72;
-    const dealEnter = keyboardOpen || restoreOptions || finalState
-      ? 1
-      : easeInOutCubic(seg(progress, cardStart, cardStart + (reducedMotion ? 0.1 : 0.12)));
-    if (
-      !reducedMotion &&
-      roleTransitionRef.current.state === 'idle' &&
-      dealEnter >= 0.98 &&
-      !roleEntrancesPlayedRef.current.has(0)
-    ) {
-      const client = cardRefs.current[0];
-      const freelancer = cardRefs.current[1];
-      const parent = client?.parentElement;
-      if (client && freelancer && parent) {
-        roleEntrancesPlayedRef.current.add(0);
-        const parentRect = parent.getBoundingClientRect();
-        const midX = parentRect.left + parentRect.width / 2;
-        const clientRect = client.getBoundingClientRect();
-        const freelancerRect = freelancer.getBoundingClientRect();
-        gsap.set(client, { transformPerspective: 900, x: midX - (clientRect.left + clientRect.width / 2), rotate: -4, zIndex: 2 });
-        gsap.set(freelancer, { transformPerspective: 900, x: midX - (freelancerRect.left + freelancerRect.width / 2), rotate: 3, zIndex: 1 });
-        const timeline = gsap.timeline();
-        timeline
-          .to(client, { x: 0, rotate: 0, duration: 0.95, ease: 'back.out(1.35)' })
-          .to(freelancer, { x: 0, rotate: 0, duration: 0.95, ease: 'back.out(1.35)' }, '<0.08');
-        const iconNodes = [
-          ...client.querySelectorAll<SVGElement>('[data-anim="card-icon"] svg path, [data-anim="card-icon"] svg circle'),
-          ...freelancer.querySelectorAll<SVGElement>('[data-anim="card-icon"] svg path, [data-anim="card-icon"] svg circle'),
-        ];
-        iconNodes.forEach((node) => {
-          const length = 'getTotalLength' in node && typeof node.getTotalLength === 'function'
-            ? node.getTotalLength()
-            : 40;
-          gsap.set(node, { strokeDasharray: length, strokeDashoffset: length });
-        });
-        timeline.to(iconNodes, { strokeDashoffset: 0, duration: 0.7, stagger: 0.05, ease: 'power2.out' }, '-=0.3');
-        roleEntranceTweensRef.current.push(timeline);
-      }
-    }
     cardRefs.current.forEach((card, index) => {
       const start = cardStart + index * (reducedMotion ? 0.02 : 0.015);
       const enter = keyboardOpen || restoreOptions || finalState
@@ -908,8 +497,8 @@ export function ChooseYourSide({
       revealStyle(
         card,
         enter,
-        0,
-        0,
+        (1 - enter) * 60,
+        (1 - enter) * 18,
       );
     });
 
@@ -942,12 +531,7 @@ export function ChooseYourSide({
       if (threeScene) {
         if (opacity > 0.001) {
           threeScene.renderer.domElement.style.visibility = 'visible';
-          updateThreeScene(
-            threeScene,
-            ringProgress,
-            time,
-            opacity,
-          );
+          updateThreeScene(threeScene, ringProgress, time, opacity);
         } else {
           hideThreeScene(threeScene);
         }
@@ -959,10 +543,9 @@ export function ChooseYourSide({
         window.innerHeight /
         (2 * 9 * Math.tan(THREE.MathUtils.degToRad(50 / 2)));
       const fallbackOpacity = Math.min(fadeIn, 1 - fadeOut);
-      const visiblePanelCount = window.innerWidth < 720 ? 6 : PANEL_COUNT;
       fallbackPanelRefs.current.forEach((panel, index) => {
         if (!panel) return;
-        if (fallbackOpacity <= 0.001 || index >= visiblePanelCount) {
+        if (fallbackOpacity <= 0.001) {
           panel.style.opacity = '0';
           panel.style.visibility = 'hidden';
           return;
@@ -1030,11 +613,7 @@ export function ChooseYourSide({
     };
   }, [updateScene]);
 
-  useSmoothedScrollProgress(
-    wrapperRef,
-    handleScrollProgress,
-    transitionActive || roleTransitionActive || modalOpen,
-  );
+  useSmoothedScrollProgress(wrapperRef, handleScrollProgress, transitionActive);
 
   const updateKeyboardVisibility = useCallback(
     (keyboardOpen: boolean) => {
@@ -1061,126 +640,6 @@ export function ChooseYourSide({
   const setPreviewRole = (role: SideRole | null) => {
     setPreviewRoleCurrent(role);
   };
-
-  useEffect(() => {
-    gsap.registerPlugin(Flip, ScrollTrigger);
-  }, []);
-
-  useEffect(() => {
-    if (!previewRoleCurrent || reducedMotionRef.current) return;
-    const card = cardRefs.current[previewRoleCurrent === 'client' ? 0 : 1];
-    if (!card) return;
-    const frame = window.requestAnimationFrame(() => {
-      const note = card.querySelector<HTMLElement>('[data-anim="card-note"]');
-      if (!note) return;
-      const side = previewRoleCurrent === 'client' ? 'left' : 'right';
-      gsap.set(note, { perspective: 700 });
-      gsap.fromTo(
-        note,
-        {
-          rotateY: side === 'left' ? -80 : 80,
-          opacity: 0,
-          transformOrigin: side === 'left' ? '0% 50%' : '100% 50%',
-        },
-        {
-          rotateY: 0,
-          opacity: 1,
-          duration: 0.5,
-          ease: 'power3.out',
-          overwrite: 'auto',
-        },
-      );
-      gsap.from(
-        note.querySelectorAll<HTMLElement>('[data-anim="note-line"]'),
-        {
-          yPercent: 100,
-          opacity: 0,
-          duration: 0.35,
-          stagger: 0.06,
-          ease: 'power3.out',
-          overwrite: 'auto',
-        },
-      );
-      const arrow = card.querySelector<HTMLElement>('[data-anim="card-arrow"]');
-      if (arrow) {
-        gsap.to(arrow, { x: 8, duration: 0.3, ease: 'power2.out', overwrite: 'auto' });
-      }
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [previewRoleCurrent]);
-
-  const runRoleChooseTransition = (
-    role: SideRole,
-    trigger: HTMLElement,
-    onDone: () => void,
-  ) => {
-    const transition = roleTransitionRef.current;
-    if (transition.state !== 'idle') return;
-    if (reducedMotionRef.current || entering) {
-      transition.state = 'modal-open';
-      transition.trigger = trigger;
-      onDone();
-      return;
-    }
-    const chosen = cardRefs.current[role === 'client' ? 0 : 1];
-    const other = cardRefs.current[role === 'client' ? 1 : 0];
-    if (!chosen || !other) {
-      transition.state = 'modal-open';
-      transition.trigger = trigger;
-      onDone();
-      return;
-    }
-    roleEntranceTweensRef.current.forEach((tween) => tween.kill());
-    roleEntranceTweensRef.current = [];
-    roleEntrancesPlayedRef.current.add(0);
-    gsap.killTweensOf([chosen, other]);
-    roleFlipTweenRef.current?.kill();
-    roleFlipTweenRef.current = null;
-    gsap.set([chosen, other], { clearProps: 'transform,transformOrigin,zIndex' });
-    const chosenRect = chosen.getBoundingClientRect();
-    const otherRect = other.getBoundingClientRect();
-    if (chosenRect.width <= 0 || chosenRect.height <= 0 || otherRect.width <= 0 || otherRect.height <= 0) {
-      transition.state = 'modal-open';
-      transition.trigger = trigger;
-      onDone();
-      return;
-    }
-    transition.state = 'expanding';
-    transition.chosen = chosen;
-    transition.other = other;
-    transition.trigger = trigger;
-    setRoleTransitionActive(true);
-    pauseScrollTriggers();
-    let completed = false;
-    const complete = () => {
-      if (completed || roleTransitionRef.current.state !== 'expanding') return;
-      completed = true;
-      if (roleExpandSafetyRef.current !== null) {
-        window.clearTimeout(roleExpandSafetyRef.current);
-        roleExpandSafetyRef.current = null;
-      }
-      roleTransitionRef.current.state = 'modal-open';
-      roleFlipTweenRef.current?.kill();
-      roleFlipTweenRef.current = null;
-      onDone();
-    };
-    roleExpandSafetyRef.current = window.setTimeout(complete, 1500);
-    try {
-      const state = Flip.getState([chosen, other]);
-      gsap.set(chosen, { position: 'absolute', inset: '0', zIndex: 5, width: '100%', height: '100%' });
-      gsap.set(other, { width: '30%', opacity: 0.2 });
-      roleFlipTweenRef.current = Flip.from(state, {
-        duration: 0.9,
-        ease: 'power3.inOut',
-        absolute: true,
-        onComplete: complete,
-      });
-      gsap.to(other, { opacity: 0, duration: 0.5, ease: 'power2.in', overwrite: 'auto' });
-    } catch (error) {
-      console.warn('Role card expansion animation failed; continuing to the next screen.', error);
-      complete();
-    }
-  };
   const renderCard = (
     role: SideRole,
     label: string,
@@ -1193,29 +652,22 @@ export function ChooseYourSide({
     return (
       <article
         key={role}
-        data-anim={isClient ? 'card-client' : 'card-freelancer'}
         ref={(element) => {
           cardRefs.current[index] = element;
         }}
         className={`${styles.card} ${isClient ? styles.cardClient : styles.cardFreelancer}`}
         data-interactive-card="role"
         data-role={role}
-        data-interactive-selected={selectedRole === role ? 'true' : undefined}
+        data-role-selected={selectedRole === role ? 'true' : undefined}
       >
-        <div className={styles.cardFace} data-interactive-surface>
+        <div className={styles.cardFace}>
           <button
             type="button"
             className={styles.cardButton}
-            data-focus-style="card"
             aria-label={`Choose ${isClient ? 'Client' : 'Freelancer'}`}
             aria-pressed={selectedRole === role}
             disabled={entering}
-            onClick={(event) => {
-              const trigger = event.currentTarget;
-              runRoleChooseTransition(role, trigger, () => {
-                onChooseRole(role, trigger);
-              });
-            }}
+            onClick={(event) => onChooseRole(role, event.currentTarget)}
             onMouseEnter={() => {
               setPreviewRole(role);
             }}
@@ -1228,41 +680,54 @@ export function ChooseYourSide({
               }
             }}
           >
-            <span className={styles.iconTile} data-anim="card-icon">
+            <span className={styles.iconTile}>
               <Icon size={20} aria-hidden="true" />
             </span>
             <span className={styles.cardLabel}>{label}</span>
             <span className={styles.cardName}>{isClient ? 'Client' : 'Freelancer'}</span>
             <span className={styles.cardDescription}>{description}</span>
           </button>
-          <button
-            type="button"
-            className={styles.cardLink}
-            data-focus-style="card"
-            aria-label={`Explore the ${role} experience`}
-            disabled={entering}
-            onClick={(event) => {
-              const trigger = event.currentTarget;
-              runRoleChooseTransition(role, trigger, () => onChooseRole(role, trigger));
-            }}
-            onMouseEnter={() => setPreviewRole(role)}
-            onFocus={() => setPreviewRole(role)}
-            onBlur={() => setPreviewRole(null)}
-          >
-            <span>Explore</span>
-            <span data-anim="card-arrow" aria-hidden="true">→</span>
-          </button>
+          {isClient ? (
+            <Link
+              className={styles.cardLink}
+              href="/client"
+              prefetch={false}
+              aria-label="Explore the client experience"
+              aria-disabled={entering}
+              tabIndex={entering ? -1 : undefined}
+              onClick={(event) => {
+                if (entering) event.preventDefault();
+              }}
+              onMouseEnter={() => setPreviewRole(role)}
+              onFocus={() => setPreviewRole(role)}
+              onBlur={() => setPreviewRole(null)}
+            >
+              Explore
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className={styles.cardLink}
+              aria-label="Explore the freelancer experience"
+              disabled={entering}
+              onClick={(event) => onChooseRole(role, event.currentTarget)}
+              onMouseEnter={() => setPreviewRole(role)}
+              onFocus={() => setPreviewRole(role)}
+              onBlur={() => setPreviewRole(null)}
+            >
+              Explore
+            </button>
+          )}
           {previewRoleCurrent === role && selectedRole !== role && (
             <aside
               className={styles.preview}
-              data-anim="card-note"
               role="region"
               aria-label={`${isClient ? 'Client' : 'Freelancer'} role preview`}
               aria-live="polite"
               aria-atomic="true"
             >
-              <p className={styles.previewLabel} data-anim="note-line">{label}</p>
-              <p className={styles.previewQuestion} data-anim="note-line">{question.text}</p>
+              <p className={styles.previewLabel}>{label}</p>
+              <p className={styles.previewQuestion}>{question.text}</p>
             </aside>
           )}
         </div>
@@ -1287,62 +752,39 @@ export function ChooseYourSide({
         data-reduced-motion="false"
       >
         <div className={styles.fallbackRing} aria-hidden="true">
-          {Array.from({ length: PANEL_COUNT }, (_, index) => {
-            const fallbackSource = SCREENSHOT_CARDS[index % SCREENSHOT_CARDS.length];
-            return (
-              <div
-                key={index}
-                ref={(element) => {
-                  fallbackPanelRefs.current[index] = element;
-                }}
-                className={styles.fallbackPanel}
-              >
-                <Image
-                  src={getShowcaseSource(showcaseImages, index, 'mobile')}
-                  className={styles.showcaseImage}
-                  alt=""
-                  aria-hidden="true"
-                  fill
-                  sizes="(max-width: 719px) 25vw, 240px"
-                  loading={index < 3 ? 'eager' : 'lazy'}
-                  fetchPriority={index < 3 ? 'high' : undefined}
-                  decoding="async"
-                  unoptimized
-                  onError={(event) => applyFallbackImage(event, fallbackSource)}
-                />
-              </div>
-            );
-          })}
+          {Array.from({ length: PANEL_COUNT }, (_, index) => (
+            <div
+              key={index}
+              ref={(element) => {
+                fallbackPanelRefs.current[index] = element;
+              }}
+              className={styles.fallbackPanel}
+              style={
+                {
+                  backgroundImage: `url(${SCREENSHOT_CARDS[index % SCREENSHOT_CARDS.length]})`,
+                } as CSSProperties
+              }
+            />
+          ))}
         </div>
         {collageVisible && (
         <div className={styles.floatingCards} aria-hidden="true">
-          {FLOATING_CARD_POSITIONS.map(([x, y], index) => {
-            const fallbackSource = SCREENSHOT_CARDS[index % SCREENSHOT_CARDS.length];
-            return (
-              <div
-                key={index}
-                ref={(element) => {
-                  floatingCardRefs.current[index] = element;
-                }}
-                className={styles.floatingCard}
-                style={{ left: `${x}%`, top: `${y}%` }}
-              >
-                <Image
-                  src={getShowcaseSource(showcaseImages, index, 'mobile')}
-                  className={styles.showcaseImage}
-                  alt=""
-                  aria-hidden="true"
-                  fill
-                  sizes="(max-width: 719px) 17vw, 210px"
-                  loading={index < 3 ? 'eager' : 'lazy'}
-                  fetchPriority={index < 3 ? 'high' : undefined}
-                  decoding="async"
-                  unoptimized
-                  onError={(event) => applyFallbackImage(event, fallbackSource)}
-                />
-              </div>
-            );
-          })}
+          {FLOATING_CARD_POSITIONS.map(([x, y], index) => (
+            <div
+              key={index}
+              ref={(element) => {
+                floatingCardRefs.current[index] = element;
+              }}
+              className={styles.floatingCard}
+              style={
+                {
+                  backgroundImage: `url(${SCREENSHOT_CARDS[index % SCREENSHOT_CARDS.length]})`,
+                  left: `${x}%`,
+                  top: `${y}%`,
+                } as CSSProperties
+              }
+            />
+          ))}
         </div>
         )}
         <div
@@ -1357,28 +799,11 @@ export function ChooseYourSide({
             } as CSSProperties
           }
         >
-          <p
-            className={`${styles.introEyebrow} rhea-intro-reveal`}
-            data-anim="section01-eyebrow"
-          >
-            01 / Choose your side
-          </p>
-          <h2
-            className={`${styles.introTitle} rhea-intro-reveal`}
-            id="role-title"
-            data-anim="section01-heading"
-            aria-label="Two sides. One shared understanding."
-          >
-            {'Two sides. One shared understanding.'.split(' ').map((word, index) => (
-              <span className={styles.headingWordMask} key={`${word}-${index}`}>
-                <span data-anim="section01-heading-word">{word}</span>
-              </span>
-            ))}
+          <p className={styles.introEyebrow}>01 / Choose your side</p>
+          <h2 className={styles.introTitle} id="role-title">
+            Two sides. One shared understanding.
           </h2>
-          <p
-            className={`${styles.introDescription} rhea-intro-reveal`}
-            data-anim="section01-subtext"
-          >
+          <p className={styles.introDescription}>
             Choose a perspective. Rhea brings both people back to the same clear
             project story.
           </p>
@@ -1454,8 +879,6 @@ export function ChooseYourSide({
             <button
               type="button"
               className={styles.signInButton}
-              data-magnetic
-              data-focus-style="ink"
               onClick={(event) => onOpenSignIn(event.currentTarget)}
               disabled={entering}
             >
@@ -1464,13 +887,9 @@ export function ChooseYourSide({
             <button
               type="button"
               className={styles.demoButton}
-              data-magnetic
-              data-demo-button
-              data-focus-style="gold"
               onClick={onDemo}
               disabled={entering || demoLoading}
             >
-              <Paperclip data-paperclip size={15} aria-hidden="true" />
               {demoLoading ? 'Opening demo…' : 'Try the demo'}
             </button>
           </div>
@@ -1488,8 +907,7 @@ export function ChooseYourSide({
         aria-hidden="true"
         data-hidden="false"
       >
-        <span data-anim="section01-scroll-cue">Scroll down</span>
-        <ChevronDown size={14} />
+        Scroll down <ChevronDown size={14} />
       </p>
     </section>
   );
