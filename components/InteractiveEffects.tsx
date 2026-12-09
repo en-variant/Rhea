@@ -294,13 +294,11 @@ export function InteractiveEffects() {
       window.removeEventListener('rhea:interactive-reset', resetAll);
 
       clickTimeouts.forEach((timeout) => window.clearTimeout(timeout));
-      rippleTimeouts.forEach((timeout) => window.clearTimeout(timeout));
       activeArrows.forEach((original) => {
         delete original.dataset.interactiveArrowActive;
         original.classList.remove('rhea-interactive-arrow-origin');
       });
       activeArrows.clear();
-      rippleLayers.forEach((layer) => layer.remove());
       pressedTargets.forEach((target) => delete target.dataset.interactivePressed);
       managedTargets.forEach((target) => {
         delete target.dataset.interactiveKind;
