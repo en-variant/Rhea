@@ -12,7 +12,11 @@ export default function WorkspaceClient({ user }: { user: AuthUser }) {
   const setAuthChecked = useRheaStore((state) => state.setAuthChecked);
 
   const handleLogout = useCallback(async () => {
-    const response = await fetch('/api/auth/logout', { method: 'POST' });
+    const response = await fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
     if (!response.ok) {
       throw new Error('Sign out request failed.');
     }

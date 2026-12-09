@@ -119,7 +119,7 @@ describe('Trust-first brief presentation', () => {
   it('restores a generated value through the store without deleting other drafts', () => {
     const state = useRheaStore.getState;
     state().setUser(null);
-    state().setUser({ name: 'Test', email: 'test@example.com', role: 'freelancer' });
+    state().setUser({ id: 'test-1', name: 'Test', email: 'test@example.com', role: 'freelancer' });
     state().setText(original);
     state().runAnalysis();
     state().setCurrentStep(4);

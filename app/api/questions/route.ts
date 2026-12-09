@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
+import { getSessionFromRequest } from '@/lib/auth/session';
 import { getTopicsForProject } from '@/lib/engine';
 import { RewordRequestSchema, validRewordedText } from '@/lib/llm/questionRewording';
 
@@ -50,7 +50,7 @@ async function readSmallBody(request: Request): Promise<unknown> {
 }
 
 export async function POST(request: NextRequest) {
-  if (!verifySessionToken(request.cookies.get(SESSION_COOKIE_NAME)?.value)) {
+  if (!(await getSessionFromRequest(request))) {
     return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
   }
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {

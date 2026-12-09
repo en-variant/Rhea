@@ -9,7 +9,7 @@ import { useRheaStore } from '@/lib/store';
 
 beforeEach(() => {
   useRheaStore.setState(useRheaStore.getInitialState(), true);
-  useRheaStore.getState().setUser({ name: 'Test client', email: 'client@example.com', role: 'client' });
+  useRheaStore.getState().setUser({ id: 'client-1', name: 'Test client', email: 'client@example.com', role: 'client' });
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query === '(hover: hover) and (pointer: fine)',
     media: query,

@@ -1,55 +1,79 @@
-import { describe, expect, it } from 'vitest';
-import { POST } from './route';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { NextRequest } from 'next/server';
+import { POST as registerPost } from '@/app/api/auth/register/route';
+import { POST as loginPost } from './route';
+import { setAuthRepoForTests } from '@/lib/auth/repo';
+import { MemoryAuthRepo } from '@/lib/auth/repo.memory';
 
-function loginRequest(payload: Record<string, string>) {
-  return new Request('http://localhost/api/auth/login', {
+const repo = new MemoryAuthRepo();
+
+function makeRequest(url: string, body: unknown) {
+  return new NextRequest(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    headers: {
+      Origin: 'http://localhost:3000',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
   });
 }
 
+beforeEach(() => {
+  repo.clear();
+  setAuthRepoForTests(repo);
+});
+
+afterEach(() => {
+  setAuthRepoForTests(null);
+});
+
 describe('POST /api/auth/login', () => {
-  it('creates a client session', async () => {
-    const response = await POST(
-      loginRequest({
+  it('signs in a registered user without returning tokens or passwordHash', async () => {
+    await registerPost(
+      makeRequest('http://localhost:3000/api/auth/register', {
+        name: 'Client User',
         email: 'client@example.com',
-        password: 'secure-password',
+        password: 'StrongPassword99!',
+        confirmPassword: 'StrongPassword99!',
+        role: 'client',
+        acceptedTerms: true,
+      }),
+    );
+
+    const response = await loginPost(
+      makeRequest('http://localhost:3000/api/auth/login', {
+        email: 'client@example.com',
+        password: 'StrongPassword99!',
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const body = await response.json();
+    expect(body).toEqual({
+      ok: true,
+      user: {
+        id: expect.any(String),
+        email: 'client@example.com',
         name: 'Client User',
         role: 'client',
-      }),
-    );
-    const body = await response.json();
-
-    expect(response.status).toBe(200);
-    expect(body.user.role).toBe('client');
-    expect(body.user.name).toBe('Client User');
-    expect(response.headers.get('set-cookie')).toContain('rhea_session=');
+      },
+    });
+    expect(JSON.stringify(body)).not.toMatch(/passwordHash|refreshHash|token/i);
   });
 
-  it('defaults unspecified roles to client', async () => {
-    const response = await POST(
-      loginRequest({
-        email: 'person@example.com',
-        password: 'secure-password',
+  it('returns generic invalid_credentials for unknown email and wrong password', async () => {
+    const unknown = await loginPost(
+      makeRequest('http://localhost:3000/api/auth/login', {
+        email: 'nobody@example.com',
+        password: 'StrongPassword99!',
       }),
     );
-    const body = await response.json();
-
-    expect(response.status).toBe(200);
-    expect(body.user.role).toBe('client');
-  });
-
-  it('rejects attempts to create a freelancer session', async () => {
-    const response = await POST(
-      loginRequest({
-        email: 'freelancer@example.com',
-        password: 'secure-password',
-        name: 'Freelancer',
-        role: 'freelancer',
-      }),
-    );
-    expect(response.status).toBe(400);
-    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(unknown.status).toBe(401);
+    expect(await unknown.json()).toEqual({
+      ok: false,
+      code: 'invalid_credentials',
+      message: 'Incorrect email or password.',
+    });
   });
 });

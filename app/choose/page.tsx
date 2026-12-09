@@ -6,7 +6,7 @@ import { LandingExperience } from '@/components/LandingExperience';
 import { PageTwoBackdrop } from '@/components/PageTwoBackdrop';
 import { useWorkspaceTransition } from '@/components/TransitionProvider';
 import type { AuthUser } from '@/lib/auth';
-import { loginWithCredentials } from '@/lib/auth-client';
+import { continueAsGuest } from '@/lib/auth-client';
 import { useRheaStore } from '@/lib/store';
 
 export default function ChoosePage() {
@@ -21,6 +21,7 @@ export default function ChoosePage() {
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState<string | null>(null);
   const [sessionError, setSessionError] = useState<string | null>(null);
+  const [accountsAvailable, setAccountsAvailable] = useState(true);
   const authenticatedInThisPage = useRef(false);
   const enteringRef = useRef(false);
   const demoRequestRef = useRef(false);
@@ -43,15 +44,23 @@ export default function ChoosePage() {
     try {
       const response = await fetch('/api/auth/session');
       if (!response.ok) throw new Error('Unable to verify your current session.');
-      const data: { user?: AuthUser | null } = await response.json();
+      const data: { user?: AuthUser | null; accountsAvailable?: boolean } =
+        await response.json();
       if (
         requestId !== sessionRequestIdRef.current ||
         authenticatedInThisPage.current
       ) {
         return;
       }
+      if (typeof data.accountsAvailable === 'boolean') {
+        setAccountsAvailable(data.accountsAvailable);
+      }
       if (data.user?.role === 'freelancer') {
-        const logoutResponse = await fetch('/api/auth/logout', { method: 'POST' });
+        const logoutResponse = await fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        });
         if (!logoutResponse.ok) {
           throw new Error('Unable to clear the old freelancer session.');
         }
@@ -148,12 +157,7 @@ export default function ChoosePage() {
     setDemoError(null);
     setDemoLoading(true);
     try {
-      const demoUser = await loginWithCredentials({
-        email: 'client@bakery.co',
-        password: 'rhea-demo-user',
-        name: 'Maya (Client)',
-        role: 'client',
-      });
+      const demoUser = await continueAsGuest('client');
       if (requestId !== demoRequestIdRef.current) return;
       handleAuthSuccess(demoUser);
     } catch (cause) {
@@ -209,6 +213,7 @@ export default function ChoosePage() {
         entering={entering}
         demoLoading={demoLoading}
         demoError={demoError}
+        accountsAvailable={accountsAvailable}
       />
     </>
   );

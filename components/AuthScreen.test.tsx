@@ -3,21 +3,36 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { AuthScreen } from './AuthScreen';
-import { loginWithCredentials } from '@/lib/auth-client';
+import {
+  continueAsGuest,
+  loginWithCredentials,
+  registerAccount,
+} from '@/lib/auth-client';
 
 const { reducedMotion } = vi.hoisted(() => ({ reducedMotion: { value: false } }));
 vi.mock('framer-motion', async (importOriginal) => ({
   ...await importOriginal<typeof import('framer-motion')>(),
   useReducedMotion: () => reducedMotion.value,
 }));
-vi.mock('@/lib/auth-client', () => ({ loginWithCredentials: vi.fn() }));
+vi.mock('@/lib/auth-client', () => ({
+  AuthClientError: class extends Error {
+    readonly code?: string;
+    constructor(message: string, code?: string) {
+      super(message);
+      this.code = code;
+    }
+  },
+  loginWithCredentials: vi.fn(),
+  registerAccount: vi.fn(),
+  continueAsGuest: vi.fn(),
+}));
 
-const user = { email: 'example@example.test', name: 'Example', role: 'client' as const };
+const user = { id: 'user-1', email: 'example@example.test', name: 'Example', role: 'client' as const };
 
 function submitForm() {
   const email = screen.getByLabelText('Email address');
   fireEvent.change(email, { target: { value: user.email } });
-  fireEvent.change(screen.getByLabelText(/Password/), { target: { value: 'sample-password' } });
+  fireEvent.change(screen.getByLabelText(/Password/), { target: { value: 'StrongPass1!' } });
   const submit = within(email.closest('form')!).getByRole('button', { name: 'Sign in' });
   fireEvent.click(submit);
   return submit;
@@ -54,18 +69,29 @@ afterEach(() => {
 });
 
 describe('AuthScreen workspace availability', () => {
-  it('offers client-only sign-in, registration, and demo access', () => {
+  it('offers client-only sign-in, registration, and guest access', () => {
     render(<AuthScreen onSuccess={() => undefined} />);
 
     expect(screen.queryByRole('button', { name: /Freelancer/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Client Demo/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Continue as guest/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Email address')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Register' }));
     expect(screen.getByLabelText('Your name')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create & enter' })).toBeInTheDocument();
   });
-});
 
+  it('shows accounts unavailable notice and keeps guest mode enabled when accountsAvailable is false', async () => {
+    vi.mocked(continueAsGuest).mockResolvedValue({ ...user, guest: true });
+    const onSuccess = vi.fn();
+    render(<AuthScreen onSuccess={onSuccess} accountsAvailable={false} />);
+
+    expect(screen.getByText(/Accounts are unavailable right now/i)).toBeInTheDocument();
+    const form = screen.getByLabelText('Email address').closest('form')!;
+    expect(within(form).getByRole('button', { name: 'Sign in' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Continue as guest/ }));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+  });
+});
 
 describe('sign-in acknowledgement', () => {
   it('plays the local confirmation only after successful sign-in, then enters once', async () => {
@@ -103,12 +129,13 @@ describe('sign-in acknowledgement', () => {
     expect(submit).not.toHaveAttribute('data-auth-handoff');
   });
 
-  it('keeps quick demo access on its existing direct handoff', async () => {
-    vi.mocked(loginWithCredentials).mockResolvedValue(user);
+  it('keeps guest access on its existing direct handoff', async () => {
+    vi.mocked(continueAsGuest).mockResolvedValue({ ...user, guest: true });
+    vi.mocked(registerAccount).mockResolvedValue(user);
     const onSuccess = vi.fn();
     const { container } = render(<AuthScreen onSuccess={onSuccess} />);
-    fireEvent.click(screen.getByRole('button', { name: /Client Demo/ }));
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledExactlyOnceWith(user));
+    fireEvent.click(screen.getByRole('button', { name: /Continue as guest/ }));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledExactlyOnceWith({ ...user, guest: true }));
     expect(container.querySelector('[data-auth-handoff]')).toBeNull();
   });
 });

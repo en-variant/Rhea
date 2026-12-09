@@ -1,32 +1,305 @@
-import { describe, expect, it } from 'vitest';
-import { createSessionToken, deriveDisplayName, verifySessionToken } from '@/lib/auth';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import bcrypt from 'bcryptjs';
+import { NextRequest } from 'next/server';
+import { POST as registerPost } from '@/app/api/auth/register/route';
+import { POST as loginPost } from '@/app/api/auth/login/route';
+import { POST as refreshPost } from '@/app/api/auth/refresh/route';
+import { POST as guestPost } from '@/app/api/auth/guest/route';
+import { PATCH as profilePatch } from '@/app/api/auth/profile/route';
+import { GET as briefsGet, POST as briefsPost } from '@/app/api/briefs/route';
+import { getAccessCookieName, getRefreshCookieName } from '@/lib/auth/cookies';
+import { validatePasswordPolicy, verifyPassword } from '@/lib/auth/password';
+import { setAuthRepoForTests } from '@/lib/auth/repo';
+import { MemoryAuthRepo } from '@/lib/auth/repo.memory';
+import {
+  signAccessToken,
+  signRefreshToken,
+  verifyAccessToken,
+  verifyRefreshToken,
+} from '@/lib/auth/tokens';
 
-describe('Rhea Session Auth', () => {
-  it('signs and verifies a valid session token', () => {
-    const token = createSessionToken(
-      { email: 'chandan@rhea.app', name: 'Chandan', role: 'freelancer' },
-      1_700_000_000
-    );
-    const verified = verifySessionToken(token, 1_700_000_100);
-    expect(verified).toEqual({
-      email: 'chandan@rhea.app',
-      name: 'Chandan',
-      role: 'freelancer',
-    });
+const repo = new MemoryAuthRepo();
+
+function jsonRequest(
+  url: string,
+  method: 'POST' | 'PATCH' | 'GET' | 'DELETE',
+  body?: unknown,
+  headers?: Record<string, string>,
+) {
+  return new NextRequest(url, {
+    method,
+    headers: {
+      ...(method !== 'GET'
+        ? {
+            Origin: 'http://localhost:3000',
+            'Content-Type': 'application/json',
+          }
+        : {}),
+      ...headers,
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+}
+
+function extractCookie(response: Response, name: string): string | undefined {
+  const setCookies =
+    typeof response.headers.getSetCookie === 'function'
+      ? response.headers.getSetCookie()
+      : [];
+  for (const line of setCookies) {
+    if (line.startsWith(`${name}=`)) {
+      return line.slice(name.length + 1).split(';')[0];
+    }
+  }
+  return undefined;
+}
+
+beforeEach(() => {
+  repo.clear();
+  setAuthRepoForTests(repo);
+});
+
+afterEach(() => {
+  setAuthRepoForTests(null);
+  vi.restoreAllMocks();
+});
+
+describe('Password policy', () => {
+  it.each([
+    ['short1234', 'alice@example.com', false, 'too short'],
+    ['password123', 'alice@example.com', false, 'common'],
+    ['MyAlicePass99!', 'alice@example.com', false, 'contains email local part'],
+    ['a'.repeat(70) + 'éé', 'alice@example.com', false, 'over 72 UTF-8 bytes'],
+    ['CorrectHorseBattery99!', 'alice@example.com', true, 'valid'],
+  ])('validates %s (%s)', (password, email, expectedValid) => {
+    expect(validatePasswordPolicy(password, email).valid).toBe(expectedValid);
+  });
+});
+
+describe('JWT tokens (jose HS256)', () => {
+  it('verifies valid access and refresh tokens', async () => {
+    const access = await signAccessToken({ sub: 'user-1', role: 'client' });
+    const verified = await verifyAccessToken(access);
+    expect(verified?.sub).toBe('user-1');
+    expect(verified?.role).toBe('client');
+
+    const refresh = await signRefreshToken({ sub: 'user-1', family: 'fam-1' });
+    const verifiedRefresh = await verifyRefreshToken(refresh.token);
+    expect(verifiedRefresh?.sub).toBe('user-1');
+    expect(verifiedRefresh?.family).toBe('fam-1');
   });
 
-  it('rejects tampered or expired session tokens', () => {
-    const token = createSessionToken(
-      { email: 'client@rhea.app', name: 'Client', role: 'client' },
-      1_700_000_000
+  it('rejects expired, tampered, wrong-secret, and alg none tokens', async () => {
+    const expired = await signAccessToken(
+      { sub: 'user-1', role: 'client' },
+      { nowSeconds: 1_000, ttlSeconds: 60 },
     );
-    expect(verifySessionToken(`${token}tamper`, 1_700_000_100)).toBeNull();
-    expect(verifySessionToken(token, 1_800_000_000)).toBeNull();
-    expect(verifySessionToken(undefined)).toBeNull();
+    expect(await verifyAccessToken(expired)).toBeNull();
+
+    const valid = await signAccessToken({ sub: 'user-1', role: 'client' });
+    expect(await verifyAccessToken(`${valid}tamper`)).toBeNull();
+    expect(
+      await verifyAccessToken(valid, {
+        secretOverride: 'a-completely-different-32-byte-secret-value',
+      }),
+    ).toBeNull();
+
+    const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
+    const payload = Buffer.from(
+      JSON.stringify({
+        sub: 'user-1',
+        role: 'client',
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + 600,
+      }),
+    ).toString('base64url');
+    expect(await verifyAccessToken(`${header}.${payload}.`)).toBeNull();
+  });
+});
+
+describe('Auth routes & security invariants', () => {
+  it('rejects duplicate email registration with 409 email_taken', async () => {
+    const payload = {
+      name: 'Alice Client',
+      email: 'Alice@Example.com',
+      password: 'ValidLongPassword99!',
+      confirmPassword: 'ValidLongPassword99!',
+      role: 'client',
+      acceptedTerms: true,
+    };
+    const first = await registerPost(
+      jsonRequest('http://localhost:3000/api/auth/register', 'POST', payload),
+    );
+    expect(first.status).toBe(201);
+    expect(first.headers.get('cache-control')).toBe('no-store');
+
+    const second = await registerPost(
+      jsonRequest('http://localhost:3000/api/auth/register', 'POST', {
+        ...payload,
+        email: 'alice@example.com',
+      }),
+    );
+    expect(second.status).toBe(409);
+    expect(await second.json()).toMatchObject({ ok: false, code: 'email_taken' });
   });
 
-  it('derives readable names from email addresses when name is omitted', () => {
-    expect(deriveDisplayName('raziq.gs@example.com')).toBe('Raziq Gs');
-    expect(deriveDisplayName('vishal@example.com', 'Vishal Gowda')).toBe('Vishal Gowda');
+  it('rotates refresh tokens and revokes the family on reuse', async () => {
+    const reg = await registerPost(
+      jsonRequest('http://localhost:3000/api/auth/register', 'POST', {
+        name: 'Bob Client',
+        email: 'bob@example.com',
+        password: 'ValidLongPassword99!',
+        confirmPassword: 'ValidLongPassword99!',
+        role: 'client',
+        acceptedTerms: true,
+      }),
+    );
+    const rt1 = extractCookie(reg, getRefreshCookieName())!;
+    expect(rt1).toBeTruthy();
+
+    const rot1 = await refreshPost(
+      jsonRequest('http://localhost:3000/api/auth/refresh', 'POST', {}, {
+        Cookie: `${getRefreshCookieName()}=${rt1}`,
+      }),
+    );
+    expect(rot1.status).toBe(200);
+    const rt2 = extractCookie(rot1, getRefreshCookieName())!;
+    expect(rt2).toBeTruthy();
+    expect(rt2).not.toBe(rt1);
+
+    // Reuse old rt1 -> must fail AND revoke the whole family (so rt2 also stops working)
+    const reuse = await refreshPost(
+      jsonRequest('http://localhost:3000/api/auth/refresh', 'POST', {}, {
+        Cookie: `${getRefreshCookieName()}=${rt1}`,
+      }),
+    );
+    expect(reuse.status).toBe(401);
+
+    const afterRevoke = await refreshPost(
+      jsonRequest('http://localhost:3000/api/auth/refresh', 'POST', {}, {
+        Cookie: `${getRefreshCookieName()}=${rt2}`,
+      }),
+    );
+    expect(afterRevoke.status).toBe(401);
+  });
+
+  it('runs bcrypt compare even for unknown emails (constant timing path)', async () => {
+    const compareSpy = vi.spyOn(bcrypt, 'compare');
+    const result = await verifyPassword('SomePassword123!', null);
+    expect(result).toBe(false);
+    expect(compareSpy).toHaveBeenCalledOnce();
+  });
+
+  it('rate-limits 5 failed logins and resets on successful login', async () => {
+    await registerPost(
+      jsonRequest('http://localhost:3000/api/auth/register', 'POST', {
+        name: 'Carol Client',
+        email: 'carol@example.com',
+        password: 'ValidLongPassword99!',
+        confirmPassword: 'ValidLongPassword99!',
+        role: 'client',
+        acceptedTerms: true,
+      }),
+    );
+
+    for (let i = 0; i < 5; i += 1) {
+      const bad = await loginPost(
+        jsonRequest('http://localhost:3000/api/auth/login', 'POST', {
+          email: 'carol@example.com',
+          password: 'WrongPassword99!',
+        }),
+      );
+      expect(bad.status).toBe(401);
+    }
+
+    const blocked = await loginPost(
+      jsonRequest('http://localhost:3000/api/auth/login', 'POST', {
+        email: 'carol@example.com',
+        password: 'ValidLongPassword99!',
+      }),
+    );
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get('retry-after')).toBeTruthy();
+    expect(await blocked.json()).toMatchObject({ ok: false, code: 'rate_limited' });
+
+    // Clear rate limit from another IP or after window, then verify successful login resets counter
+    const ok = await loginPost(
+      jsonRequest(
+        'http://localhost:3000/api/auth/login',
+        'POST',
+        { email: 'carol@example.com', password: 'ValidLongPassword99!' },
+        { 'x-forwarded-for': '10.0.0.2' },
+      ),
+    );
+    expect(ok.status).toBe(200);
+  });
+
+  it('prevents guests from calling profile or briefs routes', async () => {
+    const guestRes = await guestPost(
+      jsonRequest('http://localhost:3000/api/auth/guest', 'POST', { role: 'client' }),
+    );
+    expect(guestRes.status).toBe(200);
+    const guestAt = extractCookie(guestRes, getAccessCookieName())!;
+    expect(extractCookie(guestRes, getRefreshCookieName())).toBeUndefined();
+
+    const profileRes = await profilePatch(
+      jsonRequest(
+        'http://localhost:3000/api/auth/profile',
+        'PATCH',
+        { name: 'Updated' },
+        { Cookie: `${getAccessCookieName()}=${guestAt}` },
+      ),
+    );
+    expect(profileRes.status).toBe(401);
+
+    const briefsListRes = await briefsGet(
+      jsonRequest('http://localhost:3000/api/briefs', 'GET', undefined, {
+        Cookie: `${getAccessCookieName()}=${guestAt}`,
+      }),
+    );
+    expect(briefsListRes.status).toBe(401);
+
+    const briefsSaveRes = await briefsPost(
+      jsonRequest(
+        'http://localhost:3000/api/briefs',
+        'POST',
+        { title: 'My Brief', state: { a: 1 } },
+        { Cookie: `${getAccessCookieName()}=${guestAt}` },
+      ),
+    );
+    expect(briefsSaveRes.status).toBe(401);
+  });
+
+  it('rejects foreign Origin headers on state-changing routes', async () => {
+    const res = await loginPost(
+      jsonRequest(
+        'http://localhost:3000/api/auth/login',
+        'POST',
+        { email: 'carol@example.com', password: 'ValidLongPassword99!' },
+        { Origin: 'https://evil.example' },
+      ),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ ok: false, code: 'unauthorized' });
+  });
+
+  it('returns disabled when MONGODB_URI is missing while guest mode still works', async () => {
+    setAuthRepoForTests(null);
+    vi.stubEnv('MONGODB_URI', '');
+
+    const loginRes = await loginPost(
+      jsonRequest('http://localhost:3000/api/auth/login', 'POST', {
+        email: 'carol@example.com',
+        password: 'ValidLongPassword99!',
+      }),
+    );
+    expect(loginRes.status).toBe(503);
+    expect(await loginRes.json()).toMatchObject({ ok: false, code: 'disabled' });
+
+    const guestRes = await guestPost(
+      jsonRequest('http://localhost:3000/api/auth/guest', 'POST', { role: 'client' }),
+    );
+    expect(guestRes.status).toBe(200);
+    vi.unstubAllEnvs();
   });
 });

@@ -11,7 +11,7 @@ vi.mock('@/components/stage/YourSiteSoFar', () => ({ YourSiteSoFar: () => null }
 
 beforeEach(() => {
   useRheaStore.setState(useRheaStore.getInitialState(), true);
-  useRheaStore.getState().setUser({ name: 'Client', email: 'client@example.com', role: 'client' });
+  useRheaStore.getState().setUser({ id: 'client-1', name: 'Client', email: 'client@example.com', role: 'client' });
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: false, media: query, onchange: null, addEventListener: () => undefined,
     removeEventListener: () => undefined, addListener: () => undefined,

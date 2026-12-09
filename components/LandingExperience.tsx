@@ -49,6 +49,7 @@ interface LandingExperienceProps {
   entering?: boolean;
   demoLoading?: boolean;
   demoError?: string | null;
+  accountsAvailable?: boolean;
 }
 
 export function LandingExperience({
@@ -57,6 +58,7 @@ export function LandingExperience({
   entering = false,
   demoLoading = false,
   demoError = null,
+  accountsAvailable = true,
 }: LandingExperienceProps) {
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [modalStatus, setModalStatus] = useState<DialogStatus>('closed');
@@ -619,6 +621,7 @@ export function LandingExperience({
                       onSuccess(user);
                     }}
                     entering={entering}
+                    accountsAvailable={accountsAvailable}
                     embedded
                   />
                 )}

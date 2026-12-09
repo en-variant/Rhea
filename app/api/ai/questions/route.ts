@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
+import { getSessionFromRequest } from '@/lib/auth/session';
 import { getTopicsForProject } from '@/lib/engine';
 import type { Question, ChecklistOption } from '@/lib/schemas';
 import { redact } from '@/lib/llm/redact';
@@ -82,7 +82,7 @@ function toQuestion(ai: import('@/lib/ai/schemas').AiQuestion): Question {
 }
 
 export async function POST(request: NextRequest) {
-  if (!verifySessionToken(request.cookies.get(SESSION_COOKIE_NAME)?.value)) {
+  if (!(await getSessionFromRequest(request))) {
     return NextResponse.json({ status: 'failed', questions: [], dropped: [], meta: { model: null, ms: 0, critic: 'skipped' }, error: 'Sign in required' }, { status: 401 });
   }
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {

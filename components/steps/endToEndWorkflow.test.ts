@@ -7,7 +7,7 @@ import { buildEvidenceSegments, questionIndexForItem } from './reviewEvidence';
 import { presentBrief, presentedBriefToMarkdown, presentedQuestionsToText } from './briefPresentation';
 
 const state = useRheaStore.getState;
-const user = { name: 'Workflow test', email: 'workflow@example.com', role: 'freelancer' as const };
+const user = { id: 'workflow-1', name: 'Workflow test', email: 'workflow@example.com', role: 'freelancer' as const };
 
 describe('Paste to Brief integration (store, engine, evidence and export)', () => {
   beforeEach(() => {

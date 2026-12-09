@@ -3,7 +3,7 @@ import { buildBrief, getQuestion } from '@/lib/engine';
 import type { Answer, Item } from '@/lib/schemas';
 import { hasCurrentAnalysis, hasDraftWork, useRheaStore } from '@/lib/store';
 
-const user = { email: 'test@example.com', name: 'Test', role: 'freelancer' as const };
+const user = { id: 'test-1', email: 'test@example.com', name: 'Test', role: 'freelancer' as const };
 const original = 'Build a modern website quickly.';
 const state = useRheaStore.getState;
 

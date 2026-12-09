@@ -41,7 +41,7 @@ afterEach(() => {
 function renderHeader(onLogout: () => Promise<void>) {
   return render(
     <AppHeader
-      user={{ name: 'Rhea User', email: 'user@example.com', role: 'freelancer' }}
+      user={{ id: 'user-1', name: 'Rhea User', email: 'user@example.com', role: 'freelancer' }}
       currentStep={1}
       hasAnalysis={false}
       canReset={false}

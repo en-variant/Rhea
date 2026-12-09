@@ -46,6 +46,7 @@ vi.mock('@/components/LandingExperience', () => ({
         disabled={props.entering}
         onClick={() =>
           props.onSuccess({
+            id: 'client-1',
             email: 'client@bakery.co',
             name: 'Maya',
             role: 'client',
@@ -67,7 +68,7 @@ vi.mock('@/components/LandingExperience', () => ({
 }));
 
 vi.mock('@/lib/auth-client', () => ({
-  loginWithCredentials: loginMock,
+  continueAsGuest: loginMock,
 }));
 
 vi.mock('@/lib/store', () => ({
@@ -168,9 +169,11 @@ describe('ChoosePage transition recovery', () => {
 
     await act(async () => {
       finishLogin?.({
-        email: 'client@bakery.co',
-        name: 'Maya',
+        id: 'guest-1',
+        email: 'guest@rhea.local',
+        name: 'Guest (Client)',
         role: 'client',
+        guest: true,
       });
     });
 
@@ -178,18 +181,13 @@ describe('ChoosePage transition recovery', () => {
     expect(screen.getByTestId('entry-state')).toHaveTextContent('true');
   });
 
-  it('uses the client demo account', async () => {
+  it('uses the client guest session for the demo', async () => {
     render(<ChoosePage />);
     await screen.findByRole('button', { name: 'Try the demo' });
     fireEvent.click(screen.getByRole('button', { name: 'Try the demo' }));
 
     await waitFor(() =>
-      expect(loginMock).toHaveBeenCalledWith({
-        email: 'client@bakery.co',
-        password: 'rhea-demo-user',
-        name: 'Maya (Client)',
-        role: 'client',
-      }),
+      expect(loginMock).toHaveBeenCalledWith('client'),
     );
   });
 
@@ -198,7 +196,7 @@ describe('ChoosePage transition recovery', () => {
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
-          user: { email: 'old@example.com', name: 'Old user', role: 'freelancer' },
+          user: { id: 'old-1', email: 'old@example.com', name: 'Old user', role: 'freelancer' },
         }),
       })
       .mockResolvedValueOnce({ ok: true });
@@ -208,6 +206,8 @@ describe('ChoosePage transition recovery', () => {
     await waitFor(() => {
       expect(globalThis.fetch).toHaveBeenNthCalledWith(2, '/api/auth/logout', {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
       });
       expect(routerMock.replace).toHaveBeenCalledWith(
         '/choose?freelancer=launching-soon',

@@ -26,7 +26,7 @@ function prepare() {
   const text = 'My bakery makes celebration cakes.';
   const analysis = analyze(text, 'website');
   useRheaStore.setState({
-    user: { email: 'client@example.com', name: 'Client', role: 'client' }, authChecked: true,
+    user: { id: 'client-1', email: 'client@example.com', name: 'Client', role: 'client' }, authChecked: true,
     text, projectType: 'website', analysis: { ...analysis, items: analysis.items.map((item) => ({ ...item, label: 'confirmed' as const })) },
     currentStep: 3, aiConsent: 'accepted', aiEnabled: true,
     aiQuestions: { status: 'ready', questions: [aiQuestion], requestHash: aiRequestHash(text, 'website') },
