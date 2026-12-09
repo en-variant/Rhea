@@ -81,21 +81,22 @@ describe('workspace request-time session validation', () => {
 
   it('keeps unauthenticated and expired sessions outside the workspace', async () => {
     session();
-    await expect(WorkspacePage()).rejects.toThrow('redirect:/choose');
+    await expect(WorkspacePage()).rejects.toThrow('redirect:/login?next=%2Fworkspace');
     const expiredToken = await signAccessToken(
       { sub: clientUser.id, role: 'client' },
       { nowSeconds: 1, ttlSeconds: 10 },
     );
     session(expiredToken);
-    await expect(WorkspacePage()).rejects.toThrow('redirect:/choose');
+    await expect(WorkspacePage()).rejects.toThrow('redirect:/login?next=%2Fworkspace');
   });
 
-  it('preserves the freelancer launching-soon redirect', async () => {
+  it('allows freelancer sessions into the workspace', async () => {
     const token = await signAccessToken({
       sub: freelancerUser.id,
       role: 'freelancer',
     });
     session(token);
-    await expect(WorkspacePage()).rejects.toThrow('redirect:/choose?freelancer=launching-soon');
+    const page = await WorkspacePage();
+    expect(page.props.user).toEqual(freelancerUser);
   });
 });

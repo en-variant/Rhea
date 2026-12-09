@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, LogOut, RotateCcw, Settings2, Sparkles } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronDown, LogOut, RotateCcw, Settings2, Sparkles, UserCircle2 } from 'lucide-react';
 import { Logo, LogoIcon } from '@/components/Logo';
 import { ProgressPath } from '@/components/steps/ProgressPath';
 import type { AuthUser } from '@/lib/auth';
@@ -95,12 +96,42 @@ export function AppHeader({
         </div>
 
         <div className="order-2 md:order-3 flex items-center gap-2 shrink-0">
-          <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-forest/15 bg-creamSoft px-2.5 py-1 text-xs text-forestDeep">
-            <span className="font-medium max-w-[7.5rem] truncate">{user.name}</span>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-forest">
-              {user.role}
+          {user.guest ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-forest/20 bg-creamSoft px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-forestDeep">
+                Guest
+              </span>
+              <Link
+                href="/login"
+                className="inline-flex items-center rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              >
+                Sign in
+              </Link>
+              <Link
+                href="/register"
+                className="hidden sm:inline-flex items-center rounded-xl bg-forest px-2.5 py-1.5 text-xs font-medium text-cream hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              >
+                Create account
+              </Link>
+            </>
+          ) : (
+            <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-forest/15 bg-creamSoft px-2.5 py-1 text-xs text-forestDeep">
+              <span className="font-medium max-w-[7.5rem] truncate">{user.name}</span>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-forest">
+                {user.role}
+              </span>
             </span>
-          </span>
+          )}
+
+          {!user.guest && (
+            <Link
+              href="/account"
+              className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            >
+              <UserCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Account</span>
+            </Link>
+          )}
 
           <details className="group relative">
             <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">

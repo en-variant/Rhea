@@ -30,6 +30,8 @@ export default function AuthenticatedWorkspace({
   const resetFlow = useRheaStore((state) => state.resetFlow);
   const setUser = useRheaStore((state) => state.setUser);
   const setAuthChecked = useRheaStore((state) => state.setAuthChecked);
+  const rate = useRheaStore((state) => state.rate);
+  const setRate = useRheaStore((state) => state.setRate);
   const aiConsent = useRheaStore((state) => state.aiConsent);
   const aiEnabled = useRheaStore((state) => state.aiEnabled);
   const startAiQuestions = useRheaStore((state) => state.startAiQuestions);
@@ -48,7 +50,13 @@ export default function AuthenticatedWorkspace({
   useLayoutEffect(() => {
     setUser(user);
     setAuthChecked(true);
-  }, [setAuthChecked, setUser, user]);
+    if (user.role === 'freelancer' && user.hourlyRate && !rate) {
+      setRate({
+        hourly: user.hourlyRate.amount,
+        currency: user.hourlyRate.currency === 'INR' ? 'INR' : 'USD',
+      });
+    }
+  }, [rate, setAuthChecked, setRate, setUser, user]);
 
   return (
     <div

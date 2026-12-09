@@ -16,6 +16,7 @@ export function CostPanel({ option }: { option: ChecklistOption }) {
 }
 
 export function RateControl() {
+  const user = useRheaStore((state) => state.user);
   const rate = useRheaStore((state) => state.rate);
   const setRate = useRheaStore((state) => state.setRate);
   const clearRate = useRheaStore((state) => state.clearRate);
@@ -23,6 +24,8 @@ export function RateControl() {
   const [currency, setCurrency] = useState<CurrencyCode>(rate?.currency ?? 'INR');
   const [hourly, setHourly] = useState(rate ? String(rate.hourly) : '');
   const [error, setError] = useState('');
+
+  if (user && user.role !== 'freelancer') return null;
 
   function save() {
     const next: FreelancerRate = { currency, hourly: Number(hourly) };
