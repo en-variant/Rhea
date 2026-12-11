@@ -176,12 +176,12 @@ describe('LandingExperience', () => {
       const trigger = isFreelancer ? freelancer : client;
       fireEvent.click(trigger);
       expect(screen.getByRole('heading', {
-        name: isFreelancer ? 'Freelancer workspace is launching soon' : 'Client sign in',
+        name: isFreelancer ? 'Freelancer sign in' : 'Client sign in',
       })).toBeInTheDocument();
       expect(document.body.querySelector('dialog')).toBeInTheDocument();
       fireEvent.click(
         screen.getByRole('button', {
-          name: isFreelancer ? 'Close freelancer launch notice' : 'Close client sign in',
+          name: isFreelancer ? 'Close freelancer sign in' : 'Close client sign in',
         }),
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -260,24 +260,13 @@ describe('LandingExperience', () => {
     expect(screen.getByRole('button', { name: 'Close client sign in' })).toBeInTheDocument();
   });
 
-  it('opens the freelancer launch notice and routes its CTA to client sign-in', async () => {
+  it('opens the freelancer authentication dialog directly', () => {
     const onDemo = vi.fn();
     render(<LandingExperience onSuccess={() => undefined} onDemo={onDemo} />);
-
     fireEvent.click(screen.getByRole('button', { name: 'Choose Freelancer' }));
-    expect(screen.getByRole('heading', {
-      name: 'Freelancer workspace is launching soon',
-    })).toBeInTheDocument();
-    const notice = screen.getByRole('dialog');
-    expect(notice).toHaveClass('max-w-xl');
-    expect(notice.querySelector('[data-freelancer-reveal]')).toHaveAttribute('aria-hidden', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Continue as client' }));
+    expect(screen.getByRole('heading', { name: 'Freelancer sign in' })).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toHaveClass('max-w-5xl');
-    expect(notice.querySelector('[data-freelancer-reveal]')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Try the demo' }));
-    expect(onDemo).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: /Continue as guest/ })).toBeInTheDocument();
   });
 
   it('updates the live receipt when a chapter receives keyboard focus', async () => {

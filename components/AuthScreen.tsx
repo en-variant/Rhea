@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { SplitText } from '@/components/anim/SplitText';
 import { Logo } from '@/components/Logo';
-import type { AuthUser } from '@/lib/auth';
+import type { AuthUser, UserRole } from '@/lib/auth';
 import {
   AuthClientError,
   continueAsGuest,
@@ -26,6 +26,7 @@ interface AuthScreenProps {
   embedded?: boolean;
   entering?: boolean;
   accountsAvailable?: boolean;
+  role?: UserRole;
 }
 
 export function AuthScreen({
@@ -33,6 +34,7 @@ export function AuthScreen({
   embedded = false,
   entering = false,
   accountsAvailable = true,
+  role = 'client',
 }: AuthScreenProps) {
   const prefersReduced = useReducedMotion();
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -101,7 +103,7 @@ export function AuthScreen({
             email,
             password,
             confirmPassword,
-            role: 'client',
+            role,
             acceptedTerms: true,
           }),
         false,
@@ -392,7 +394,7 @@ export function AuthScreen({
               <button
                 type="button"
                 disabled={loading || entering}
-                onClick={() => void runAuthAction(() => continueAsGuest('client'))}
+                onClick={() => void runAuthAction(() => continueAsGuest(role))}
                 className="rounded-xl border border-forest/20 bg-cream px-3 py-2 text-left text-xs hover:border-forest hover:bg-cream/80 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
               >
                 <span className="block font-semibold text-forestDeep">

@@ -80,6 +80,15 @@ describe('AuthScreen workspace availability', () => {
     expect(screen.getByRole('button', { name: 'Create & enter' })).toBeInTheDocument();
   });
 
+  it('starts a freelancer guest session when the freelancer role is selected', async () => {
+    vi.mocked(continueAsGuest).mockResolvedValue({ ...user, role: 'freelancer', guest: true });
+    const onSuccess = vi.fn();
+    render(<AuthScreen onSuccess={onSuccess} role="freelancer" />);
+    fireEvent.click(screen.getByRole('button', { name: /Continue as guest/ }));
+    await waitFor(() => expect(continueAsGuest).toHaveBeenCalledWith('freelancer'));
+    expect(onSuccess).toHaveBeenCalledWith({ ...user, role: 'freelancer', guest: true });
+  });
+
   it('shows accounts unavailable notice and keeps guest mode enabled when accountsAvailable is false', async () => {
     vi.mocked(continueAsGuest).mockResolvedValue({ ...user, guest: true });
     const onSuccess = vi.fn();

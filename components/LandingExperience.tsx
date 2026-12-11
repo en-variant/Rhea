@@ -9,7 +9,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
-import { ArrowRight, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -22,7 +22,6 @@ import type { AuthUser } from '@/lib/auth';
 
 type Role = SideRole;
 type DialogStatus = 'closed' | 'opening' | 'open' | 'closing';
-type DialogKind = 'signIn' | 'launchingSoon';
 
 const ROLE_QUESTIONS: Record<Role, { intro: string; questions: { text: string; note: string }[] }> = {
   client: {
@@ -63,7 +62,6 @@ export function LandingExperience({
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [modalStatus, setModalStatus] = useState<DialogStatus>('closed');
   const [modalRole, setModalRole] = useState<Role | null>(null);
-  const [dialogKind, setDialogKind] = useState<DialogKind>('signIn');
   const dialogRef = useRef<HTMLDialogElement>(null);
   const roleTriggerRef = useRef<HTMLButtonElement>(null);
   const modalTimeoutRef = useRef<number | null>(null);
@@ -92,7 +90,7 @@ export function LandingExperience({
     const frame = window.requestAnimationFrame(() => {
       setSelectedRole('freelancer');
       setModalRole('freelancer');
-      setDialogKind('launchingSoon');
+
       setModalStatus('opening');
       window.history.replaceState(window.history.state, '', '/choose');
     });
@@ -371,7 +369,7 @@ export function LandingExperience({
     }
     roleTriggerRef.current = null;
     setModalRole(null);
-    setDialogKind('signIn');
+
     setModalStatus('closed');
   }, [pathname]);
 
@@ -392,7 +390,7 @@ export function LandingExperience({
     setSelectedRole(role);
     roleTriggerRef.current = trigger;
     setModalRole(role);
-    setDialogKind(role === 'freelancer' ? 'launchingSoon' : 'signIn');
+
     setModalStatus('opening');
   }
 
@@ -406,15 +404,8 @@ export function LandingExperience({
     setSelectedRole('client');
     roleTriggerRef.current = trigger;
     setModalRole('client');
-    setDialogKind('signIn');
-    setModalStatus('opening');
-  }
 
-  function continueAsClient() {
-    setSelectedRole('client');
-    setModalRole('client');
-    setDialogKind('signIn');
-    setModalStatus('open');
+    setModalStatus('opening');
   }
 
   const roleContent = selectedRole ? ROLE_QUESTIONS[selectedRole] : null;
@@ -537,7 +528,7 @@ export function LandingExperience({
             ref={dialogRef}
             aria-labelledby="landing-dialog-title"
             data-state={modalStatus}
-            className={`landing-dialog m-auto max-h-[92dvh] w-[calc(100%-1rem)] overflow-hidden rounded-3xl border-0 bg-transparent p-0 text-forestDeep ${dialogKind === 'launchingSoon' ? 'max-w-xl' : 'max-w-5xl'}`}
+            className="landing-dialog m-auto max-h-[92dvh] w-[calc(100%-1rem)] overflow-hidden rounded-3xl border-0 bg-transparent p-0 text-forestDeep max-w-5xl"
             onCancel={(event) => {
               event.preventDefault();
               closeDialog();
@@ -557,9 +548,7 @@ export function LandingExperience({
                 id="landing-dialog-title"
                 className="sr-only"
               >
-                {dialogKind === 'launchingSoon'
-                  ? 'Freelancer workspace is launching soon'
-                  : 'Client sign in'}
+                {modalRole === 'freelancer' ? 'Freelancer sign in' : 'Client sign in'}
               </h2>
               <div className="landing-dialog__chrome z-20 flex shrink-0 items-center justify-between gap-4 border-b border-forest/15 bg-cream/95 px-5 py-3">
                 <span className="flex items-center gap-2.5">
@@ -569,13 +558,13 @@ export function LandingExperience({
                     <span className="h-2.5 w-2.5 rounded-full bg-forest" />
                   </span>
                   <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/70">
-                    Rhea / {dialogKind === 'launchingSoon' ? 'Freelancer workspace' : 'Client workspace'}
+                    Rhea / {modalRole === 'freelancer' ? 'Freelancer workspace' : 'Client workspace'}
                   </span>
                 </span>
                 <button
                   type="button"
                   autoFocus
-                  aria-label={dialogKind === 'launchingSoon' ? 'Close freelancer launch notice' : 'Close client sign in'}
+                  aria-label={modalRole === 'freelancer' ? 'Close freelancer sign in' : 'Close client sign in'}
                   onClick={closeDialog}
                   className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-forest/20 bg-cream text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
                 >
@@ -583,39 +572,9 @@ export function LandingExperience({
                 </button>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto">
-                {dialogKind === 'launchingSoon' ? (
-                  <div className="mx-auto flex flex-col items-center justify-center gap-3 px-5 py-6 text-center sm:px-8 sm:py-8">
-                    <svg aria-hidden="true" data-freelancer-reveal="" className="h-[76px] w-[120px] shrink-0" viewBox="0 0 120 76" fill="none">
-                      <rect x="8" y="12" width="104" height="56" rx="12" className="fill-forest/5" />
-                      <g className="freelancer-reveal__sheet">
-                        <rect x="36" y="8" width="48" height="52" rx="6" className="fill-creamSoft stroke-forest/40" strokeWidth="1.4" transform="rotate(9 60 34)" />
-                        <rect x="31" y="10" width="48" height="56" rx="6" className="fill-cream stroke-forest" strokeWidth="1.5" />
-                        <path d="M39 10V66" className="stroke-coral/55" strokeWidth="1" />
-                        <path d="M45 23H66" className="stroke-forest" strokeWidth="2" strokeLinecap="round" />
-                        <path d="M45 32H70M45 40H64M45 48H58" className="freelancer-reveal__ink stroke-forest/55" pathLength="1" strokeWidth="1.5" strokeLinecap="round" />
-                      </g>
-                      <g className="freelancer-reveal__pen">
-                        <path d="M60 58L63 49L90 22L96 28L69 55Z" className="fill-gold stroke-forest" strokeWidth="1.4" strokeLinejoin="round" />
-                        <path d="M90 22L93 19Q95 17 97 19L100 22Q102 24 100 26L96 28Z" className="fill-coral stroke-forest" strokeWidth="1.4" strokeLinejoin="round" />
-                        <path d="M60 58L63 49L69 55Z" className="fill-cream stroke-forest" strokeWidth="1.4" strokeLinejoin="round" />
-                      </g>
-                    </svg>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-coralInk">Freelancer workspace</p>
-                    <h3 aria-hidden="true" className="max-w-md font-display text-2xl font-semibold leading-tight text-forestDeep sm:text-3xl">Freelancer workspace is launching soon</h3>
-                    <p className="max-w-lg text-sm leading-relaxed text-forestDeep/75">
-                      The freelancer experience is on its way. Continue as a client to explore the workspace.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={continueAsClient}
-                      className="inline-flex items-center gap-2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-cream transition-colors hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-                    >
-                      Continue as client <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                ) : (
                   <AuthScreen
                     key={modalRole}
+                    role={modalRole ?? 'client'}
                     onSuccess={(user) => {
                       closeDialog();
                       onSuccess(user);
@@ -624,7 +583,6 @@ export function LandingExperience({
                     accountsAvailable={accountsAvailable}
                     embedded
                   />
-                )}
               </div>
             </div>
           </dialog>,
