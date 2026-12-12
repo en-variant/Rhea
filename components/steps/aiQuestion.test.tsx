@@ -7,6 +7,8 @@ import { aiRequestHash } from '@/lib/ai/requestHash';
 import { useRheaStore } from '@/lib/store';
 import type { Question } from '@/lib/schemas';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 vi.mock('@/components/stage/OptionStage', () => ({
   OptionStage: ({ topic, onChooseOption }: { topic: { options: Array<{ id: string; title: string }> }; onChooseOption: (option: { id: string; title: string }) => void }) => (
     <div>{topic.options.map((option) => <button key={option.id} onClick={() => onChooseOption(option)}>{`Choose ${option.id}`}</button>)}</div>

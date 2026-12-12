@@ -28,6 +28,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   useRheaStore.setState(useRheaStore.getInitialState(), true);
 });
@@ -48,7 +49,8 @@ describe('project-specific sample requests', () => {
     render(<StepPaste />);
     const request = screen.getByLabelText('Client project request') as HTMLTextAreaElement;
     const sample = 'Build a modern website quickly. It should have a menu and a contact form.';
-    const start = performance.now();
+    const start = 1000;
+    vi.spyOn(performance, 'now').mockReturnValue(start);
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       callbacks.push(callback);
       return callbacks.length;
