@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 
 const interactiveSelector =
-  'a, button, article, [role="button"], [role="tab"], [role="option"], [role="switch"], [data-cursor], [data-interactive-card], [class~="cursor-pointer"], .paper-card, input[type="checkbox"], input[type="radio"], select';
+  'a, button, [role="button"], [role="tab"], [role="option"], [role="switch"], [data-cursor], [data-interactive-card], [class~="cursor-pointer"], input[type="checkbox"], input[type="radio"], select';
 const arrowSelector =
   'svg.lucide-arrow-right, svg.lucide-arrow-up-right, svg.lucide-chevron-right';
 

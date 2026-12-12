@@ -64,30 +64,30 @@ export function AppHeader({
 
   return (
     <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95">
-      <div className="site-container flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5 md:flex-nowrap sm:py-3">
+      <div className="site-container flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5 xl:flex-nowrap sm:py-3">
         <button
           type="button"
           onClick={() => {
             setLogoutError(null);
             setLogoutDialogOpen(true);
           }}
-          className="flex items-center gap-2.5 min-w-0 rounded-lg transition-colors hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest cursor-pointer"
+          className="flex shrink-0 items-center gap-2 rounded-lg px-1 py-0.5 transition-colors hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest cursor-pointer"
         >
           <span aria-hidden="true" className="sm:hidden">
             <LogoIcon size={32} />
           </span>
           <span aria-hidden="true" className="hidden sm:block">
-            <Logo variant="light" width={132} />
+            <Logo variant="light" width={120} />
           </span>
-          <div aria-hidden="true" className="hidden items-baseline gap-2 min-w-0 xl:flex">
-            <span className="hidden 2xl:inline-block font-hand text-base text-coralInk truncate">
+          <div aria-hidden="true" className="hidden items-baseline gap-2 min-w-0 2xl:flex">
+            <span className="font-hand text-base text-coralInk whitespace-nowrap">
               receipts for every requirement
             </span>
           </div>
           <span className="sr-only">Open sign-out confirmation</span>
         </button>
 
-        <div className="order-3 md:order-2 w-full md:w-auto flex justify-center shrink-0">
+        <div className="order-3 xl:order-2 w-full xl:w-auto flex justify-center shrink-0">
           <ProgressPath
             currentStep={currentStep}
             hasAnalysis={hasAnalysis}
@@ -95,21 +95,21 @@ export function AppHeader({
           />
         </div>
 
-        <div className="order-2 md:order-3 flex items-center gap-2 shrink-0">
+        <div className="order-2 xl:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
           {user.guest ? (
             <>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-forest/20 bg-creamSoft px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-forestDeep">
+              <span className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-forest/20 bg-creamSoft px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-forestDeep">
                 Guest
               </span>
               <Link
                 href="/login"
-                className="inline-flex items-center rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                className="inline-flex items-center rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest whitespace-nowrap"
               >
                 Sign in
               </Link>
               <Link
                 href="/register"
-                className="hidden sm:inline-flex items-center rounded-xl bg-forest px-2.5 py-1.5 text-xs font-medium text-cream hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                className="hidden sm:inline-flex items-center rounded-xl bg-forest px-2.5 py-1.5 text-xs font-medium text-cream hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest whitespace-nowrap"
               >
                 Create account
               </Link>

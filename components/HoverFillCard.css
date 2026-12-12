@@ -31,12 +31,24 @@
 }
 
 .hfc__ink,
-.hfc__ink :where(h1, h2, h3, h4, h5, h6, p, small, li, dt, dd, label) {
+.hfc__ink :where(h1, h2, h3, h4, h5, h6, p, small, li, dt, dd, label, span) {
   color: var(--hfc-ink, #f6f1e4);
 }
 
 .hfc__ink :where(p, small) {
-  opacity: 0.85;
+  opacity: 0.9;
+}
+
+.hfc__ink [data-review-quote] {
+  background: rgb(247 241 227 / 16%);
+  border: 1px solid rgb(247 241 227 / 28%);
+  color: var(--hfc-ink, #f6f1e4);
+}
+
+.hfc__ink [data-status-badge] {
+  background: rgb(247 241 227 / 18%);
+  border-color: rgb(247 241 227 / 42%);
+  color: var(--hfc-ink, #f6f1e4);
 }
 
 .hfc[data-side='left'] .hfc__fill {
