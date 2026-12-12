@@ -6,6 +6,8 @@ import { analyze, briefToMarkdown, buildBrief, hasDraftEstimates } from '@/lib/e
 import { decodeShareState, type EncodableShareState } from '@/lib/share';
 import type { Brief } from '@/lib/schemas';
 import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
+import { ReadOnlyStudio } from '@/components/studio/ReadOnlyStudio';
+import { VisualDirectionSection } from '@/components/studio/VisualDirectionSection';
 
 export default function SharedBriefPage() {
   const [initial, setInitial] = useState<{ state: EncodableShareState | null; error: string | null }>({
@@ -126,6 +128,12 @@ export default function SharedBriefPage() {
       )}
 
       {analysis && state && <YourSiteSoFar analysis={analysis} answers={state.answers} readOnly />}
+      {state?.v === 4 && state.design ? (
+        <>
+          <VisualDirectionSection doc={state.design} answers={state.answers} />
+          <ReadOnlyStudio doc={state.design} answers={state.answers} />
+        </>
+      ) : null}
 
       <p className="mt-4 text-xs text-forestDeep/60 print:hidden">This link contains the request text. Do not share it publicly.</p>
       <textarea className="sr-only" readOnly value={briefToMarkdown(brief, { hasDraftEstimates: includesDraftEstimates })} aria-label="Markdown brief" />

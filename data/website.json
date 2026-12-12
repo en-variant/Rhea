@@ -1340,5 +1340,55 @@
     "recommended": "A",
     "verified": false,
     "kind": "visual"
+  },
+  {
+    "id": "userAccounts",
+    "topic": "User accounts",
+    "whatIsThis": "This decides whether visitors can browse freely or need to sign up and log in.",
+    "region": "none",
+    "priority": 2,
+    "patterns": [
+      "\\buser accounts?\\b",
+      "\\b(?:sign up|register|registration|log ?in|login)\\b",
+      "\\bmember(?:s|ship)? area\\b"
+    ],
+    "negations": [
+      "\\bno (?:user )?accounts?\\b",
+      "\\bno (?:sign up|login|registration)\\b",
+      "\\bwithout (?:an )?account\\b"
+    ],
+    "question": "Will visitors need to sign up and log in?",
+    "whyItMatters": "Accounts add sign-in, registration, password reset, and session handling to the build.",
+    "options": [
+      {
+        "id": "A",
+        "title": "No, visitors just browse",
+        "time": "No extra account work",
+        "work": "Public pages with no login or registration",
+        "cost": "Standard",
+        "effort": 1,
+        "typicalHours": [
+          0.5,
+          1
+        ],
+        "hoursVerified": false
+      },
+      {
+        "id": "B",
+        "title": "Yes, visitors create accounts",
+        "time": "Adds authentication work",
+        "work": "Sign-up, login, and password reset flows",
+        "cost": "Higher",
+        "effort": 3,
+        "typicalHours": [
+          8,
+          16
+        ],
+        "hoursVerified": false
+      }
+    ],
+    "recommended": "A",
+    "verified": false,
+    "kind": "tradeoff"
   }
 ]

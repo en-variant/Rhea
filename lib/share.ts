@@ -1,5 +1,6 @@
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string';
 import { z } from 'zod';
+import { DesignDocSchema } from '@/lib/studio/schema';
 
 const answerSchema = z.object({
   itemId: z.string(), topicId: z.string(), choice: z.enum(['A', 'B', 'C', 'custom', 'suggested']),
@@ -35,17 +36,49 @@ const shareV3Schema = z.object({
   briefEdits: z.record(z.string(), z.string()), changeRequests: z.array(changeRequestSchema).max(100),
   decisionLog: z.array(decisionLogSchema).max(500),
 });
-const shareSchema = z.discriminatedUnion('v', [shareV1Schema, shareV2Schema, shareV3Schema]);
-export type EncodableShareState = z.infer<typeof shareV3Schema>;
+const shareV4Schema = shareV3Schema.extend({
+  v: z.literal(4),
+  design: DesignDocSchema.optional(),
+});
+
+const shareSchema = z.discriminatedUnion('v', [
+  shareV1Schema,
+  shareV2Schema,
+  shareV3Schema,
+  shareV4Schema,
+]);
+
+export type ShareStateV3 = z.infer<typeof shareV3Schema>;
+export type ShareStateV4 = z.infer<typeof shareV4Schema>;
+export type EncodableShareState = ShareStateV3 | ShareStateV4;
+export type DecodedShareState = ShareStateV3 | ShareStateV4;
+
 export function encodeShareState(state: EncodableShareState): string {
-  return compressToEncodedURIComponent(JSON.stringify(shareV3Schema.parse(state)));
+  const schema = state.v === 4 ? shareV4Schema : shareV3Schema;
+  const sanitized =
+    state.v === 4 && state.design
+      ? { ...state, design: { ...state.design, photos: undefined } }
+      : state;
+  return compressToEncodedURIComponent(JSON.stringify(schema.parse(sanitized)));
 }
-export function decodeShareState(encoded: string): EncodableShareState {
-  if (!encoded || encoded.length > 6000) throw new Error('This share link is too long or incomplete.');
+
+export function decodeShareState(encoded: string): DecodedShareState {
+  if (!encoded || encoded.length > 6000) {
+    throw new Error('This share link is too long or incomplete.');
+  }
   const decoded = decompressFromEncodedURIComponent(encoded);
   if (!decoded) throw new Error('This share link could not be read.');
   const parsed = shareSchema.parse(JSON.parse(decoded));
   if (parsed.v === 1) return { ...parsed, v: 3, aiAnswers: [], decisionLog: [] };
-  if (parsed.v === 2) return { ...parsed, v: 3, aiAnswers: [], answers: parsed.answers.filter((answer) => !('origin' in answer && answer.origin === 'ai')) };
+  if (parsed.v === 2) {
+    return {
+      ...parsed,
+      v: 3,
+      aiAnswers: [],
+      answers: parsed.answers.filter(
+        (answer) => !('origin' in answer && answer.origin === 'ai'),
+      ),
+    };
+  }
   return parsed;
 }

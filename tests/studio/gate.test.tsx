@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const pushMock = vi.fn();
+const replaceMock = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock, replace: replaceMock }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+import { DesignGate } from '@/components/studio/DesignGate';
+import { StepBrief } from '@/components/steps/StepBrief';
+import { useRheaStore } from '@/lib/store';
+import { STUDIO_LEVEL_KEY } from '@/lib/studio/level';
+import { seedFromAnswers } from '@/lib/studio/seed';
+import { useDesignStore } from '@/lib/studio/store';
+
+describe('Spec 4 A: Design gate, skip, and knowledge level', () => {
+  beforeEach(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+    pushMock.mockReset();
+    replaceMock.mockReset();
+    window.localStorage.clear();
+    useDesignStore.getState().clearAll();
+    useRheaStore.setState({
+      designSkipped: false,
+      boardLog: [],
+      answers: [],
+      analysis: { text: 'Cafe site', projectType: 'website', items: [] },
+      currentStep: 3,
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('supports keyboard radio selection, Start designing, and stores level', () => {
+    render(<DesignGate />);
+
+    const radios = screen.getAllByRole('radio');
+    expect(radios).toHaveLength(3);
+    expect(radios[0].getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.keyDown(radios[0], { key: 'ArrowDown' });
+    expect(radios[1].getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start designing' }));
+    expect(window.localStorage.getItem(STUDIO_LEVEL_KEY)).toBe('basic');
+    expect(pushMock).toHaveBeenCalledWith('/studio');
+  });
+
+  it('Skip this part logs decision, sets designSkipped, preserves saved design, and shows Brief wording', () => {
+    render(<DesignGate />);
+    fireEvent.click(screen.getByRole('button', { name: 'Skip this part' }));
+
+    const rheaState = useRheaStore.getState();
+    expect(rheaState.designSkipped).toBe(true);
+    expect(
+      rheaState.boardLog.some(
+        (e) => e.topicId === 'design' && e.note === 'skipped',
+      ),
+    ).toBe(true);
+    expect(pushMock).toHaveBeenCalledWith('/workspace');
+
+    cleanup();
+    render(<StepBrief />);
+    expect(
+      screen.getByText(
+        'The client skipped this part. Your freelancer will propose a look.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('Decide later navigates to Brief without setting designSkipped', () => {
+    render(<DesignGate />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Decide later from the brief page' }),
+    );
+    expect(useRheaStore.getState().designSkipped).toBe(false);
+    expect(pushMock).toHaveBeenCalledWith('/workspace');
+  });
+
+  it('bypasses gate and shows Edit my design when a design is already saved', () => {
+    const doc = seedFromAnswers(null, []);
+    doc.savedAt = new Date().toISOString();
+    useDesignStore.setState({ doc });
+
+    render(<DesignGate />);
+    expect(replaceMock).toHaveBeenCalledWith('/studio');
+
+    cleanup();
+    render(<StepBrief />);
+    expect(screen.getByRole('link', { name: /edit my design/i })).toBeTruthy();
+  });
+});

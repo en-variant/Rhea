@@ -37,6 +37,27 @@ export function AppHeader({
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const optionsDetailsRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      const details = optionsDetailsRef.current;
+      if (details?.open && !details.contains(e.target as Node)) {
+        details.open = false;
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && optionsDetailsRef.current?.open) {
+        optionsDetailsRef.current.open = false;
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -133,7 +154,7 @@ export function AppHeader({
             </Link>
           )}
 
-          <details className="group relative">
+          <details ref={optionsDetailsRef} className="group relative">
             <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
               <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Options</span>

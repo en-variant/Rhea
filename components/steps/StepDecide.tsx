@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
@@ -17,7 +18,6 @@ import {
   LoaderCircle,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
-import { DecisionPuzzleTeaser } from './DecisionPuzzleTeaser';
 import { EMPTY_STATES } from '@/lib/copy';
 import { getQuestion, getTopicsForProject } from '@/lib/engine';
 import { getDecisionProgress } from '@/lib/progress';
@@ -31,6 +31,7 @@ import { aiRequestHash as createAiRequestHash } from '@/lib/ai/requestHash';
 const FRIENDLY_AI_LINES = ['Finding useful follow-ups…', 'Checking what your brief may have missed…', 'Grounding each question in your words…'];
 
 export function StepDecide() {
+  const router = useRouter();
   const prefersReduced = useReducedMotion();
   const analysis = useRheaStore((s) => s.analysis);
   const answers = useRheaStore((s) => s.answers);
@@ -260,7 +261,6 @@ export function StepDecide() {
             <span>Open brief &amp; checklist</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
-          <div className="mt-4"><DecisionPuzzleTeaser /></div>
         </div>
       </section>
     );
@@ -279,7 +279,19 @@ export function StepDecide() {
       setWaitingForAi(true);
     } else {
       clearStage();
-      setCurrentStep(4);
+      let hasSavedDesign = false;
+      try {
+        const raw = window.localStorage.getItem('rhea-design-v1');
+        hasSavedDesign = Boolean(raw && raw.includes('"savedAt"'));
+      } catch {
+        hasSavedDesign = false;
+      }
+      const skipped = useRheaStore.getState().designSkipped;
+      if (!hasSavedDesign && !skipped) {
+        router.push('/studio/gate');
+      } else {
+        setCurrentStep(4);
+      }
     }
   }
 
@@ -421,7 +433,7 @@ export function StepDecide() {
               <p className="font-mono text-xs text-forestDeep/75" aria-live="polite">
                 Question {safeIndex + 1} of {progress.total}
               </p>
-              <DecisionPuzzleTeaser />
+              <div className="flex flex-wrap items-center gap-2" />
             </div>
 
             {displayQuestion.origin === 'ai' && currentItem.id === openItems.find((item) => item.id.startsWith('ai-'))?.id && (
