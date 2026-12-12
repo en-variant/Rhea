@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { enterDecide, openWorkspace } from './helpers';
+import { enterDecide, holdToReview, openWorkspace } from './helpers';
 
 test('site status view and accessibility', async ({ page }) => {
   await enterDecide(page);
@@ -19,9 +19,7 @@ test('the paste, review, and decide flow remains keyboard usable', async ({ page
   const request = page.getByLabel('Client project request');
   await request.focus();
   await page.keyboard.insertText('Build a modern website quickly. It should have a menu and a contact form.');
-  const review = page.getByRole('button', { name: 'Review my request' });
-  await review.focus();
-  await page.keyboard.press('Enter');
+  await holdToReview(page);
   await expect(page.getByRole('heading', { name: 'What your request proves.' })).toBeVisible();
 
   const ask = page.getByRole('button', { name: /Ask me the right questions/ });

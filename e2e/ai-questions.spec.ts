@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { holdToReview } from './helpers';
 
 mkdirSync(resolve(process.cwd(), 'artifacts'), { recursive: true });
 
@@ -40,8 +41,7 @@ async function enterReview(page: Page) {
   await page.getByRole('button', { name: 'Try the demo' }).click();
   await page.getByLabel('Client project request').fill(requestText);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.getByRole('button', { name: 'Review my request' }).click();
-  await expect(page.getByRole('heading', { name: 'What your request proves.' })).toBeVisible();
+  await holdToReview(page);
 }
 
 async function permitFixture(page: Page, status: 'ready' | 'failed' = 'ready') {

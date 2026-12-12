@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { openWorkspace } from './helpers';
+import { holdToReview, openWorkspace } from './helpers';
 
 const viewports = {
   'viewport-1440x900': { width: 1440, height: 900 },
@@ -85,7 +85,7 @@ test('captures all workflow screens and checks responsive layout and accessibili
   await saveFullPage(page, viewportName, 'paste');
   accessibilityViolations.push(...await collectAccessibilityViolations(page, `${viewportName} Paste`));
 
-  await page.getByRole('button', { name: 'Review my request' }).click();
+  await holdToReview(page);
   await expect(page.getByRole('heading', { name: 'What your request proves.' })).toBeVisible();
   await assertNoHorizontalOverflow(page);
   await saveFullPage(page, viewportName, 'review');
@@ -174,7 +174,7 @@ test('captures all workflow screens and checks responsive layout and accessibili
 test('stage visual regression: full page, zoomed region, and compare mode', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'viewport-1280x720', 'Visual baselines use the 1280x720 viewport.');
   await enterPaste(page);
-  await page.getByRole('button', { name: 'Review my request' }).click();
+  await holdToReview(page);
   await page.getByRole('button', { name: 'Ask me the right questions' }).click();
   const stage = await ensureStageOpen(page);
   const skipIntro = page.getByRole('button', { name: 'Skip intro' });
@@ -203,9 +203,7 @@ test('keyboard-only flow and status readability', async ({ page }, testInfo) => 
   const request = page.getByLabel('Client project request');
   await request.focus();
   await page.keyboard.insertText('Build a website for my bakery.');
-  const review = page.getByRole('button', { name: 'Review my request' });
-  await review.focus();
-  await page.keyboard.press('Enter');
+  await holdToReview(page);
 
   const ask = page.getByRole('button', { name: 'Ask me the right questions' });
   await ask.focus();
@@ -244,7 +242,7 @@ async function recordGoldenPath(browser: Browser, testInfo: TestInfo, width: num
   const page = await context.newPage();
   await enterPaste(page);
   await waitForMotion(page, 2_000);
-  await page.getByRole('button', { name: 'Review my request' }).click();
+  await holdToReview(page);
   await waitForMotion(page, 2_000);
   await page.getByRole('button', { name: 'Ask me the right questions' }).click();
   const stage = await ensureStageOpen(page);

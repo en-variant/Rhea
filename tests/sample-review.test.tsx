@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { StepPaste } from '@/components/steps/StepPaste';
 import { StepReview } from '@/components/steps/StepReview';
@@ -11,7 +11,7 @@ beforeEach(() => {
   useRheaStore.setState(useRheaStore.getInitialState(), true);
   useRheaStore.getState().setUser({ id: 'client-1', name: 'Test client', email: 'client@example.com', role: 'client' });
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(hover: hover) and (pointer: fine)',
+    matches: query === '(hover: hover) and (pointer: fine)' || query === '(prefers-reduced-motion: reduce)',
     media: query,
     onchange: null,
     addEventListener: () => undefined,
@@ -29,6 +29,43 @@ afterEach(() => {
 });
 
 describe('project-specific sample requests', () => {
+  it('types a sample progressively and updates the controlled request from input events', async () => {
+    const callbacks: FrameRequestCallback[] = [];
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+    }));
+    render(<StepPaste />);
+    const request = screen.getByLabelText('Client project request') as HTMLTextAreaElement;
+    const sample = 'Build a modern website quickly. It should have a menu and a contact form.';
+    const start = performance.now();
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      callbacks.push(callback);
+      return callbacks.length;
+    });
+    callbacks.length = 0;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Vague request' }));
+    expect(request.value).toBe('');
+
+    const firstFrame = callbacks.shift();
+    if (!firstFrame) throw new Error('Expected the typewriter to schedule a frame.');
+    act(() => firstFrame(start + 50));
+    expect(request.value.length).toBeGreaterThan(0);
+    expect(request.value.length).toBeLessThan(sample.length);
+
+    const finalFrame = callbacks.shift();
+    if (!finalFrame) throw new Error('Expected the typewriter to schedule its next frame.');
+    act(() => finalFrame(start + 2000));
+    await waitFor(() => expect(useRheaStore.getState().text).toBe(sample));
+  });
+
   it('keeps branding selected for every branding sample and reviews branding requirements', async () => {
     render(<StepPaste />);
     const branding = screen.getByRole('radio', { name: 'Logo and branding' });
@@ -44,7 +81,12 @@ describe('project-specific sample requests', () => {
       expect(useRheaStore.getState().projectType).toBe('branding');
       expect((request as HTMLTextAreaElement).value).toContain(phrase);
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Review my request' }));
+    const review = screen.getByRole('button', { name: /Review my request/ });
+    fireEvent.keyDown(review, { key: 'Enter' });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 950));
+    });
+    fireEvent.keyUp(review, { key: 'Enter' });
     await waitFor(() => expect(useRheaStore.getState().currentStep).toBe(2));
     const analysis = useRheaStore.getState().analysis;
     expect(analysis?.projectType).toBe('branding');
