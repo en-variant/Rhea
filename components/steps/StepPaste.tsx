@@ -1,13 +1,12 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Globe, Palette, Sparkles } from 'lucide-react';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import HoldToSubmit from '@/components/HoldToSubmit';
 import PaperSwap, { type PaperSwapHandle } from '@/components/PaperSwap';
-import RubberSegment from '@/components/RubberSegment';
 import { EMPTY_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
 import RM from '@/lib/rhea-motion';
 import type { ProjectType } from '@/lib/schemas';
@@ -17,6 +16,8 @@ const PROJECT_TYPE_ITEMS = [
   { value: 'website', label: 'Website', icon: <Globe className="h-3.5 w-3.5" aria-hidden="true" /> },
   { value: 'branding', label: 'Logo and branding', icon: <Palette className="h-3.5 w-3.5" aria-hidden="true" /> },
 ] as const;
+
+const SMOOTH_EASE = [0.22, 1, 0.36, 1] as const;
 
 const SAMPLES: Record<ProjectType, { id: string; label: string; text: string }[]> = {
   website: [
@@ -63,9 +64,21 @@ export function StepPaste() {
   const setProjectType = useRheaStore((s) => s.setProjectType);
   const runAnalysis = useRheaStore((s) => s.runAnalysis);
 
+  const [optimisticSelection, setOptimisticSelection] = useState<{
+    base: ProjectType;
+    value: ProjectType;
+  } | null>(null);
+  const selectedProjectTypeRef = useRef(projectType);
+  const projectTypeButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const requestRef = useRef<HTMLTextAreaElement>(null);
   const swapRef = useRef<PaperSwapHandle | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const selectedProjectType =
+    optimisticSelection?.base === projectType ? optimisticSelection.value : projectType;
+
+  useEffect(() => {
+    selectedProjectTypeRef.current = projectType;
+  }, [projectType]);
 
   const canSubmit = text.trim().length > 0 && text.length <= 8000 && !isAnalyzing;
 
@@ -84,8 +97,34 @@ export function StepPaste() {
   }
 
   function changeProjectType(nextType: ProjectType) {
-    if (nextType === projectType) return;
-    void swapRef.current?.swap(() => setProjectType(nextType));
+    if (nextType === selectedProjectType) return;
+    selectedProjectTypeRef.current = nextType;
+    setOptimisticSelection({ base: projectType, value: nextType });
+    void swapRef.current?.swap(() => {
+      setProjectType(selectedProjectTypeRef.current);
+      setOptimisticSelection(null);
+    });
+  }
+
+  function handleProjectTypeKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentType: ProjectType) {
+    const currentIndex = PROJECT_TYPE_ITEMS.findIndex((item) => item.value === currentType);
+    let nextIndex: number | null = null;
+
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIndex = Math.min(PROJECT_TYPE_ITEMS.length - 1, currentIndex + 1);
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIndex = Math.max(0, currentIndex - 1);
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = PROJECT_TYPE_ITEMS.length - 1;
+    }
+
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextType = PROJECT_TYPE_ITEMS[nextIndex].value;
+    changeProjectType(nextType);
+    projectTypeButtonRefs.current[nextIndex]?.focus();
   }
 
   return (
@@ -114,21 +153,51 @@ export function StepPaste() {
           <span className="text-xs font-mono uppercase tracking-wider text-forestDeep/70">
             Project type
           </span>
-          <RubberSegment
+          <div
+            role="group"
             aria-label="Project type"
-            items={PROJECT_TYPE_ITEMS}
-            defaultValue={projectType}
-            onChange={changeProjectType}
-            size="md"
-            radius={12}
-            inset={4}
-            equalSlots={false}
-            trackColor="#f7f0e1"
-            thumbColor="#1f4d3a"
-            textColor="#1f4d3a"
-            activeTextColor="#f6f1e4"
-            className="w-[300px] max-w-full sm:w-[324px]"
-          />
+            data-project-type-toggle=""
+            data-project-type={selectedProjectType}
+            className="inline-flex max-w-full items-center rounded-2xl border border-[#14352A]/15 bg-[#EFE6D0]/70 p-1"
+          >
+            {PROJECT_TYPE_ITEMS.map((option, index) => {
+              const isActive = selectedProjectType === option.value;
+              return (
+                <button
+                  key={option.value}
+                  ref={(element) => {
+                    projectTypeButtonRefs.current[index] = element;
+                  }}
+                  type="button"
+                  aria-pressed={isActive}
+                  tabIndex={isActive ? 0 : -1}
+                  onClick={() => changeProjectType(option.value)}
+                  onKeyDown={(event) => handleProjectTypeKeyDown(event, option.value)}
+                  className={`relative inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition-colors duration-500 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4D3A] ${
+                    isActive ? 'text-[#F7F1E3]' : 'text-[#14352A] hover:text-[#1F4D3A]'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="projectTypeActivePill"
+                      data-project-type-active-pill=""
+                      aria-hidden="true"
+                      transition={
+                        prefersReduced
+                          ? { duration: 0 }
+                          : { duration: 0.48, ease: SMOOTH_EASE }
+                      }
+                      className="pointer-events-none absolute inset-0 rounded-xl bg-[#1F4D3A] shadow-sm"
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center gap-2">
+                    {option.icon}
+                    <span>{option.label}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <PaperSwap ref={swapRef}>
@@ -152,26 +221,38 @@ export function StepPaste() {
           </p>
 
           {/* Sample Request Chips */}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-forestDeep/70 mr-1">
-              <Sparkles className="w-3.5 h-3.5 text-coral" aria-hidden="true" />
-              <span>Try a sample:</span>
-            </span>
-            {SAMPLES[projectType].map((sample) => (
-              <button
-                key={sample.id}
-                type="button"
-                onClick={() => {
-                  if (requestRef.current) {
-                    void RM.typeInto(requestRef.current, sample.text, { cps: 110 });
-                  }
-                }}
-                className="rounded-full border border-forest/20 bg-cream px-3 py-1 text-xs font-medium text-forestDeep hover:border-forest hover:bg-forest/5 transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer"
-              >
-                {sample.label}
-              </button>
-            ))}
-          </div>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={projectType}
+              initial={prefersReduced ? false : { opacity: 0, y: 5 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReduced ? { opacity: 1 } : { opacity: 0, y: -5 }}
+              transition={{
+                duration: prefersReduced ? 0 : 0.3,
+                ease: SMOOTH_EASE,
+              }}
+              className="mt-4 flex flex-wrap items-center gap-2"
+            >
+              <span className="mr-1 inline-flex items-center gap-1 text-xs font-medium text-forestDeep/70">
+                <Sparkles className="h-3.5 w-3.5 text-coral" aria-hidden="true" />
+                <span>Try a sample:</span>
+              </span>
+              {SAMPLES[projectType].map((sample) => (
+                <button
+                  key={sample.id}
+                  type="button"
+                  onClick={() => {
+                    if (requestRef.current) {
+                      void RM.typeInto(requestRef.current, sample.text, { cps: 110 });
+                    }
+                  }}
+                  className="cursor-pointer rounded-full border border-forest/20 bg-cream px-3 py-1 text-xs font-medium text-forestDeep transition-colors hover:border-forest hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-forest"
+                >
+                  {sample.label}
+                </button>
+              ))}
+            </motion.div>
+          </AnimatePresence>
 
           {/* Footer CTA */}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-forest/15 pt-5">

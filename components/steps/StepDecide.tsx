@@ -481,9 +481,14 @@ export function StepDecide() {
           {displayQuestion.origin === 'ai' && (
             <details className="group relative">
               <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full border border-forest/20 bg-forest/5 px-2.5 py-1 text-[11px] font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-                <Sparkles className="h-3 w-3" aria-hidden="true" />AI-suggested
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                {displayQuestion.source === 'fallback' ? 'Offline suggestion' : 'AI-suggested'}
               </summary>
-              <span className="absolute right-0 top-full z-30 mt-2 w-64 rounded-xl border border-forest/15 bg-cream p-3 text-xs font-normal leading-relaxed text-forestDeep shadow-lg">Written by an AI from your own words. Effects are general. Your freelancer confirms them.</span>
+              <span className="absolute right-0 top-full z-30 mt-2 w-64 rounded-xl border border-forest/15 bg-cream p-3 text-xs font-normal leading-relaxed text-forestDeep shadow-lg">
+                {displayQuestion.source === 'fallback'
+                  ? 'A rules-based suggestion based on details that are missing or unclear in your request.'
+                  : 'Written by an AI from your own words. Effects are general. Your freelancer confirms them.'}
+              </span>
             </details>
           )}
         </div>
@@ -495,7 +500,11 @@ export function StepDecide() {
         <p className="font-hand text-xl text-coralText mb-6">
           Why it matters: {displayQuestion.whyItMatters}
         </p>
-        {displayQuestion.basis && (
+        {displayQuestion.basis?.kind === 'missing-topic' ? (
+          <p className="mb-6 rounded-xl border-l-4 border-gold bg-gold/10 px-4 py-3 text-sm text-forestDeep">
+            This topic is not mentioned in your request yet.
+          </p>
+        ) : displayQuestion.basis?.quote ? (
           <div className="relative mb-6">
             <button type="button" aria-expanded={showReceiptContext} onMouseEnter={() => setShowReceiptContext(true)} onMouseLeave={(event) => { if (!event.currentTarget.matches(':focus')) setShowReceiptContext(false); }} onFocus={() => setShowReceiptContext(true)} onBlur={() => setShowReceiptContext(false)} onClick={() => setShowReceiptContext((value) => !value)} className="w-full rounded-xl border-l-4 border-gold bg-gold/10 px-4 py-3 text-left text-sm text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
               Because you wrote: “{displayQuestion.basis.quote}”
@@ -511,7 +520,7 @@ export function StepDecide() {
               </div>
             )}
           </div>
-        )}
+        ) : null}
 
         {/* Suggested Banner */}
         {existingAnswer?.status === 'suggested' && (

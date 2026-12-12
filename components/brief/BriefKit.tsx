@@ -4,7 +4,7 @@
  * BriefKit: paper-note building blocks for the Brief step.
  *
  *  <BriefCard>   a sheet of paper with a strip of tape, a handwritten margin note,
- *                and a title that gets an ink underline. Cards "land" on the desk once
+ *                and a clean, undecorated title. Cards "land" on the desk once
  *                when the page opens (use `order` to stagger them). No hover or scroll
  *                effects, so the page stays calm.
  *  <BriefPoint>  one line inside a card with the same language as the Review step:
@@ -122,24 +122,6 @@ export function BriefCard({
         style={{ fontFamily: DISPLAY }}
       >
         {title}
-        <svg
-          aria-hidden
-          viewBox="0 0 200 10"
-          preserveAspectRatio="none"
-          className="absolute -bottom-2 left-0 h-2.5 w-full overflow-visible"
-        >
-          <motion.path
-            d="M2 6 C 40 1, 80 9, 120 4 S 180 3, 198 6"
-            fill="none"
-            stroke="#FF6F59"
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-            initial={{ pathLength: reduce ? 1 : 0 }}
-            animate={{ pathLength: 1 }}
-            transition={{ delay: delay + 0.45, duration: 0.7, ease: "easeInOut" }}
-          />
-        </svg>
       </h3>
 
       {note && (

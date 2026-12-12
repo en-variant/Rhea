@@ -37,10 +37,13 @@ export interface DecideUiState {
 }
 
 export type AiQuestionStatus = 'idle' | 'loading' | 'ready' | 'failed' | 'disabled';
+export type AiQuestionSource = 'ai' | 'fallback';
 export interface AiQuestionsState {
   status: AiQuestionStatus;
   questions: Question[];
   requestHash: string | null;
+  source?: AiQuestionSource | null;
+  message?: string | null;
 }
 
 interface RheaState {
@@ -85,7 +88,7 @@ interface RheaState {
   setAiConsent: (choice: 'accepted' | 'declined') => void;
   setAiEnabled: (enabled: boolean) => void;
   startAiQuestions: (requestHash: string, manual?: boolean) => boolean;
-  completeAiQuestions: (requestHash: string, status: AiQuestionStatus, questions?: Question[]) => void;
+  completeAiQuestions: (requestHash: string, status: AiQuestionStatus, questions?: Question[], source?: AiQuestionSource | null, message?: string | null) => void;
   cancelAiQuestions: (requestHash: string) => void;
   markAiQuestionOpened: (topicId: string) => void;
   setQuestionIndex: (index: number) => void;
@@ -225,8 +228,32 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     if (!base || !validRewordedText(question.text)) return state;
     return { rewordedQuestions: { ...state.rewordedQuestions, [itemId]: { ...base, text: question.text } } };
   }),
-  setAiConsent: (choice) => set({ aiConsent: choice, aiEnabled: choice === 'accepted' }),
-  setAiEnabled: (enabled) => set((state) => state.aiConsent !== 'accepted' && enabled ? state : { aiEnabled: enabled }),
+  setAiConsent: (choice) => set({
+    aiConsent: choice,
+    aiEnabled: choice === 'accepted',
+    aiQuestions: { status: 'idle', questions: [], requestHash: null, source: null, message: null },
+    aiRegeneratedHash: null,
+    openedAiQuestionIds: [],
+  }),
+  setAiEnabled: (enabled) => set((state) => {
+    if (state.aiConsent !== 'accepted' && enabled) return state;
+    if (state.aiEnabled === enabled) return state;
+    if (!enabled && state.aiQuestions.status === 'loading') {
+      return {
+        aiEnabled: false,
+        aiQuestions: { status: 'idle', questions: [], requestHash: null, source: null, message: null },
+        aiRegeneratedHash: null,
+      };
+    }
+    if (enabled && (state.aiQuestions.status === 'failed' || state.aiQuestions.status === 'disabled')) {
+      return {
+        aiEnabled: true,
+        aiQuestions: { status: 'idle', questions: [], requestHash: null, source: null, message: null },
+        aiRegeneratedHash: null,
+      };
+    }
+    return { aiEnabled: enabled };
+  }),
   startAiQuestions: (requestHash, manual = false) => {
     const state = get();
     if (!state.analysis || state.aiConsent !== 'accepted' || !state.aiEnabled) return false;
@@ -236,22 +263,37 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     if (!manual && sameHash && (state.aiQuestions.status === 'ready' || state.aiQuestions.status === 'disabled')) return false;
     if (!manual && sameHash && state.aiQuestions.status === 'failed') return false;
     set({
-      aiQuestions: { status: 'loading', questions: [], requestHash },
+      aiQuestions: { status: 'loading', questions: [], requestHash, source: null, message: null },
       openedAiQuestionIds: sameHash ? state.openedAiQuestionIds : [],
       ...(manual ? { aiRegeneratedHash: requestHash } : {}),
     });
     return true;
   },
-  completeAiQuestions: (requestHash, status, questions = []) => set((state) => {
+  completeAiQuestions: (requestHash, status, questions = [], source = 'ai', message = null) => set((state) => {
     if (state.aiQuestions.requestHash !== requestHash || state.aiQuestions.status !== 'loading') return state;
     const safeQuestions = status === 'ready' ? questions.filter((question) =>
       question.origin === 'ai' && question.itemId.startsWith('ai-') && question.options.length === 2
     ).slice(0, 5) : [];
     const finalStatus = status === 'ready' && safeQuestions.length < 3 ? 'failed' : status;
-    return { aiQuestions: { status: finalStatus, questions: finalStatus === 'ready' ? safeQuestions : [], requestHash } };
+    const finalMessage = finalStatus === 'failed' && status === 'ready'
+      ? 'The question service did not return enough usable suggestions. Please retry.'
+      : message;
+    return {
+      aiQuestions: {
+        status: finalStatus,
+        questions: finalStatus === 'ready' ? safeQuestions : [],
+        requestHash,
+        source: finalStatus === 'ready' ? source : null,
+        message: finalMessage,
+      },
+      ...(finalStatus !== 'ready' && state.aiRegeneratedHash === requestHash ? { aiRegeneratedHash: null } : {}),
+    };
   }),
   cancelAiQuestions: (requestHash) => set((state) => state.aiQuestions.requestHash !== requestHash || state.aiQuestions.status !== 'loading'
-    ? state : { aiQuestions: { status: 'idle', questions: [], requestHash } }),
+    ? state : {
+        aiQuestions: { status: 'idle', questions: [], requestHash: null, source: null, message: null },
+        ...(state.aiRegeneratedHash === requestHash ? { aiRegeneratedHash: null } : {}),
+      }),
   markAiQuestionOpened: (topicId) => set((state) => state.openedAiQuestionIds.includes(topicId)
     ? state : { openedAiQuestionIds: [...state.openedAiQuestionIds, topicId] }),
   setQuestionIndex: (questionIndex) => set((state) => { const count = state.analysis?.items.filter((i) => i.label !== 'confirmed').length ?? 0; return !canEdit(state) || !Number.isInteger(questionIndex) || questionIndex < 0 || questionIndex >= count ? state : { questionIndex }; }),
@@ -461,6 +503,8 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
       status: state.aiQuestions.status === 'loading' || (state.aiQuestions.status === 'ready' && state.aiQuestions.questions.length < 3) ? 'failed' : state.aiQuestions.status,
       requestHash: state.aiQuestions.requestHash,
       questions: state.aiQuestions.status === 'ready' && state.aiQuestions.questions.length >= 3 ? state.aiQuestions.questions.slice(0, 5) : [],
+      source: state.aiQuestions.status === 'ready' ? state.aiQuestions.source ?? 'ai' : null,
+      message: state.aiQuestions.message ?? null,
     },
     ui: {
       stageWidthPercent: state.ui.stageWidthPercent,

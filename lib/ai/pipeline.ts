@@ -1,4 +1,4 @@
-import { AiClientError, aiConfigured, chatJson } from './client';
+import { AiClientError, aiConfigured, aiModel, chatJson } from './client';
 import { reviewQuestions } from './critic';
 import { QUESTION_SYSTEM_PROMPT, questionUserPrompt, retryUserPrompt } from './prompts';
 import { AiGenerationSchema, type AiQuestion } from './schemas';
@@ -27,13 +27,13 @@ export async function generateAiQuestions(input: {
   existingTopics: Array<{ id: string; topic: string; question: string }>;
 }): Promise<AiPipelineResult> {
   const startedAt = Date.now();
-  const model = process.env.AI_MODEL?.trim() || null;
+  const model = aiModel();
   const debug: AiPipelineResult['debug'] = { raw: [], validation: [], critic: [] };
   const empty = (status: AiFeatureStatus, dropped: DroppedQuestion[] = []): AiPipelineResult => ({
     status, questions: [], dropped, meta: { model, ms: Date.now() - startedAt, critic: 'skipped' }, debug,
   });
-  if (!aiConfigured()) return empty('disabled');
   if (!supportedLanguage(input.request)) return empty('unsupported_language');
+  if (!aiConfigured()) return empty('disabled');
 
   const user = questionUserPrompt(input);
   let questions: AiQuestion[] = [];
@@ -75,7 +75,7 @@ export async function generateAiQuestions(input: {
     } catch (error) {
       if (error instanceof AiClientError && error.code === 'disabled') return empty('disabled');
       const reason = error instanceof AiClientError ? error.code : 'provider_error';
-      return { ...empty('failed'), dropped: [{ index: -1, stage: 'generate', reason }] };
+      return { ...empty('failed'), dropped: [{ index: -1, stage: 'generate', reason: error instanceof Error ? `${reason}: ${error.message}` : reason }] };
     }
   }
 

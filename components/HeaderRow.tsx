@@ -3,7 +3,7 @@
 /**
  * HeaderRow: a three-slot layout for AppHeader that cannot overlap by construction.
  *
- *   [ logo (never shrinks) ] [ step path (shrinks, scrolls sideways if needed) ] [ actions (never shrink) ]
+ *   [ logo (never shrinks) ] [ step path (shrinks, scrolls sideways if needed) ] [ menu trigger ]
  *
  * Why the old row collided: the logo could shrink (min-w-0, no shrink-0) while the step path and
  * 5-6 action buttons kept their full width inside a 1200px container with md:flex-nowrap, so the
@@ -13,8 +13,7 @@
  * Keep your existing <header> (sticky, background, z-index). Put this row inside it in place of the
  * old flex container.
  *
- * Tip for `actions`: hide the text labels below xl so they fit, e.g.
- *   <button><Icon /><span className="hidden xl:inline">Create account</span></button>
+ * Keep account and page actions inside one compact menu trigger.
  */
 
 import type { ReactNode } from "react";
@@ -23,7 +22,7 @@ type HeaderRowProps = {
   logo: ReactNode;
   /** Your <ProgressPath />. */
   progress?: ReactNode;
-  /** Guest, Sign in, Options, New, Sign out and so on. */
+  /** AppHeader's compact account and page-actions menu. */
   actions?: ReactNode;
   className?: string;
 };
