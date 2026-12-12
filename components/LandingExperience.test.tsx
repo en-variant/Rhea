@@ -5,6 +5,32 @@ import '@testing-library/jest-dom/vitest';
 import { LandingExperience } from './LandingExperience';
 import type { AuthUser } from '@/lib/auth';
 
+vi.mock('@/lib/rhea-motion', () => ({
+  default: {
+    rocket: vi.fn(async (_button: HTMLElement, options?: { onLaunch?: () => void }) => {
+      options?.onLaunch?.();
+    }),
+    flipSwap: vi.fn(async (_element: HTMLElement, mutate: () => void | Promise<void>) => {
+      await mutate();
+    }),
+    flipApart: vi.fn(async (_element: HTMLElement, mutate: () => void | Promise<void>) => {
+      await mutate();
+    }),
+    typeInto: vi.fn(async () => undefined),
+    morph: vi.fn((_trigger: HTMLElement, card: HTMLElement, options?: { backdrop?: HTMLElement }) => ({
+      async open() {
+        card.hidden = false;
+        if (options?.backdrop) options.backdrop.hidden = false;
+      },
+      async close() {
+        card.hidden = true;
+        if (options?.backdrop) options.backdrop.hidden = true;
+      },
+    })),
+    commit: vi.fn(async (mutate: () => void) => mutate()),
+  },
+}));
+
 function renderLanding(onSuccess: (user: AuthUser) => void = () => undefined) {
   return render(<LandingExperience onSuccess={onSuccess} />);
 }
@@ -146,6 +172,7 @@ describe('LandingExperience', () => {
 
     expect(screen.getByRole('heading', { name: 'Two sides. One shared understanding.' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
     expect(screen.getByText('How many pages should the website have?')).toBeInTheDocument();
@@ -159,6 +186,7 @@ describe('LandingExperience', () => {
     if (!clientCard) throw new Error('Expected the Client role card to render.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Close client sign in' })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Close client sign in' }));
 
     await waitFor(() => expect(clientCard.style.getPropertyValue('--reveal-opacity')).toBe('1'));
@@ -175,9 +203,11 @@ describe('LandingExperience', () => {
       const isFreelancer = attempt % 2 === 1;
       const trigger = isFreelancer ? freelancer : client;
       fireEvent.click(trigger);
-      expect(screen.getByRole('heading', {
-        name: isFreelancer ? 'Freelancer workspace is launching soon' : 'Client sign in',
-      })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByRole('heading', {
+          name: isFreelancer ? 'Freelancer workspace is launching soon' : 'Client sign in',
+        })).toBeInTheDocument();
+      });
       expect(document.body.querySelector('dialog')).toBeInTheDocument();
       fireEvent.click(
         screen.getByRole('button', {
@@ -196,12 +226,14 @@ describe('LandingExperience', () => {
     renderLanding();
     const client = screen.getByRole('button', { name: 'Choose Client' });
     fireEvent.click(client);
+    await waitFor(() => expect(document.body.querySelector('dialog')).not.toBeNull());
     const dialog = document.body.querySelector('dialog');
     if (!dialog) throw new Error('Expected the portaled role dialog to render.');
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     fireEvent.click(client);
+    await waitFor(() => expect(document.body.querySelector('dialog')).not.toBeNull());
     fireEvent.click(document.body.querySelector('dialog')!);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
@@ -246,11 +278,12 @@ describe('LandingExperience', () => {
     expect(clientCard.style.getPropertyValue('--reveal-opacity')).toBe('1');
   });
 
-  it('keeps the role pop-up open when the landing experience rerenders', () => {
+  it('keeps the role pop-up open when the landing experience rerenders', async () => {
     const onSuccess = () => undefined;
     const { container, rerender } = renderLanding(onSuccess);
 
     fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
     const main = container.querySelector('main');
     if (!main) throw new Error('Expected the landing page to render.');
     fireEvent.pointerMove(main, { pointerType: 'mouse', clientX: 120, clientY: 100 });
@@ -265,9 +298,11 @@ describe('LandingExperience', () => {
     render(<LandingExperience onSuccess={() => undefined} onDemo={onDemo} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Choose Freelancer' }));
-    expect(screen.getByRole('heading', {
-      name: 'Freelancer workspace is launching soon',
-    })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('heading', {
+        name: 'Freelancer workspace is launching soon',
+      })).toBeInTheDocument();
+    });
     const notice = screen.getByRole('dialog');
     expect(notice).toHaveClass('max-w-xl');
     expect(notice.querySelector('[data-freelancer-reveal]')).toHaveAttribute('aria-hidden', 'true');
@@ -278,6 +313,68 @@ describe('LandingExperience', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Try the demo' }));
     expect(onDemo).toHaveBeenCalledOnce();
+  });
+
+  it('ripples from the pointer position and the center on keyboard activation', async () => {
+    const { container } = renderLanding();
+    const card = container.querySelector<HTMLElement>('[data-role="client"]');
+    if (!card) throw new Error('Expected the Client role card to render.');
+    vi.spyOn(card, 'getBoundingClientRect').mockReturnValue({
+      left: 10,
+      top: 20,
+      width: 100,
+      height: 80,
+      right: 110,
+      bottom: 100,
+      x: 10,
+      y: 20,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    fireEvent.pointerDown(card, {
+      pointerType: 'touch',
+      button: 0,
+      clientX: 35,
+      clientY: 45,
+    });
+    fireEvent.pointerDown(card, {
+      pointerType: 'pen',
+      button: 0,
+      clientX: 60,
+      clientY: 60,
+    });
+    let ripples = card.querySelectorAll('[data-role-ripple]');
+    expect(ripples).toHaveLength(2);
+    expect(ripples[0]).toHaveStyle({
+      '--ripple-x': '25px',
+      '--ripple-y': '25px',
+    });
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Choose Client' }), {
+      key: 'Enter',
+    });
+    ripples = card.querySelectorAll('[data-role-ripple]');
+    expect(ripples).toHaveLength(3);
+    expect(ripples[2]).toHaveStyle({
+      '--ripple-x': '50px',
+      '--ripple-y': '40px',
+    });
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Choose Client' }), {
+      key: ' ',
+    });
+    expect(card.querySelectorAll('[data-role-ripple]')).toHaveLength(4);
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Sign in' }), {
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 1,
+      clientY: 1,
+    });
+    expect(card.querySelectorAll('[data-role-ripple]')).toHaveLength(4);
+
+    fireEvent(ripples[0], new Event('animationend', { bubbles: true }));
+    await waitFor(() => expect(card.querySelectorAll('[data-role-ripple]')).toHaveLength(3));
   });
 
   it('updates the live receipt when a chapter receives keyboard focus', async () => {

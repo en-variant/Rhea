@@ -19,6 +19,7 @@ import { AuthScreen } from '@/components/AuthScreen';
 import { ChooseYourSide, type SideRole } from '@/components/ChooseYourSide';
 import { RheaThreadSlider } from '@/components/RheaThreadSlider';
 import type { AuthUser } from '@/lib/auth';
+import RM from '@/lib/rhea-motion';
 
 type Role = SideRole;
 type DialogStatus = 'closed' | 'opening' | 'open' | 'closing';
@@ -65,8 +66,12 @@ export function LandingExperience({
   const [modalRole, setModalRole] = useState<Role | null>(null);
   const [dialogKind, setDialogKind] = useState<DialogKind>('signIn');
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogWindowRef = useRef<HTMLDivElement>(null);
+  const dialogBackdropRef = useRef<HTMLDivElement>(null);
+  const dialogMorphRef = useRef<ReturnType<typeof RM.morph> | null>(null);
   const roleTriggerRef = useRef<HTMLButtonElement>(null);
-  const modalTimeoutRef = useRef<number | null>(null);
+  const pendingCloseRef = useRef(false);
+  const openingCompleteRef = useRef(false);
   const bodyLockRef = useRef<{
     overflow: string;
     paddingRight: string;
@@ -337,22 +342,54 @@ export function LandingExperience({
   }, [modalStatus]);
 
   useEffect(() => {
-    if (modalStatus === 'closed' || modalStatus === 'open') return;
-    const delay = modalStatus === 'opening' ? 320 : 220;
-    modalTimeoutRef.current = window.setTimeout(() => {
-      modalTimeoutRef.current = null;
-      if (modalStatus === 'opening') {
+    if (modalStatus === 'opening') {
+      const trigger = roleTriggerRef.current;
+      const card = dialogWindowRef.current;
+      const backdrop = dialogBackdropRef.current;
+      if (!trigger || !card) {
+        openingCompleteRef.current = true;
+        if (backdrop) {
+          backdrop.hidden = false;
+          backdrop.style.opacity = '1';
+        }
         setModalStatus('open');
-      } else {
-        setModalRole(null);
-        setModalStatus('closed');
+        return;
       }
-    }, delay);
+
+      const morph = RM.morph(
+        trigger,
+        card,
+        backdrop ? { backdrop } : undefined,
+      );
+      dialogMorphRef.current = morph;
+      openingCompleteRef.current = false;
+      let active = true;
+      void morph.open().then(() => {
+        if (!active) return;
+        openingCompleteRef.current = true;
+        if (pendingCloseRef.current) {
+          pendingCloseRef.current = false;
+          setModalStatus('closing');
+        } else {
+          setModalStatus('open');
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    if (modalStatus !== 'closing') return;
+    const morph = dialogMorphRef.current;
+    let active = true;
+    void (morph ? morph.close() : Promise.resolve()).then(() => {
+      if (!active) return;
+      dialogMorphRef.current = null;
+      setModalRole(null);
+      setModalStatus('closed');
+    });
     return () => {
-      if (modalTimeoutRef.current !== null) {
-        window.clearTimeout(modalTimeoutRef.current);
-        modalTimeoutRef.current = null;
-      }
+      active = false;
     };
   }, [modalStatus]);
 
@@ -365,10 +402,6 @@ export function LandingExperience({
   useEffect(() => {
     if (previousPathnameRef.current === pathname) return;
     previousPathnameRef.current = pathname;
-    if (modalTimeoutRef.current !== null) {
-      window.clearTimeout(modalTimeoutRef.current);
-      modalTimeoutRef.current = null;
-    }
     roleTriggerRef.current = null;
     setModalRole(null);
     setDialogKind('signIn');
@@ -376,9 +409,6 @@ export function LandingExperience({
   }, [pathname]);
 
   useEffect(() => () => {
-    if (modalTimeoutRef.current !== null) {
-      window.clearTimeout(modalTimeoutRef.current);
-    }
     const previousLock = bodyLockRef.current;
     if (previousLock) {
       document.body.style.overflow = previousLock.overflow;
@@ -389,6 +419,7 @@ export function LandingExperience({
   }, []);
 
   function chooseRole(role: Role, trigger: HTMLButtonElement) {
+    pendingCloseRef.current = false;
     setSelectedRole(role);
     roleTriggerRef.current = trigger;
     setModalRole(role);
@@ -397,12 +428,19 @@ export function LandingExperience({
   }
 
   function closeDialog() {
-    if (modalStatus !== 'closed' && modalStatus !== 'closing') {
+    if (modalStatus === 'opening') {
+      if (openingCompleteRef.current) {
+        setModalStatus('closing');
+      } else {
+        pendingCloseRef.current = true;
+      }
+    } else if (modalStatus === 'open') {
       setModalStatus('closing');
     }
   }
 
   function openSignIn(trigger: HTMLButtonElement) {
+    pendingCloseRef.current = false;
     setSelectedRole('client');
     roleTriggerRef.current = trigger;
     setModalRole('client');
@@ -537,7 +575,7 @@ export function LandingExperience({
             ref={dialogRef}
             aria-labelledby="landing-dialog-title"
             data-state={modalStatus}
-            className={`landing-dialog m-auto max-h-[92dvh] w-[calc(100%-1rem)] overflow-hidden rounded-3xl border-0 bg-transparent p-0 text-forestDeep ${dialogKind === 'launchingSoon' ? 'max-w-xl' : 'max-w-5xl'}`}
+            className={`landing-dialog inset-0 m-auto h-fit max-h-[92dvh] w-[calc(100%-1rem)] overflow-hidden rounded-3xl border-0 bg-transparent p-0 text-forestDeep ${dialogKind === 'launchingSoon' ? 'max-w-xl' : 'max-w-5xl'}`}
             onCancel={(event) => {
               event.preventDefault();
               closeDialog();
@@ -552,7 +590,17 @@ export function LandingExperience({
               if (event.target === event.currentTarget) closeDialog();
             }}
           >
-            <div className="landing-dialog__window relative flex max-h-[92dvh] flex-col overflow-hidden rounded-3xl bg-cream shadow-2xl">
+            <div
+              ref={dialogBackdropRef}
+              className="landing-dialog__backdrop"
+              aria-hidden="true"
+              hidden
+              onClick={closeDialog}
+            />
+            <div
+              ref={dialogWindowRef}
+              className="landing-dialog__window relative flex max-h-[92dvh] flex-col overflow-hidden rounded-3xl bg-cream shadow-2xl"
+            >
               <h2
                 id="landing-dialog-title"
                 className="sr-only"

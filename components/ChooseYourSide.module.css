@@ -297,6 +297,7 @@
   height: clamp(16rem, 31vh, 20rem);
   border: 1px solid rgb(20 57 44 / 22%);
   border-radius: 22px;
+  --ripple-color: #17392b;
   opacity: var(--reveal-opacity, 0);
   pointer-events: var(--card-pointer-events, none);
   transform: perspective(1000px) translateY(var(--reveal-y, 60px))
@@ -320,6 +321,7 @@
 
 .cardFace {
   position: absolute;
+  z-index: 1;
   inset: 0;
   display: flex;
   flex-direction: column;
@@ -327,6 +329,50 @@
   padding: clamp(1.15rem, 3vw, 1.75rem);
   border-radius: inherit;
   transition: transform 220ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.rippleLayer {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.ripple {
+  position: absolute;
+  top: var(--ripple-y);
+  left: var(--ripple-x);
+  width: var(--ripple-size);
+  height: var(--ripple-size);
+  border-radius: 50%;
+  background: var(--ripple-color, #17392b);
+  opacity: 0.28;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0);
+  animation: roleCardRipple 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes roleCardRipple {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes roleCardRippleFlash {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ripple {
+    opacity: 0.28;
+    transform: translate(-50%, -50%) scale(1);
+    animation: roleCardRippleFlash 150ms ease-out forwards;
+  }
 }
 
 .card:focus-within, .card[data-role-selected="true"] {

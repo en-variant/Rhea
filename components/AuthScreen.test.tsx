@@ -3,6 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { AuthScreen } from './AuthScreen';
+
+vi.mock('@/lib/rhea-motion', () => ({
+  default: {
+    flipSwap: vi.fn(async (_element: HTMLElement, mutate: () => void | Promise<void>) => {
+      await mutate();
+    }),
+    commit: vi.fn(async (mutate: () => void) => mutate()),
+  },
+}));
 import {
   continueAsGuest,
   loginWithCredentials,

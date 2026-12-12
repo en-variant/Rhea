@@ -5,6 +5,7 @@ import { InteractiveEffects } from '@/components/InteractiveEffects';
 import IntroOverlayHost from '@/components/intro/IntroOverlayHost';
 import { TransitionProvider } from '@/components/TransitionProvider';
 import './globals.css';
+import '../lib/rhea-motion.css';
 
 const fraunces = Fraunces({
   subsets: ['latin'],

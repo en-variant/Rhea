@@ -20,6 +20,7 @@ import {
   registerAccount,
 } from '@/lib/auth-client';
 import { AUTH_NOTES, ERROR_STATES, pickCopy } from '@/lib/copy';
+import RM from '@/lib/rhea-motion';
 
 interface AuthScreenProps {
   onSuccess: (user: AuthUser) => void;
@@ -35,6 +36,8 @@ export function AuthScreen({
   accountsAvailable = true,
 }: AuthScreenProps) {
   const prefersReduced = useReducedMotion();
+  const authCardRef = useRef<HTMLElement>(null);
+  const modeTransitionRef = useRef(false);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -49,6 +52,28 @@ export function AuthScreen({
   const submissionStarted = useRef(false);
 
   const isUnavailable = !accountsAvailable || accountsDisabled;
+
+  function changeMode(nextMode: 'login' | 'register') {
+    if (nextMode === mode || modeTransitionRef.current) return;
+    const card = authCardRef.current;
+    if (!card) {
+      setMode(nextMode);
+      setError(null);
+      return;
+    }
+
+    modeTransitionRef.current = true;
+    const mutate = () =>
+      RM.commit(() => {
+        setMode(nextMode);
+        setError(null);
+      });
+    void RM.flipSwap(card, mutate, {
+      dir: nextMode === 'register' ? 1 : -1,
+    }).finally(() => {
+      modeTransitionRef.current = false;
+    });
+  }
 
   async function runAuthAction(
     action: () => Promise<AuthUser>,
@@ -121,7 +146,10 @@ export function AuthScreen({
   }
 
   return (
-    <section className={embedded ? 'relative z-10 mx-auto w-full max-w-4xl px-3 py-10 sm:px-6' : 'relative z-10 mx-auto flex w-full max-w-4xl flex-1 items-center justify-center px-4 py-10'}>
+    <section
+      ref={authCardRef}
+      className={embedded ? 'relative z-10 mx-auto w-full max-w-4xl px-3 py-10 sm:px-6' : 'relative z-10 mx-auto flex w-full max-w-4xl flex-1 items-center justify-center px-4 py-10'}
+    >
       <motion.div
         initial={prefersReduced ? false : { opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
@@ -169,10 +197,7 @@ export function AuthScreen({
               <button
                 type="button"
                 aria-pressed={mode === 'login'}
-                onClick={() => {
-                  setMode('login');
-                  setError(null);
-                }}
+                onClick={() => changeMode('login')}
                 className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
                   mode === 'login'
                     ? 'bg-forest text-cream'
@@ -184,10 +209,7 @@ export function AuthScreen({
               <button
                 type="button"
                 aria-pressed={mode === 'register'}
-                onClick={() => {
-                  setMode('register');
-                  setError(null);
-                }}
+                onClick={() => changeMode('register')}
                 className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer ${
                   mode === 'register'
                     ? 'bg-forest text-cream'
