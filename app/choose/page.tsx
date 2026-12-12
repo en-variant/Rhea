@@ -56,18 +56,10 @@ export default function ChoosePage() {
         setAccountsAvailable(data.accountsAvailable);
       }
       if (data.user?.role === 'freelancer') {
-        const logoutResponse = await fetch('/api/auth/logout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: '{}',
-        });
-        if (!logoutResponse.ok) {
-          throw new Error('Unable to clear the old freelancer session.');
-        }
-        setUser(null);
+        setUser(data.user);
         setAuthChecked(true);
         setSessionReady(true);
-        router.replace('/choose?freelancer=launching-soon');
+        router.replace('/workspace');
         return;
       }
       setUser(data.user ?? null);

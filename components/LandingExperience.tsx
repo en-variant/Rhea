@@ -7,22 +7,18 @@ import {
   useRef,
   useState,
   type MouseEvent,
+  type RefObject,
 } from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
-import { ArrowRight, X } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { createPortal } from 'react-dom';
 import { getLandingRevealProps } from '@/components/anim/LandingReveal';
-import { AuthScreen } from '@/components/AuthScreen';
+import { AuthModal, type AuthModalHandle } from '@/components/auth/AuthModal';
 import { ChooseYourSide, type SideRole } from '@/components/ChooseYourSide';
 import { RheaThreadSlider } from '@/components/RheaThreadSlider';
 import type { AuthUser } from '@/lib/auth';
 
 type Role = SideRole;
-type DialogStatus = 'closed' | 'opening' | 'open' | 'closing';
-type DialogKind = 'signIn' | 'launchingSoon';
 
 const ROLE_QUESTIONS: Record<Role, { intro: string; questions: { text: string; note: string }[] }> = {
   client: {
@@ -58,22 +54,12 @@ export function LandingExperience({
   entering = false,
   demoLoading = false,
   demoError = null,
-  accountsAvailable = true,
 }: LandingExperienceProps) {
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
-  const [modalStatus, setModalStatus] = useState<DialogStatus>('closed');
-  const [modalRole, setModalRole] = useState<Role | null>(null);
-  const [dialogKind, setDialogKind] = useState<DialogKind>('signIn');
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const roleTriggerRef = useRef<HTMLButtonElement>(null);
-  const modalTimeoutRef = useRef<number | null>(null);
-  const bodyLockRef = useRef<{
-    overflow: string;
-    paddingRight: string;
-    scrollY: number;
-  } | null>(null);
-  const pathname = usePathname();
-  const previousPathnameRef = useRef(pathname);
+  const authModalRef = useRef<AuthModalHandle>(null);
+  const [freelancerNoticeOpen, setFreelancerNoticeOpen] = useState(false);
+  const freelancerTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const continueToClientRef = useRef(false);
   const introScrollTargetRef = useRef<string | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const reducedMotion = prefersReducedMotion ?? false;
@@ -86,16 +72,22 @@ export function LandingExperience({
     restDelta: 0.001,
   });
 
+  useLayoutEffect(() => {
+    if (freelancerNoticeOpen || !continueToClientRef.current) return;
+    continueToClientRef.current = false;
+    authModalRef.current?.open(freelancerTriggerRef.current);
+  }, [freelancerNoticeOpen]);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('freelancer') !== 'launching-soon') return;
+
     const frame = window.requestAnimationFrame(() => {
       setSelectedRole('freelancer');
-      setModalRole('freelancer');
-      setDialogKind('launchingSoon');
-      setModalStatus('opening');
+      setFreelancerNoticeOpen(true);
       window.history.replaceState(window.history.state, '', '/choose');
     });
+
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
@@ -297,128 +289,31 @@ export function LandingExperience({
     return () => window.removeEventListener('rhea:intro-complete', onIntroComplete);
   }, [reducedMotion]);
 
-  useLayoutEffect(() => {
-    const element = dialogRef.current;
-    if (modalStatus === 'closed') {
-      if (element?.open) element.close();
-      const previousLock = bodyLockRef.current;
-      if (previousLock) {
-        document.body.style.overflow = previousLock.overflow;
-        document.body.style.paddingRight = previousLock.paddingRight;
-        if (window.scrollY !== previousLock.scrollY) {
-          window.scrollTo(0, previousLock.scrollY);
-        }
-        bodyLockRef.current = null;
-      }
-      if (roleTriggerRef.current?.isConnected) {
-        roleTriggerRef.current.focus({ preventScroll: true });
-      }
-      roleTriggerRef.current = null;
+  function chooseRole(role: Role, trigger: HTMLButtonElement) {
+    if (role === 'freelancer') {
+      freelancerTriggerRef.current = trigger;
+      setSelectedRole('freelancer');
+      setFreelancerNoticeOpen(true);
       return;
     }
-    if (!element) return;
 
-    if (!bodyLockRef.current) {
-      bodyLockRef.current = {
-        overflow: document.body.style.overflow,
-        paddingRight: document.body.style.paddingRight,
-        scrollY: window.scrollY,
-      };
-      const scrollbarWidth = Math.max(
-        0,
-        window.innerWidth - document.documentElement.clientWidth,
-      );
-      document.body.style.overflow = 'hidden';
-      if (scrollbarWidth) {
-        document.body.style.paddingRight = `${scrollbarWidth}px`;
-      }
-    }
-    if (!element.open) element.showModal();
-  }, [modalStatus]);
-
-  useEffect(() => {
-    if (modalStatus === 'closed' || modalStatus === 'open') return;
-    const delay = modalStatus === 'opening' ? 320 : 220;
-    modalTimeoutRef.current = window.setTimeout(() => {
-      modalTimeoutRef.current = null;
-      if (modalStatus === 'opening') {
-        setModalStatus('open');
-      } else {
-        setModalRole(null);
-        setModalStatus('closed');
-      }
-    }, delay);
-    return () => {
-      if (modalTimeoutRef.current !== null) {
-        window.clearTimeout(modalTimeoutRef.current);
-        modalTimeoutRef.current = null;
-      }
-    };
-  }, [modalStatus]);
-
-  useEffect(() => {
-    if (modalStatus === 'opening' || modalStatus === 'closing') {
-      window.dispatchEvent(new Event('rhea:interactive-reset'));
-    }
-  }, [modalStatus]);
-
-  useEffect(() => {
-    if (previousPathnameRef.current === pathname) return;
-    previousPathnameRef.current = pathname;
-    if (modalTimeoutRef.current !== null) {
-      window.clearTimeout(modalTimeoutRef.current);
-      modalTimeoutRef.current = null;
-    }
-    roleTriggerRef.current = null;
-    setModalRole(null);
-    setDialogKind('signIn');
-    setModalStatus('closed');
-  }, [pathname]);
-
-  useEffect(() => () => {
-    if (modalTimeoutRef.current !== null) {
-      window.clearTimeout(modalTimeoutRef.current);
-    }
-    const previousLock = bodyLockRef.current;
-    if (previousLock) {
-      document.body.style.overflow = previousLock.overflow;
-      document.body.style.paddingRight = previousLock.paddingRight;
-      bodyLockRef.current = null;
-    }
-    if (dialogRef.current?.open) dialogRef.current.close();
-  }, []);
-
-  function chooseRole(role: Role, trigger: HTMLButtonElement) {
-    setSelectedRole(role);
-    roleTriggerRef.current = trigger;
-    setModalRole(role);
-    setDialogKind(role === 'freelancer' ? 'launchingSoon' : 'signIn');
-    setModalStatus('opening');
-  }
-
-  function closeDialog() {
-    if (modalStatus !== 'closed' && modalStatus !== 'closing') {
-      setModalStatus('closing');
-    }
+    setSelectedRole('client');
+    authModalRef.current?.open(trigger);
   }
 
   function openSignIn(trigger: HTMLButtonElement) {
-    setSelectedRole('client');
-    roleTriggerRef.current = trigger;
-    setModalRole('client');
-    setDialogKind('signIn');
-    setModalStatus('opening');
+    authModalRef.current?.open(trigger);
   }
 
-  function continueAsClient() {
+  function continueToClient() {
+    continueToClientRef.current = true;
     setSelectedRole('client');
-    setModalRole('client');
-    setDialogKind('signIn');
-    setModalStatus('open');
+    setFreelancerNoticeOpen(false);
   }
 
   const roleContent = selectedRole ? ROLE_QUESTIONS[selectedRole] : null;
   return (
+    <>
     <main
       ref={mainRef}
       className="relative isolate overflow-x-clip"
@@ -450,7 +345,7 @@ export function LandingExperience({
         selectedRole={selectedRole}
         onChooseRole={chooseRole}
         onOpenSignIn={openSignIn}
-        modalOpen={modalStatus !== 'closed'}
+        modalOpen={false}
         onDemo={onDemo ?? (() => undefined)}
         entering={entering}
         demoLoading={demoLoading}
@@ -531,105 +426,152 @@ export function LandingExperience({
         </motion.div>
       </footer>
 
-      {modalStatus !== 'closed' && typeof document !== 'undefined' &&
-        createPortal(
-          <dialog
-            ref={dialogRef}
-            aria-labelledby="landing-dialog-title"
-            data-state={modalStatus}
-            className={`landing-dialog m-auto max-h-[92dvh] w-[calc(100%-1rem)] overflow-hidden rounded-3xl border-0 bg-transparent p-0 text-forestDeep ${dialogKind === 'launchingSoon' ? 'max-w-xl' : 'max-w-5xl'}`}
-            onCancel={(event) => {
-              event.preventDefault();
-              closeDialog();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                closeDialog();
-              }
-            }}
-            onClick={(event) => {
-              if (event.target === event.currentTarget) closeDialog();
-            }}
-          >
-            <div className="landing-dialog__window relative flex max-h-[92dvh] flex-col overflow-hidden rounded-3xl bg-cream shadow-2xl">
-              <h2
-                id="landing-dialog-title"
-                className="sr-only"
-              >
-                {dialogKind === 'launchingSoon'
-                  ? 'Freelancer workspace is launching soon'
-                  : 'Client sign in'}
-              </h2>
-              <div className="landing-dialog__chrome z-20 flex shrink-0 items-center justify-between gap-4 border-b border-forest/15 bg-cream/95 px-5 py-3">
-                <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true" className="flex gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-coral" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-gold" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-forest" />
-                  </span>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/70">
-                    Rhea / {dialogKind === 'launchingSoon' ? 'Freelancer workspace' : 'Client workspace'}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  autoFocus
-                  aria-label={dialogKind === 'launchingSoon' ? 'Close freelancer launch notice' : 'Close client sign in'}
-                  onClick={closeDialog}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-forest/20 bg-cream text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                {dialogKind === 'launchingSoon' ? (
-                  <div className="mx-auto flex flex-col items-center justify-center gap-3 px-5 py-6 text-center sm:px-8 sm:py-8">
-                    <svg aria-hidden="true" data-freelancer-reveal="" className="h-[76px] w-[120px] shrink-0" viewBox="0 0 120 76" fill="none">
-                      <rect x="8" y="12" width="104" height="56" rx="12" className="fill-forest/5" />
-                      <g className="freelancer-reveal__sheet">
-                        <rect x="36" y="8" width="48" height="52" rx="6" className="fill-creamSoft stroke-forest/40" strokeWidth="1.4" transform="rotate(9 60 34)" />
-                        <rect x="31" y="10" width="48" height="56" rx="6" className="fill-cream stroke-forest" strokeWidth="1.5" />
-                        <path d="M39 10V66" className="stroke-coral/55" strokeWidth="1" />
-                        <path d="M45 23H66" className="stroke-forest" strokeWidth="2" strokeLinecap="round" />
-                        <path d="M45 32H70M45 40H64M45 48H58" className="freelancer-reveal__ink stroke-forest/55" pathLength="1" strokeWidth="1.5" strokeLinecap="round" />
-                      </g>
-                      <g className="freelancer-reveal__pen">
-                        <path d="M60 58L63 49L90 22L96 28L69 55Z" className="fill-gold stroke-forest" strokeWidth="1.4" strokeLinejoin="round" />
-                        <path d="M90 22L93 19Q95 17 97 19L100 22Q102 24 100 26L96 28Z" className="fill-coral stroke-forest" strokeWidth="1.4" strokeLinejoin="round" />
-                        <path d="M60 58L63 49L69 55Z" className="fill-cream stroke-forest" strokeWidth="1.4" strokeLinejoin="round" />
-                      </g>
-                    </svg>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-coralInk">Freelancer workspace</p>
-                    <h3 aria-hidden="true" className="max-w-md font-display text-2xl font-semibold leading-tight text-forestDeep sm:text-3xl">Freelancer workspace is launching soon</h3>
-                    <p className="max-w-lg text-sm leading-relaxed text-forestDeep/75">
-                      The freelancer experience is on its way. Continue as a client to explore the workspace.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={continueAsClient}
-                      className="inline-flex items-center gap-2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-cream transition-colors hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-                    >
-                      Continue as client <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                ) : (
-                  <AuthScreen
-                    key={modalRole}
-                    onSuccess={(user) => {
-                      closeDialog();
-                      onSuccess(user);
-                    }}
-                    entering={entering}
-                    accountsAvailable={accountsAvailable}
-                    embedded
-                  />
-                )}
-              </div>
-            </div>
-          </dialog>,
-          document.body,
-        )}
     </main>
+    <AuthModal ref={authModalRef} onSuccess={onSuccess} entering={entering} />
+    {freelancerNoticeOpen && (
+      <FreelancerNotice
+        triggerRef={freelancerTriggerRef}
+        onClose={() => setFreelancerNoticeOpen(false)}
+        onContinueAsClient={continueToClient}
+        reducedMotion={reducedMotion}
+      />
+    )}
+    </>
+  );
+}
+
+function FreelancerNotice({
+  triggerRef,
+  onClose,
+  onContinueAsClient,
+  reducedMotion,
+}: {
+  triggerRef: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  onContinueAsClient: () => void;
+  reducedMotion: boolean;
+}) {
+  type Phase = 'opening' | 'open' | 'closing';
+  type CloseAction = 'close' | 'continue';
+
+  const [phase, setPhase] = useState<Phase>('opening');
+  const phaseRef = useRef<Phase>('opening');
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusRef = useRef(true);
+  const closeActionRef = useRef<CloseAction>('close');
+  const transition = reducedMotion
+    ? { duration: 0 }
+    : { type: 'tween' as const, duration: 0.34, ease: 'easeOut' as const };
+
+  function beginClose(action: CloseAction) {
+    if (phaseRef.current === 'closing') return;
+    closeActionRef.current = action;
+    phaseRef.current = 'closing';
+    setPhase('closing');
+  }
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    const trigger = triggerRef.current;
+    if (!dialog) return;
+
+    if (!dialog.open) dialog.showModal();
+    closeButtonRef.current?.focus();
+
+    return () => {
+      if (dialog.open) dialog.close();
+      if (restoreFocusRef.current && trigger?.isConnected) {
+        trigger.focus({ preventScroll: true });
+      }
+    };
+  }, [triggerRef]);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="freelancer-notice-title"
+      className="landing-dialog z-50 inset-0 m-auto h-fit max-h-[92dvh] w-[calc(100%-1rem)] max-w-xl overflow-hidden rounded-3xl border-0 bg-transparent p-0 text-forestDeep"
+      onCancel={(event) => {
+        event.preventDefault();
+        beginClose('close');
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          beginClose('close');
+        }
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) beginClose('close');
+      }}
+    >
+      <motion.div
+        initial="closed"
+        animate={phase === 'closing' ? 'closed' : 'open'}
+        variants={{
+          open: { opacity: 1, scale: 1, y: 0, rotateX: 0 },
+          closed: { opacity: 0, scale: 0.88, y: 18, rotateX: -8 },
+        }}
+        transition={transition}
+        onAnimationComplete={(definition) => {
+          if (definition === 'open' && phaseRef.current === 'opening') {
+            phaseRef.current = 'open';
+            setPhase('open');
+          } else if (definition === 'closed' && phaseRef.current === 'closing') {
+            phaseRef.current = 'open';
+            if (closeActionRef.current === 'continue') {
+              restoreFocusRef.current = false;
+              onContinueAsClient();
+            } else {
+              onClose();
+            }
+          }
+        }}
+        style={{
+          transformPerspective: 1200,
+          transformOrigin: '50% 18%',
+          willChange: 'transform, opacity',
+          pointerEvents: phase === 'closing' ? 'none' : 'auto',
+        }}
+        className="landing-dialog__window relative flex max-h-[92dvh] flex-col overflow-hidden rounded-3xl bg-cream shadow-2xl"
+      >
+        <div className="landing-dialog__chrome z-20 flex shrink-0 items-center justify-between gap-4 border-b border-forest/15 bg-cream/95 px-5 py-3">
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/70">
+            Rhea / Freelancer workspace
+          </span>
+          <button
+            ref={closeButtonRef}
+            type="button"
+            aria-label="Close freelancer notice"
+            onClick={() => beginClose('close')}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-forest/20 bg-cream text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+        <div className="flex flex-col items-center gap-3 px-5 py-8 text-center sm:px-8">
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-coralInk">
+            Freelancer workspace
+          </p>
+          <h2
+            id="freelancer-notice-title"
+            className="max-w-md font-display text-2xl font-semibold leading-tight text-forestDeep sm:text-3xl"
+          >
+            Freelancer workspace is launching soon
+          </h2>
+          <p className="max-w-lg text-sm leading-relaxed text-forestDeep/75">
+            The freelancer experience is on its way. Continue as a client to explore the workspace.
+          </p>
+          <button
+            type="button"
+            onClick={() => beginClose('continue')}
+            className="mt-2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-cream transition-colors hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          >
+            Continue as client
+          </button>
+        </div>
+      </motion.div>
+    </dialog>
   );
 }

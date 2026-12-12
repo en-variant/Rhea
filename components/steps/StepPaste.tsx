@@ -1,13 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Globe, Loader2, Palette, Sparkles } from 'lucide-react';
+import { ArrowRight, Globe, Palette, Sparkles } from 'lucide-react';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
-import { EMPTY_STATES, LOADING_LINES, STEP_INTROS, pickCopy } from '@/lib/copy';
+import HoldToSubmit from '@/components/HoldToSubmit';
+import PaperSwap, { type PaperSwapHandle } from '@/components/PaperSwap';
+import RubberSegment from '@/components/RubberSegment';
+import { EMPTY_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
+import RM from '@/lib/rhea-motion';
 import type { ProjectType } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
+
+const PROJECT_TYPE_ITEMS = [
+  { value: 'website', label: 'Website', icon: <Globe className="h-3.5 w-3.5" aria-hidden="true" /> },
+  { value: 'branding', label: 'Logo and branding', icon: <Palette className="h-3.5 w-3.5" aria-hidden="true" /> },
+] as const;
 
 const SAMPLES: Record<ProjectType, { id: string; label: string; text: string }[]> = {
   website: [
@@ -54,8 +63,9 @@ export function StepPaste() {
   const setProjectType = useRheaStore((s) => s.setProjectType);
   const runAnalysis = useRheaStore((s) => s.runAnalysis);
 
+  const requestRef = useRef<HTMLTextAreaElement>(null);
+  const swapRef = useRef<PaperSwapHandle | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [loadingLineIdx, setLoadingLineIdx] = useState(0);
 
   const canSubmit = text.trim().length > 0 && text.length <= 8000 && !isAnalyzing;
 
@@ -67,11 +77,15 @@ export function StepPaste() {
     }
 
     setIsAnalyzing(true);
-    setLoadingLineIdx((prev) => (prev + 1) % LOADING_LINES.length);
     setTimeout(() => {
       runAnalysis();
       setIsAnalyzing(false);
     }, 420);
+  }
+
+  function changeProjectType(nextType: ProjectType) {
+    if (nextType === projectType) return;
+    void swapRef.current?.swap(() => setProjectType(nextType));
   }
 
   return (
@@ -100,105 +114,86 @@ export function StepPaste() {
           <span className="text-xs font-mono uppercase tracking-wider text-forestDeep/70">
             Project type
           </span>
-          <div
-            role="radiogroup"
+          <RubberSegment
             aria-label="Project type"
-            className="project-type-track max-w-full rounded-xl bg-cream p-1 border border-forest/15"
-            data-project-type={projectType}
-          >
-            <span className="project-type-indicator" aria-hidden="true" />
-            <button
-              type="button"
-              role="radio"
-              aria-checked={projectType === 'website'}
-              onClick={() => setProjectType('website')}
-              data-interactive-motion-surface=""
-              className={`relative inline-flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-1.5 text-xs font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
-                projectType === 'website'
-                  ? 'text-cream'
-                  : 'text-forestDeep/75 hover:text-forestDeep'
-              }`}
-            >
-              <Globe className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Website</span>
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={projectType === 'branding'}
-              onClick={() => setProjectType('branding')}
-              data-interactive-motion-surface=""
-              className={`relative inline-flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-1.5 text-xs font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
-                projectType === 'branding'
-                  ? 'text-cream'
-                  : 'text-forestDeep/75 hover:text-forestDeep'
-              }`}
-            >
-              <Palette className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Logo and branding</span>
-            </button>
-          </div>
+            items={PROJECT_TYPE_ITEMS}
+            defaultValue={projectType}
+            onChange={changeProjectType}
+            size="md"
+            radius={12}
+            inset={4}
+            equalSlots={false}
+            trackColor="#f7f0e1"
+            thumbColor="#1f4d3a"
+            textColor="#1f4d3a"
+            activeTextColor="#f6f1e4"
+            className="w-[300px] max-w-full sm:w-[324px]"
+          />
         </div>
 
-        {/* Request Textarea */}
-        <label htmlFor="request-input" className="sr-only">
-          Client project request
-        </label>
-        <textarea
-          id="request-input"
-          rows={6}
-          maxLength={8000}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder={EMPTY_STATES[0]}
-          className="w-full rounded-2xl border border-forest/20 bg-cream p-4 text-base text-forestDeep placeholder:text-forestDeep/45 leading-relaxed focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20 resize-y"
-        />
+        <PaperSwap ref={swapRef}>
+          {/* Request Textarea */}
+          <label htmlFor="request-input" className="sr-only">
+            Client project request
+          </label>
+          <textarea
+            ref={requestRef}
+            id="request-input"
+            rows={6}
+            maxLength={8000}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={EMPTY_STATES[0]}
+            className="w-full rounded-2xl border border-forest/20 bg-cream p-4 text-base text-forestDeep placeholder:text-forestDeep/45 leading-relaxed focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20 resize-y"
+          />
 
-        <p className={`mt-2 text-right font-mono text-[10px] ${text.length >= 8000 ? 'text-coralText' : 'text-forestDeep/55'}`}>
-          {text.length.toLocaleString()} / 8,000 characters
-        </p>
-
-        {/* Sample Request Chips */}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-forestDeep/70 mr-1">
-            <Sparkles className="w-3.5 h-3.5 text-coral" aria-hidden="true" />
-            <span>Try a sample:</span>
-          </span>
-          {SAMPLES[projectType].map((sample) => (
-            <button
-              key={sample.id}
-              type="button"
-              onClick={() => setText(sample.text)}
-              className="rounded-full border border-forest/20 bg-cream px-3 py-1 text-xs font-medium text-forestDeep hover:border-forest hover:bg-forest/5 transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer"
-            >
-              {sample.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Footer CTA */}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-forest/15 pt-5">
-          <p className="text-xs text-forestDeep/70">
-            {isAnalyzing ? (
-              <span className="inline-flex items-center gap-2 font-mono text-forest">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                <span>{LOADING_LINES[loadingLineIdx]}</span>
-              </span>
-            ) : (
-              'Every Confirmed or Unclear badge cites an exact phrase—never guessed.'
-            )}
+          <p className={`mt-2 text-right font-mono text-[10px] ${text.length >= 8000 ? 'text-coralText' : 'text-forestDeep/55'}`}>
+            {text.length.toLocaleString()} / 8,000 characters
           </p>
 
-          <button
-            type="button"
-            disabled={!canSubmit}
-            onClick={handleAnalyze}
-            className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream shadow-sm hover:bg-forestDeep transition-colors disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
-          >
-            <span>{isAnalyzing ? 'Checking receipts…' : 'Review my request'}</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
+          {/* Sample Request Chips */}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-forestDeep/70 mr-1">
+              <Sparkles className="w-3.5 h-3.5 text-coral" aria-hidden="true" />
+              <span>Try a sample:</span>
+            </span>
+            {SAMPLES[projectType].map((sample) => (
+              <button
+                key={sample.id}
+                type="button"
+                onClick={() => {
+                  if (requestRef.current) {
+                    void RM.typeInto(requestRef.current, sample.text, { cps: 110 });
+                  }
+                }}
+                className="rounded-full border border-forest/20 bg-cream px-3 py-1 text-xs font-medium text-forestDeep hover:border-forest hover:bg-forest/5 transition-colors focus-visible:outline-2 focus-visible:outline-forest cursor-pointer"
+              >
+                {sample.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Footer CTA */}
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-forest/15 pt-5">
+            <p className="text-xs text-forestDeep/70">
+              Every Confirmed or Unclear badge cites an exact phrase—never guessed.
+            </p>
+
+            <div className="flex flex-col items-center gap-1 sm:items-end">
+              <HoldToSubmit
+                duration={900}
+                disabled={text.trim().length === 0 || text.length > 8000}
+                busy={isAnalyzing}
+                onComplete={handleAnalyze}
+                icon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
+                className="hold-submit--review"
+              >
+                Review my request
+              </HoldToSubmit>
+              <span className="text-[10px] text-forestDeep/55">Press and hold to review</span>
+            </div>
+          </div>
+        </PaperSwap>
       </div>
     </motion.section>
   );

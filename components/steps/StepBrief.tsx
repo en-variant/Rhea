@@ -5,12 +5,10 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
   CheckCircle2,
-  CircleDashed,
   Copy,
   Mail,
   MessageSquare,
   ListOrdered,
-  Quote as QuoteIcon,
   Sparkles,
   TriangleAlert,
 } from 'lucide-react';
@@ -18,6 +16,7 @@ import { DownloadFeedbackIcon } from '@/components/anim/DownloadFeedbackIcon';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
+import { BriefCard, BriefPoint } from '@/components/brief/BriefKit';
 import { ChangeRequestPanel } from '@/components/ChangeRequestPanel';
 import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
 import { DeliveryCheck } from '@/components/DeliveryCheck';
@@ -360,7 +359,7 @@ export function StepBrief() {
       {/* Main Layout: Editable Brief Sections + Deliverables Checklist */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-4">
-          {liveBrief.sections.map((section) => {
+          {liveBrief.sections.map((section, index) => {
             const hasOverride = Object.prototype.hasOwnProperty.call(
               editedBriefValues,
               section.topicId
@@ -370,108 +369,142 @@ export function StepBrief() {
               : section.value ?? 'To be confirmed';
             const isTbc = section.value === null;
 
+            const reviewItem = analysis.items.find((item) => item.topicId === section.topicId);
+            const pointKind = section.source !== 'tbc'
+              ? 'confirmed'
+              : reviewItem?.label === 'missing'
+                ? 'missing'
+                : 'tbc';
+            const pointText = pointKind === 'confirmed'
+              ? section.source === 'answer'
+                ? 'Confirmed through your explicit choice.'
+                : 'Supported by the original wording.'
+              : pointKind === 'missing'
+                ? 'Not mentioned in the original request.'
+                : 'This wording still needs clarification.';
+            const cardNote = pointKind === 'confirmed'
+              ? section.source === 'answer'
+                ? 'your confirmed choice'
+                : 'this is what you told me'
+              : pointKind === 'missing'
+                ? 'not mentioned yet'
+                : 'still need your answer';
+
             return (
-              <div key={section.topicId}>
-              {section.origin === 'ai' && liveBrief.sections.find((entry) => entry.origin === 'ai')?.topicId === section.topicId && <h2 className="mb-1 border-t border-forest/15 pt-4 font-display text-xl font-semibold text-forestDeep">About your business</h2>}
-              <div
-                className={`paper-card rounded-2xl border p-5 ${
-                  isTbc ? 'border-coral/50' : 'border-forest/15'
-                }`}
+              <BriefCard
+                key={section.topicId}
+                title={section.topic}
+                note={cardNote}
+                tone={pointKind === 'confirmed' ? 'cream' : 'coral'}
+                tilt={index % 2 === 0 ? -0.8 : 0.8}
+                order={index}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                  <label
-                    htmlFor={`brief-${section.topicId}`}
-                    className="font-display text-lg font-semibold text-forestDeep"
-                  >
-                    {section.topic}
-                  </label>
+                <BriefPoint kind={pointKind} showLabel order={index}>
+                  {pointText}
+                </BriefPoint>
 
-                  {section.source === 'client-quote' && section.quote && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-forest/12 border border-forest/25 px-2.5 py-0.5 font-mono text-[11px] text-forest">
-                      <QuoteIcon className="w-3 h-3" aria-hidden="true" />
-                      <span>from your words</span>
-                    </span>
-                  )}
+                {section.origin === 'ai' && (
+                  <p className="mb-2 inline-flex items-center gap-1.5 font-mono text-[11px] text-forestDeep/75">
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    From an AI-suggested question
+                  </p>
+                )}
 
-                  {section.source === 'answer' && section.value !== null && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-forest/12 border border-forest/25 px-2.5 py-0.5 font-mono text-[11px] text-forest">
-                      <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                      <span>confirmed choice</span>
-                    </span>
-                  )}
-
-                  {section.origin === 'ai' && section.value !== null && <span className="inline-flex items-center gap-1.5 rounded-full bg-gold/20 border border-gold/50 px-2.5 py-0.5 font-mono text-[11px] text-forestDeep"><Sparkles className="h-3 w-3" aria-hidden="true" />From an AI-suggested question</span>}
-
-                  {isTbc && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-coral/15 border border-coral/40 px-2.5 py-0.5 font-mono text-[11px] text-forestDeep">
-                      <CircleDashed className="w-3 h-3 text-coral" aria-hidden="true" />
-                      <span>To be confirmed</span>
-                    </span>
-                  )}
-                </div>
-
+                <label htmlFor={`brief-${section.topicId}`} className="sr-only">
+                  Edit {section.topic}
+                </label>
                 <textarea
                   id={`brief-${section.topicId}`}
                   rows={2}
                   value={rawTextValue}
                   readOnly={section.origin === 'ai'}
                   onChange={(e) => setEditedBriefValue(section.topicId, e.target.value)}
-                  className={`w-full rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed focus:outline-none focus:ring-2 ${
+                  className={`mt-2 w-full rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed focus:outline-none focus:ring-2 ${
                     isTbc
                       ? 'border-coral/45 bg-coral/10 text-forestDeep font-medium focus:border-coral focus:ring-coral/25'
                       : 'border-forest/15 bg-cream text-forestDeep focus:border-forest focus:ring-forest/20'
                   }`}
                 />
-                {section.origin === 'ai' && section.receiptQuote && <p className="mt-2 font-mono text-xs text-forestDeep/70">Because you wrote: “{section.receiptQuote}”</p>}
-              </div>
-              </div>
+                {section.origin === 'ai' && section.receiptQuote && (
+                  <p className="mt-2 font-mono text-xs text-forestDeep/70">
+                    Because you wrote: “{section.receiptQuote}”
+                  </p>
+                )}
+              </BriefCard>
             );
           })}
         </div>
 
         {/* Deliverables Checklist */}
-        <aside className="lg:col-span-4 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto paper-card rounded-3xl border border-forest/20 p-6">
-          <h2 className="font-display text-xl font-semibold text-forestDeep mb-1">
-            Deliverables checklist
-          </h2>
-          <p className="text-xs text-forestDeep/70 mb-4">
-            Built only from confirmed items ({liveBrief.checklist.length} of {totalSectionsCount}).
-          </p>
-
-          {liveBrief.checklist.length === 0 ? (
-            <p className="rounded-2xl border border-coral/35 bg-coral/10 p-4 text-xs text-forestDeep leading-relaxed">
-              {EMPTY_STATES[3]}
+        <aside className="lg:col-span-4 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto space-y-4">
+          <BriefCard
+            title="Deliverables checklist"
+            note="items currently in your checklist"
+            tone="forest"
+            tilt={0}
+            order={liveBrief.sections.length}
+          >
+            <p className="mb-4 text-xs text-cream/80">
+              {liveBrief.checklist.length} of {totalSectionsCount} brief items are included.
             </p>
-          ) : (
-            <ul className="space-y-2.5">
-              {liveBrief.checklist.map((item, idx) => (
-                <li
-                  key={`${item}-${idx}`}
-                  className="flex items-start gap-2 rounded-xl bg-cream px-3 py-2 text-xs text-forestDeep border border-forest/10"
-                >
-                  <CheckCircle2
-                    className="w-4 h-4 text-forest shrink-0 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+
+            {liveBrief.checklist.length === 0 ? (
+              <p className="rounded-xl border border-cream/25 bg-cream/10 p-4 text-xs leading-relaxed text-cream">
+                {EMPTY_STATES[3]}
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {liveBrief.checklist.map((item, idx) => {
+                  const section = liveBrief.sections.find((entry) => item.startsWith(`${entry.topic}: `));
+                  const reviewItem = section && analysis.items.find((entry) => entry.topicId === section.topicId);
+                  const kind = !section || section.source !== 'tbc'
+                    ? 'confirmed'
+                    : reviewItem?.label === 'missing'
+                      ? 'missing'
+                      : 'tbc';
+                  return (
+                    <li key={`${item}-${idx}`} className="rounded-lg border border-cream/20 bg-cream/10 px-3 py-2 text-sm text-cream">
+                      <BriefPoint kind={kind} order={liveBrief.sections.length + idx}>
+                        {item}
+                      </BriefPoint>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </BriefCard>
 
           {openQuestions.length > 0 && (
-            <div className="mt-5 border-t border-forest/15 pt-4">
-              <p className="font-hand text-lg text-coralText mb-1">
-                {openQuestions.length} item{openQuestions.length === 1 ? '' : 's'} still open
-              </p>
+            <BriefCard
+              title="Questions to resolve"
+              note={`${openQuestions.length} item${openQuestions.length === 1 ? '' : 's'} still open`}
+              tone="gold"
+              tilt={0.8}
+              order={liveBrief.sections.length + 1}
+            >
+              <ul className="space-y-2">
+                {openQuestions.map((question, index) => {
+                  const reviewItem = analysis.items.find((item) => item.topicId === question.topicId);
+                  return (
+                    <li key={`${question.topicId}-${index}`}>
+                      <BriefPoint
+                        kind={reviewItem?.label === 'missing' ? 'missing' : 'tbc'}
+                        order={liveBrief.sections.length + index + 1}
+                      >
+                        {question.text}
+                      </BriefPoint>
+                    </li>
+                  );
+                })}
+              </ul>
               <button
                 type="button"
                 onClick={() => setCurrentStep(3)}
-                className="text-xs font-medium text-forest underline underline-offset-4 hover:text-forestDeep cursor-pointer"
+                className="mt-4 text-xs font-medium text-forest underline underline-offset-4 hover:text-forestDeep cursor-pointer"
               >
                 Answer remaining questions
               </button>
-            </div>
+            </BriefCard>
           )}
         </aside>
       </div>
