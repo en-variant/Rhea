@@ -101,3 +101,68 @@ describe("freelancer brief import", () => {
     ).toBe(true);
   });
 });
+
+import { estimateDefaults, estimateRows, estimateSchema, estimateTotal, prioritizeQuestions, priceRange, designScenario } from "@/lib/freelancer-estimate";
+import { serializeImportedBrief } from "@/lib/freelancer";
+
+describe("freelancer estimate", () => {
+  const confirmed = {
+    ...snapshot,
+    answers: [
+      { itemId: "pages", topicId: "pages", choice: "A" as const, value: "One scrolling page", status: "confirmed" as const, at: "2026-12-11" },
+      { itemId: "menu", topicId: "menu", choice: "custom" as const, value: "Custom navigation", status: "confirmed" as const, at: "2026-12-11" },
+    ],
+  };
+  it("uses only confirmed options, keeps unestimated decisions visible and changes totals through overrides", () => {
+    const view = inspectBrief(confirmed);
+    const config = estimateDefaults({ amount: 1000, currency: "INR" });
+    let rows = estimateRows(view, confirmed, config);
+    expect(estimateTotal(rows).hours).toEqual([4, 13]);
+    expect(rows.find(row => row.key === "contact_form:manual")).toMatchObject({ broad: true, hours: [2, 9] });
+    expect(estimateTotal(rows).unestimated.map(r => r.key)).toContain("menu:manual");
+    expect(estimateTotal(rows).drafts).toBe(2);
+    config.overrides["pages:A"] = { hours: [4, 6], reviewed: true };
+    config.overrides["pages:B"] = { hours: [100, 200], reviewed: true };
+    config.overrides["menu:manual"] = { hours: [1, 2], reviewed: true };
+    rows = estimateRows(view, confirmed, config);
+    expect(estimateTotal(rows).hours).toEqual([7, 17]);
+    expect(estimateTotal(rows).drafts).toBe(1);
+    expect(priceRange([5, 8], config.rate!)).toBe("₹5,000 – ₹8,000");
+    expect(confirmed.answers[0].choice).toBe("A");
+  });
+  it("validates ranges, allows explicit zero and round trips saved estimates", () => {
+    const config = estimateDefaults({ amount: 40, currency: "EUR" });
+    config.overrides["pages:A"] = { hours: [0, 0], reviewed: true };
+    expect(estimateSchema.safeParse(config).success).toBe(true);
+    const record = { id: "one", title: "Website", encoded, importedAt: "2026-12-11", estimate: config };
+    expect(readImportedBrief(serializeImportedBrief(record))).toEqual(record);
+    for (const hours of [[3, 2], [-1, 5], [0, 10001], [NaN, 3]]) {
+      expect(estimateSchema.safeParse({ ...config, overrides: { "pages:A": { hours, reviewed: true } } }).success).toBe(false);
+    }
+    expect(estimateSchema.safeParse({ ...config, rate: { amount: 0, currency: "USD" } }).success).toBe(false);
+  });
+  it("prioritizes blockers and sorts known impact descending within each group", () => {
+    const view = inspectBrief(snapshot);
+    const rows = estimateRows(view, snapshot, estimateDefaults());
+    const list = prioritizeQuestions(view, rows);
+    expect(list).toHaveLength(view.requirements.length - view.resolved);
+    for (let i = 1; i < list.length; i++) {
+      const a = list[i-1], b = list[i];
+      expect(Number(a.item.blocksWork)).toBeGreaterThanOrEqual(Number(b.item.blocksWork));
+      if (a.item.blocksWork === b.item.blocksWork) expect(a.impact ?? -1).toBeGreaterThanOrEqual(b.impact ?? -1);
+    }
+  });
+});
+
+it("computes design scenarios from budget option hours without changing confirmed scope", () => {
+  const chosen = { ...snapshot, answers: [{ itemId: "budget", topicId: "budget", choice: "B" as const, value: "Tailored", status: "confirmed" as const, at: "2026-12-11" }] };
+  const estimate = estimateDefaults();
+  const rows = estimateRows(inspectBrief(chosen), chosen, estimate);
+  const original = estimateTotal(rows);
+  expect(designScenario(rows, 0).hours).toEqual([1, 3]);
+  expect(designScenario(rows, 1).hours).toEqual([2, 4.5]);
+  expect(designScenario(rows, 2).hours).toEqual([3, 6]);
+  expect(designScenario(rows, 2).total).toEqual(original.hours);
+  expect(estimateTotal(rows)).toEqual(original);
+  expect(chosen.answers[0].choice).toBe("B");
+});

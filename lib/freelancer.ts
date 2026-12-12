@@ -5,6 +5,7 @@ import {
   getTopicsForProject,
 } from "@/lib/engine";
 import { decodeShareState, type EncodableShareState } from "@/lib/share";
+import { estimateSchema, type Estimate } from "@/lib/freelancer-estimate";
 import type { Answer, Label } from "@/lib/schemas";
 
 export interface ImportedBrief {
@@ -12,6 +13,7 @@ export interface ImportedBrief {
   title: string;
   encoded: string;
   importedAt: string;
+  estimate?: Estimate;
 }
 
 export function parseBriefLink(input: string): {
@@ -58,11 +60,13 @@ export function readImportedBrief(record: unknown): ImportedBrief | null {
     return null;
   try {
     if (!decodeShareState(state.encoded).text.trim()) return null;
+    const estimate = estimateSchema.safeParse(state.estimate);
     return {
       id: r._id,
       title: r.title,
       encoded: state.encoded,
-      importedAt: r.updatedAt,
+      importedAt: typeof state.importedAt === "string" ? state.importedAt : r.updatedAt,
+      ...(estimate.success ? { estimate: estimate.data } : {}),
     };
   } catch {
     return null;
@@ -110,5 +114,12 @@ export function inspectBrief(state: EncodableShareState) {
     resolved,
     total: requirements.length,
     quoteReady: requirements.length > 0 && blocking.length === 0,
+  };
+}
+
+export function serializeImportedBrief(record: ImportedBrief) {
+  return {
+    _id: record.id, title: record.title, updatedAt: record.importedAt,
+    state: { kind: "freelancer-import-v1", encoded: record.encoded, importedAt: record.importedAt, ...(record.estimate ? { estimate: record.estimate } : {}) },
   };
 }

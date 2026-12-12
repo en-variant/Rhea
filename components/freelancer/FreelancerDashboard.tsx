@@ -9,10 +9,14 @@ import {
   inspectBrief,
   parseBriefLink,
   readImportedBrief,
+  serializeImportedBrief,
   type ImportedBrief,
 } from "@/lib/freelancer";
 import { decodeShareState } from "@/lib/share";
 import { OptionContent } from "@/components/stage/OptionContent";
+
+import { EstimateStudio } from "./EstimateStudio";
+import type { Estimate } from "@/lib/freelancer-estimate";
 
 const surface = "rounded-2xl border border-forest/15 bg-cream p-5 shadow-sm";
 const btn =
@@ -46,6 +50,8 @@ export function FreelancerDashboard({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState<"all" | keyof typeof labels>("all");
+  const [tab, setTab] = useState<"brief" | "estimate" | "design">("brief");
+  const [savingEstimate, setSavingEstimate] = useState(false);
   const pending = useRef(false);
   const storageKey = "rhea-freelancer-guest:" + user.id;
 
@@ -112,6 +118,7 @@ export function FreelancerDashboard({
     if (existing) {
       setSelected(existing.id);
       setFilter("all");
+      setTab("brief");
       setLink("");
       setNotice("Already saved. Opened the existing brief.");
       return;
@@ -141,12 +148,7 @@ export function FreelancerDashboard({
         if (!saved) throw new Error("The brief could not be saved.");
         const raw = [
           record,
-          ...records.map((r) => ({
-            _id: r.id,
-            title: r.title,
-            state: { kind: "freelancer-import-v1", encoded: r.encoded },
-            updatedAt: r.importedAt,
-          })),
+          ...records.map(serializeImportedBrief),
         ];
         sessionStorage.setItem(storageKey, JSON.stringify(raw));
       } else {
@@ -167,6 +169,7 @@ export function FreelancerDashboard({
       setRecords((previous) => [saved!, ...previous]);
       setSelected(saved.id);
       setFilter("all");
+      setTab("brief");
       setLink("");
       setNotice("Client brief imported.");
     } catch (cause) {
@@ -193,6 +196,33 @@ export function FreelancerDashboard({
   const current = currentProject?.record;
   const snapshot = currentProject?.snapshot;
   const view = currentProject?.summary;
+
+  async function saveEstimate(estimate: Estimate) {
+    if (!current || pending.current) throw new Error("Another save is in progress.");
+    pending.current = true;
+    setSavingEstimate(true);
+    try {
+      let updated = { ...current, estimate };
+      if (user.guest) {
+        sessionStorage.setItem(storageKey, JSON.stringify([updated, ...records.filter(r => r.id !== updated.id)].map(serializeImportedBrief)));
+      } else {
+        const payload = serializeImportedBrief(updated);
+        const res = await authFetch("/api/briefs", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: updated.id, title: payload.title, state: payload.state }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || "Could not save estimate.");
+        const stored = readImportedBrief(data.brief);
+        if (!stored?.estimate || stored.id !== current.id) throw new Error("Could not verify saved estimate. Refresh to retry.");
+        updated = { ...stored, estimate: stored.estimate };
+      }
+      setRecords(previous => [updated, ...previous.filter(r => r.id !== updated.id)]);
+    } finally {
+      pending.current = false;
+      setSavingEstimate(false);
+    }
+  }
 
   return (
     <div className="min-h-dvh">
@@ -258,7 +288,7 @@ export function FreelancerDashboard({
               maxLength={12000}
               required
             />
-            <button className={btn} disabled={loading || busy || !link.trim()}>
+            <button className={btn} disabled={loading || busy || savingEstimate || !link.trim()}>
               {busy ? "Importing…" : "Import brief"}
             </button>
           </div>
@@ -273,8 +303,8 @@ export function FreelancerDashboard({
             </p>
           )}
         </form>
-        <div className="grid min-w-0 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <aside className={surface} aria-label="Imported project briefs">
+        <div className={tab === "design" ? "grid min-w-0 gap-5 lg:grid-cols-[200px_minmax(0,1fr)]" : "grid min-w-0 gap-5 lg:grid-cols-[270px_minmax(0,1fr)]"}>
+          <aside className={surface + " self-start"} aria-label="Imported project briefs">
             <h2 className="font-display text-xl font-semibold">
               Your projects{" "}
               <span className="text-sm font-sans font-normal">
@@ -297,9 +327,11 @@ export function FreelancerDashboard({
                       key={record.id}
                       type="button"
                       aria-pressed={selected === record.id}
+                      disabled={savingEstimate || busy}
                       onClick={() => {
                         setSelected(record.id);
                         setFilter("all");
+                        setTab("brief");
                       }}
                       className={`rounded-xl border p-3 text-left ${selected === record.id ? "border-forest bg-forest/5" : "border-forest/15"}`}
                     >
@@ -318,7 +350,7 @@ export function FreelancerDashboard({
               </div>
             )}
           </aside>
-          {snapshot && view ? (
+          {snapshot && view && current ? (
             <section
               className="min-w-0 space-y-5"
               aria-label="Selected project brief"
@@ -353,6 +385,15 @@ export function FreelancerDashboard({
                   {snapshot.text}
                 </blockquote>
               </div>
+              <div className="flex flex-wrap gap-2" aria-label="Project sections">
+                <button type="button" aria-pressed={tab === "brief"} className={tab === "brief" ? btn : secondary} onClick={() => setTab("brief")}>Client decisions</button>
+                <button type="button" aria-pressed={tab === "estimate"} className={tab === "estimate" ? btn : secondary} onClick={() => setTab("estimate")}>Project estimate</button>
+                {snapshot.projectType === "website" && <button type="button" aria-pressed={tab === "design"} className={tab === "design" ? btn : secondary} onClick={() => setTab("design")}>Design playground</button>}
+              </div>
+              <div hidden={tab === "brief"}>
+                <EstimateStudio section={tab === "design" ? "design" : "estimate"} key={current.id} snapshot={snapshot} view={view} saved={current.estimate} defaultRate={records.find(r => r.estimate?.rate)?.estimate?.rate ?? user.hourlyRate} onSave={saveEstimate} disabled={savingEstimate || busy} />
+              </div>
+              <div hidden={tab !== "brief"} className="space-y-5">
               <section className={surface}>
                 <h3 className="font-display text-xl font-semibold">
                   Requirements
@@ -467,6 +508,7 @@ export function FreelancerDashboard({
                   ))}
                 </section>
               )}
+              </div>
             </section>
           ) : (
             <div
