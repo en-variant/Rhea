@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BUSINESS_TYPE_IDS, MOOD_IDS } from '@/lib/studio/understand';
 
 const navProps = z.strictObject({
   variant: z.enum(['simple', 'dropdown', 'mega']).optional(),
@@ -85,6 +86,18 @@ export const CriticSchema = z.array(z.strictObject({
   note: z.string().max(100),
 })).max(5);
 
+export const AiClassifyRequestSchema = z.strictObject({
+  mode: z.literal('classify'),
+  text: z.string().min(1).max(8000),
+});
+
+export const AiClassifyResultSchema = z.strictObject({
+  businessType: z.enum(BUSINESS_TYPE_IDS),
+  moods: z.array(z.enum(MOOD_IDS)).max(3),
+  confidence: z.enum(['low', 'medium', 'high']),
+});
+
+export type AiClassifyResult = z.infer<typeof AiClassifyResultSchema>;
 export type AiQuestion = z.infer<typeof AiQuestionSchema>;
 export type AiOption = z.infer<typeof AiOptionSchema>;
 export type AiRequest = z.infer<typeof AiRequestSchema>;

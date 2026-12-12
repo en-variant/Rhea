@@ -191,13 +191,25 @@ describe('ChoosePage transition recovery', () => {
     );
   });
 
-  it('keeps existing freelancer sessions and opens their workspace', async () => {
-    const user = { id: 'old-1', email: 'old@example.com', name: 'Old user', role: 'freelancer' };
-    globalThis.fetch = vi.fn().mockResolvedValueOnce({ ok: true, json: async () => ({ user }) });
+  it('routes freelancer sessions to the existing workspace without logging them out', async () => {
+    globalThis.fetch = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          user: { id: 'freelancer-1', email: 'work@example.com', name: 'Rhea User', role: 'freelancer' },
+        }),
+      });
+
     render(<ChoosePage />);
     await waitFor(() => {
-      expect(setUserMock).toHaveBeenCalledWith(user);
       expect(routerMock.replace).toHaveBeenCalledWith('/workspace');
+    });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(setUserMock).toHaveBeenCalledWith({
+      id: 'freelancer-1',
+      email: 'work@example.com',
+      name: 'Rhea User',
+      role: 'freelancer',
     });
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   });

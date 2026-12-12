@@ -3,8 +3,11 @@ import { getSessionFromRequest } from '@/lib/auth/session';
 import { getTopicsForProject } from '@/lib/engine';
 import type { Question, ChecklistOption } from '@/lib/schemas';
 import { redact } from '@/lib/llm/redact';
-import { AiRequestSchema } from '@/lib/ai/schemas';
+import { AiClassifyRequestSchema, AiClassifyResultSchema, AiRequestSchema } from '@/lib/ai/schemas';
+import { aiConfigured, chatJson } from '@/lib/ai/client';
 import { generateAiQuestions } from '@/lib/ai/pipeline';
+import { stripCodeFences } from '@/lib/ai/validate';
+import { BUSINESS_TYPE_IDS, MOOD_IDS } from '@/lib/studio/understand';
 
 const WINDOW_MS = 60_000;
 const MAX_CALLS = 5;
@@ -94,6 +97,28 @@ export async function POST(request: NextRequest) {
   if (!reserve(ip)) return NextResponse.json({ status: 'failed', questions: [], dropped: [{ index: -1, stage: 'request', reason: 'rate_limited' }], meta: { model: null, ms: 0, critic: 'skipped' } }, { status: 429 });
   try {
     const body = await readBoundedJson(request);
+    if (body && typeof body === 'object' && 'mode' in body && (body as { mode?: unknown }).mode === 'classify') {
+      const classifyParsed = AiClassifyRequestSchema.safeParse(body);
+      if (!classifyParsed.success) return failedResponse();
+      if (!aiConfigured()) {
+        return NextResponse.json({ status: 'disabled', classification: null }, { headers: { 'Cache-Control': 'no-store' } });
+      }
+      const safeRequest = redact(classifyParsed.data.text);
+      const system = [
+        'Classify the website request into one businessType and up to 3 moods.',
+        `businessType must be one of: ${BUSINESS_TYPE_IDS.join(', ')}.`,
+        `moods must be 0 to 3 of: ${MOOD_IDS.join(', ')}.`,
+        'confidence must be low, medium, or high.',
+        'Return strict JSON: {"businessType":"...","moods":[...],"confidence":"..."} and nothing else.',
+      ].join(' ');
+      const raw = await chatJson({ system, user: safeRequest, maxTokens: 160, temperature: 0 });
+      const parsedJson = JSON.parse(stripCodeFences(raw)) as unknown;
+      const valid = AiClassifyResultSchema.safeParse(parsedJson);
+      if (!valid.success) {
+        return NextResponse.json({ status: 'failed', classification: null }, { headers: { 'Cache-Control': 'no-store' } });
+      }
+      return NextResponse.json({ status: 'ok', classification: valid.data }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     const parsed = AiRequestSchema.safeParse(body);
     if (!parsed.success) return failedResponse();
     const safeRequest = redact(parsed.data.text);

@@ -13,6 +13,7 @@
     "ai:smoke": "tsx scripts/ai-smoke.ts",
     "e2e": "playwright test",
     "verify": "npm run lint && npm run typecheck && npm test && npm run eval",
+    "bundle:check": "tsx scripts/bundle-check.ts",
     "data:check": "tsx tests/data-check.ts",
     "db:init": "tsx scripts/db-init.ts"
   },
@@ -26,6 +27,7 @@
     "lucide-react": "^1.88.0",
     "lz-string": "^1.5.0",
     "mongodb": "^7.10.0",
+    "motion": "^15.0.2",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

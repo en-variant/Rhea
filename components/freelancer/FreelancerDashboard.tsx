@@ -384,6 +384,22 @@ export function FreelancerDashboard({
                 <blockquote className="mt-2 whitespace-pre-wrap break-words rounded-lg border-l-4 border-forest/40 bg-forest/5 p-4 text-sm">
                   {snapshot.text}
                 </blockquote>
+                {snapshot.v === 4 && snapshot.design && (
+                  <div className="mt-4 rounded-xl border border-forest/15 bg-white/50 p-4">
+                    <p className="font-semibold">Client’s shared design</p>
+                    <p className="mt-1 text-sm text-forestDeep/75">
+                      View the exact read-only Studio design attached to this brief. Your separate design playground does not modify it.
+                    </p>
+                    <a
+                      href={"/b#" + new URLSearchParams({ d: current.encoded }).toString()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-flex rounded-lg border border-forest/25 px-3 py-2 text-sm font-semibold hover:bg-forest/5"
+                    >
+                      Open client design ↗
+                    </a>
+                  </div>
+                )}
               </div>
               <div className="flex flex-wrap gap-2" aria-label="Project sections">
                 <button type="button" aria-pressed={tab === "brief"} className={tab === "brief" ? btn : secondary} onClick={() => setTab("brief")}>Client decisions</button>

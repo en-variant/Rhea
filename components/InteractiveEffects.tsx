@@ -61,6 +61,7 @@ export function InteractiveEffects() {
         if (
           element instanceof HTMLElement &&
           element.matches(interactiveSelector) &&
+          !element.matches('[data-status-flag]') &&
           !element.hasAttribute('data-interactive-motion-surface') &&
           !element.closest('[data-preview-example], [data-interactive-card="role"]') &&
           !element.matches(':disabled') &&

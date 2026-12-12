@@ -3,25 +3,20 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent,
 } from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
-import { X } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { createPortal } from 'react-dom';
 import { getLandingRevealProps } from '@/components/anim/LandingReveal';
-import { AuthScreen } from '@/components/AuthScreen';
+import { AuthModal, type AuthModalHandle } from '@/components/auth/AuthModal';
 import { ChooseYourSide, type SideRole } from '@/components/ChooseYourSide';
 import { RheaThreadSlider } from '@/components/RheaThreadSlider';
 import type { AuthUser } from '@/lib/auth';
 
 type Role = SideRole;
-type DialogStatus = 'closed' | 'opening' | 'open' | 'closing';
 
 const ROLE_QUESTIONS: Record<Role, { intro: string; questions: { text: string; note: string }[] }> = {
   client: {
@@ -57,21 +52,9 @@ export function LandingExperience({
   entering = false,
   demoLoading = false,
   demoError = null,
-  accountsAvailable = true,
 }: LandingExperienceProps) {
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
-  const [modalStatus, setModalStatus] = useState<DialogStatus>('closed');
-  const [modalRole, setModalRole] = useState<Role | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const roleTriggerRef = useRef<HTMLButtonElement>(null);
-  const modalTimeoutRef = useRef<number | null>(null);
-  const bodyLockRef = useRef<{
-    overflow: string;
-    paddingRight: string;
-    scrollY: number;
-  } | null>(null);
-  const pathname = usePathname();
-  const previousPathnameRef = useRef(pathname);
+  const authModalRef = useRef<AuthModalHandle>(null);
   const introScrollTargetRef = useRef<string | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const reducedMotion = prefersReducedMotion ?? false;
@@ -87,13 +70,13 @@ export function LandingExperience({
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('freelancer') !== 'launching-soon') return;
+
     const frame = window.requestAnimationFrame(() => {
       setSelectedRole('freelancer');
-      setModalRole('freelancer');
-
-      setModalStatus('opening');
+      authModalRef.current?.open(null, "freelancer");
       window.history.replaceState(window.history.state, '', '/choose');
     });
+
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
@@ -295,121 +278,19 @@ export function LandingExperience({
     return () => window.removeEventListener('rhea:intro-complete', onIntroComplete);
   }, [reducedMotion]);
 
-  useLayoutEffect(() => {
-    const element = dialogRef.current;
-    if (modalStatus === 'closed') {
-      if (element?.open) element.close();
-      const previousLock = bodyLockRef.current;
-      if (previousLock) {
-        document.body.style.overflow = previousLock.overflow;
-        document.body.style.paddingRight = previousLock.paddingRight;
-        if (window.scrollY !== previousLock.scrollY) {
-          window.scrollTo(0, previousLock.scrollY);
-        }
-        bodyLockRef.current = null;
-      }
-      if (roleTriggerRef.current?.isConnected) {
-        roleTriggerRef.current.focus({ preventScroll: true });
-      }
-      roleTriggerRef.current = null;
-      return;
-    }
-    if (!element) return;
-
-    if (!bodyLockRef.current) {
-      bodyLockRef.current = {
-        overflow: document.body.style.overflow,
-        paddingRight: document.body.style.paddingRight,
-        scrollY: window.scrollY,
-      };
-      const scrollbarWidth = Math.max(
-        0,
-        window.innerWidth - document.documentElement.clientWidth,
-      );
-      document.body.style.overflow = 'hidden';
-      if (scrollbarWidth) {
-        document.body.style.paddingRight = `${scrollbarWidth}px`;
-      }
-    }
-    if (!element.open) element.showModal();
-  }, [modalStatus]);
-
-  useEffect(() => {
-    if (modalStatus === 'closed' || modalStatus === 'open') return;
-    const delay = modalStatus === 'opening' ? 320 : 220;
-    modalTimeoutRef.current = window.setTimeout(() => {
-      modalTimeoutRef.current = null;
-      if (modalStatus === 'opening') {
-        setModalStatus('open');
-      } else {
-        setModalRole(null);
-        setModalStatus('closed');
-      }
-    }, delay);
-    return () => {
-      if (modalTimeoutRef.current !== null) {
-        window.clearTimeout(modalTimeoutRef.current);
-        modalTimeoutRef.current = null;
-      }
-    };
-  }, [modalStatus]);
-
-  useEffect(() => {
-    if (modalStatus === 'opening' || modalStatus === 'closing') {
-      window.dispatchEvent(new Event('rhea:interactive-reset'));
-    }
-  }, [modalStatus]);
-
-  useEffect(() => {
-    if (previousPathnameRef.current === pathname) return;
-    previousPathnameRef.current = pathname;
-    if (modalTimeoutRef.current !== null) {
-      window.clearTimeout(modalTimeoutRef.current);
-      modalTimeoutRef.current = null;
-    }
-    roleTriggerRef.current = null;
-    setModalRole(null);
-
-    setModalStatus('closed');
-  }, [pathname]);
-
-  useEffect(() => () => {
-    if (modalTimeoutRef.current !== null) {
-      window.clearTimeout(modalTimeoutRef.current);
-    }
-    const previousLock = bodyLockRef.current;
-    if (previousLock) {
-      document.body.style.overflow = previousLock.overflow;
-      document.body.style.paddingRight = previousLock.paddingRight;
-      bodyLockRef.current = null;
-    }
-    if (dialogRef.current?.open) dialogRef.current.close();
-  }, []);
-
   function chooseRole(role: Role, trigger: HTMLButtonElement) {
     setSelectedRole(role);
-    roleTriggerRef.current = trigger;
-    setModalRole(role);
-
-    setModalStatus('opening');
-  }
-
-  function closeDialog() {
-    if (modalStatus !== 'closed' && modalStatus !== 'closing') {
-      setModalStatus('closing');
-    }
+    authModalRef.current?.open(trigger, role);
   }
 
   function openSignIn(trigger: HTMLButtonElement) {
     setSelectedRole('client');
-    roleTriggerRef.current = trigger;
-    setModalRole('client');
-
-    setModalStatus('opening');
+    authModalRef.current?.open(trigger, 'client');
   }
 
   const roleContent = selectedRole ? ROLE_QUESTIONS[selectedRole] : null;
   return (
+    <>
     <main
       ref={mainRef}
       className="relative isolate overflow-x-clip"
@@ -441,7 +322,7 @@ export function LandingExperience({
         selectedRole={selectedRole}
         onChooseRole={chooseRole}
         onOpenSignIn={openSignIn}
-        modalOpen={modalStatus !== 'closed'}
+        modalOpen={false}
         onDemo={onDemo ?? (() => undefined)}
         entering={entering}
         demoLoading={demoLoading}
@@ -522,72 +403,8 @@ export function LandingExperience({
         </motion.div>
       </footer>
 
-      {modalStatus !== 'closed' && typeof document !== 'undefined' &&
-        createPortal(
-          <dialog
-            ref={dialogRef}
-            aria-labelledby="landing-dialog-title"
-            data-state={modalStatus}
-            className="landing-dialog m-auto max-h-[92dvh] w-[calc(100%-1rem)] overflow-hidden rounded-3xl border-0 bg-transparent p-0 text-forestDeep max-w-5xl"
-            onCancel={(event) => {
-              event.preventDefault();
-              closeDialog();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                closeDialog();
-              }
-            }}
-            onClick={(event) => {
-              if (event.target === event.currentTarget) closeDialog();
-            }}
-          >
-            <div className="landing-dialog__window relative flex max-h-[92dvh] flex-col overflow-hidden rounded-3xl bg-cream shadow-2xl">
-              <h2
-                id="landing-dialog-title"
-                className="sr-only"
-              >
-                {modalRole === 'freelancer' ? 'Freelancer sign in' : 'Client sign in'}
-              </h2>
-              <div className="landing-dialog__chrome z-20 flex shrink-0 items-center justify-between gap-4 border-b border-forest/15 bg-cream/95 px-5 py-3">
-                <span className="flex items-center gap-2.5">
-                  <span aria-hidden="true" className="flex gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-coral" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-gold" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-forest" />
-                  </span>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/70">
-                    Rhea / {modalRole === 'freelancer' ? 'Freelancer workspace' : 'Client workspace'}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  autoFocus
-                  aria-label={modalRole === 'freelancer' ? 'Close freelancer sign in' : 'Close client sign in'}
-                  onClick={closeDialog}
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-forest/20 bg-cream text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                  <AuthScreen
-                    key={modalRole}
-                    role={modalRole ?? 'client'}
-                    onSuccess={(user) => {
-                      closeDialog();
-                      onSuccess(user);
-                    }}
-                    entering={entering}
-                    accountsAvailable={accountsAvailable}
-                    embedded
-                  />
-              </div>
-            </div>
-          </dialog>,
-          document.body,
-        )}
     </main>
+    <AuthModal ref={authModalRef} onSuccess={onSuccess} entering={entering} />
+    </>
   );
 }

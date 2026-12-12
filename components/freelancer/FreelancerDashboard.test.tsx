@@ -9,7 +9,8 @@ import {
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FreelancerDashboard } from "./FreelancerDashboard";
-import { encodeShareState } from "@/lib/share";
+import { decodeShareState, encodeShareState } from "@/lib/share";
+import { seedFromAnswers } from "@/lib/studio/seed";
 import { readEstimateReference, referenceTotal } from "@/lib/estimate-reference";
 import { priceRange } from "@/lib/freelancer-estimate";
 
@@ -283,4 +284,23 @@ it("persists component designs separately from the imported client brief and con
   expect(screen.getByRole("button", { name: "Hero: Immersive", pressed: true })).toBeInTheDocument();
   expect(screen.getByTestId("design-extra")).toHaveTextContent("₹1,500 – ₹3,000");
   expect(screen.getByTestId("project-total")).toHaveTextContent(originalTotal!);
+});
+
+
+it("preserves and opens the client's Studio design from a v4 brief without changing the scope", async () => {
+  const shared = {
+    ...state,
+    v: 4 as const,
+    design: seedFromAnswers(null, [], { now: "2026-12-12T00:00:00.000Z" }),
+  };
+  const encodedV4 = encodeShareState(shared);
+  render(<FreelancerDashboard user={guest} onLogout={vi.fn()} />);
+  await screen.findByText("No briefs yet. Import a client link to get started.");
+  importLink("https://rhea.example/b#" + new URLSearchParams({ d: encodedV4 }).toString());
+  await screen.findByText("Client brief imported.");
+  const designLink = screen.getByRole("link", { name: /Open client design/ });
+  const target = new URL(designLink.getAttribute("href")!, "https://rhea.example");
+  expect(target.pathname).toBe("/b");
+  expect(decodeShareState(new URLSearchParams(target.hash.slice(1)).get("d")!)).toEqual(shared);
+  expect(screen.getByText(state.text)).toBeInTheDocument();
 });

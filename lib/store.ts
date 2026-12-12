@@ -64,6 +64,8 @@ interface RheaState {
   revision: number;
   changeRequests: ChangeRequest[];
   boardLog: BoardLogEntry[];
+  designSkipped: boolean;
+  setDesignSkipped: (skipped: boolean) => void;
   activeTopicId: string | null;
   previewOption: { topicId: string; optionId: OptionId } | null;
   stage: OptionStageState;
@@ -158,6 +160,8 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
   revision: 0,
   changeRequests: [],
   boardLog: [],
+  designSkipped: false,
+  setDesignSkipped: (designSkipped) => set({ designSkipped }),
   activeTopicId: null,
   previewOption: null,
   stage: { activeTopicId: null, mode: 'idle', hoverOptionId: null, pinned: [null, null], seenZoom: false },
@@ -437,6 +441,8 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
       revision: state.revision + 1,
       changeRequests: [],
       boardLog: [],
+  designSkipped: false,
+  setDesignSkipped: (designSkipped) => set({ designSkipped }),
       activeTopicId: null,
       previewOption: null,
       stage: { activeTopicId: null, mode: 'idle', hoverOptionId: null, pinned: [null, null], seenZoom: false },

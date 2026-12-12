@@ -50,6 +50,13 @@ AUTH_SECRET=replace-with-a-random-secret
 - Agreements are recorded names and timestamps, not authenticated two-party signatures or live sync.
 - Share-link hashes contain the request text and must not be shared publicly.
 
+## Rhea Studio
+
+- **Closed design reference**: Every control in `/studio` is a fixed list, fixed range, or validated hex colour (`lib/studio/schema.ts`), scoped to `.studio-canvas` via `--d-*` CSS custom properties and `data-*` attributes. The Studio never edits the client's answers.
+- **Demo-only blocks**: Forms (`contactForm`, `loginForm`, `registerForm`, `newsletter`) and commerce (`shopGrid`) are interactive in Preview mode for validation and feedback only and never send or store data.
+- **Performance budgets**: Code-split route (`app/studio/page.tsx` via `next/dynamic` with `ssr: false`), imperative rAF token writes so blocks never re-render on token changes, `content-visibility: auto` for off-screen blocks, debounced persistence (500 ms) and checks (300 ms in `requestIdleCallback`), <= 120 KB gzip route delta, <= 2.5 s ready under 4x CPU slowdown, <= 200 ms INP, >= 55 fps slider drags, <= 50 ms drag tasks, and < 20 MB heap growth after 200 edits.
+- **What changed from Round 1**: Designing a site reference was out of scope in Round 1; reason: clients could not picture options in words. Studio adds a closed visual puzzle seeded from confirmed answers, a Brief visual-direction section, and a read-only token/export view on shared links (`/b#d=...`).
+
 Enable the single-HTML delivery checker with `NEXT_PUBLIC_ENABLE_DELIVERY=true`.
 
 ## Background media
