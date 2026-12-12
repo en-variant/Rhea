@@ -310,15 +310,6 @@ export function RegisterForm({ nextPath = '/workspace' }: { nextPath?: string })
             : 'Choose your perspective so Rhea sets up the right workspace.'}
         </p>
 
-        {unavailable && (
-          <div
-            role="status"
-            className="mt-6 rounded-xl border border-forest/20 bg-creamSoft p-4 text-sm text-forestDeep"
-          >
-            Accounts are unavailable right now because no database is connected. You can still use guest mode below.
-          </div>
-        )}
-
         <div className="mt-6">
           <AuthErrorSummary ref={summaryRef} errors={summaryErrors} />
         </div>
@@ -686,7 +677,7 @@ export function RegisterForm({ nextPath = '/workspace' }: { nextPath?: string })
                 </Button>
                 <Button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || unavailable}
                   aria-busy={submitting}
                   className="sm:w-2/3"
                 >

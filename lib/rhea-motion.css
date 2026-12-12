@@ -1,0 +1,6 @@
+.rm-rocket{position:fixed;z-index:9999;width:40px;height:80px;pointer-events:none;will-change:transform}
+.rm-flame{transform-origin:24px 70px;animation:rm-fl .09s ease-in-out infinite alternate}
+@keyframes rm-fl{to{transform:scale(.8,1.35)}}
+.rm-puff{position:fixed;z-index:9998;border-radius:50%;background:#f4efe2;border:2px solid #173f2f;pointer-events:none}
+textarea.rm-typing,input.rm-typing{caret-color:#f06a5b}
+@media (prefers-reduced-motion:reduce){.rm-rocket,.rm-puff{display:none}}
