@@ -197,15 +197,6 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
           Open your saved briefs and continue confirming project decisions.
         </p>
 
-        {unavailable && (
-          <div
-            role="status"
-            className="mt-6 rounded-xl border border-forest/20 bg-creamSoft p-4 text-sm text-forestDeep"
-          >
-            Accounts are unavailable right now because no database is connected. You can continue as a guest or try a demo below.
-          </div>
-        )}
-
         <div className="mt-6">
           <AuthErrorSummary ref={summaryRef} errors={summaryErrors} />
         </div>
@@ -253,7 +244,7 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
 
           <Button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || unavailable}
             aria-busy={submitting}
             className="w-full"
           >

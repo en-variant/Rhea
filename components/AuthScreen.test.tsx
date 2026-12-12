@@ -3,6 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { AuthScreen } from './AuthScreen';
+
+vi.mock('@/lib/rhea-motion', () => ({
+  default: {
+    flipSwap: vi.fn(async (_element: HTMLElement, mutate: () => void | Promise<void>) => {
+      await mutate();
+    }),
+    commit: vi.fn(async (mutate: () => void) => mutate()),
+  },
+}));
 import {
   continueAsGuest,
   loginWithCredentials,
@@ -69,27 +78,72 @@ afterEach(() => {
 });
 
 describe('AuthScreen workspace availability', () => {
-  it('offers client-only sign-in, registration, and guest access', () => {
+  it('offers client-only sign-in, registration, and guest access', async () => {
     render(<AuthScreen onSuccess={() => undefined} />);
 
+    expect(screen.queryByText(/Accounts are unavailable right now/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Freelancer/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Continue as guest/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Email address')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Register' }));
-    expect(screen.getByLabelText('Your name')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Create & enter' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByRole('tab', { name: 'Create account' }));
+    expect(await screen.findByLabelText('Your name')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Create account' })).toBeInTheDocument();
   });
 
-  it('shows accounts unavailable notice and keeps guest mode enabled when accountsAvailable is false', async () => {
+  it('keeps auth controls enabled without the unavailable banner when accounts are down', async () => {
+    vi.mocked(loginWithCredentials).mockRejectedValue(
+      new Error('Accounts are unavailable right now. You can continue as a guest.'),
+    );
     vi.mocked(continueAsGuest).mockResolvedValue({ ...user, guest: true });
     const onSuccess = vi.fn();
     render(<AuthScreen onSuccess={onSuccess} accountsAvailable={false} />);
 
-    expect(screen.getByText(/Accounts are unavailable right now/i)).toBeInTheDocument();
+    expect(screen.queryByText('Accounts are unavailable right now. You can continue as a guest below.')).not.toBeInTheDocument();
     const form = screen.getByLabelText('Email address').closest('form')!;
-    expect(within(form).getByRole('button', { name: 'Sign in' })).toBeDisabled();
+    expect(within(form).getByRole('button', { name: 'Sign in' })).not.toBeDisabled();
+    expect(screen.getByLabelText('Email address')).not.toBeDisabled();
+    expect(screen.getByLabelText('Password')).not.toBeDisabled();
+    fireEvent.click(screen.getByRole('tab', { name: 'Create account' }));
+    expect(await screen.findByLabelText('Your name')).not.toBeDisabled();
+    expect(screen.getByLabelText('Confirm password')).not.toBeDisabled();
+    expect(screen.getByRole('checkbox')).not.toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Create account' })).not.toBeDisabled();
+    fireEvent.click(screen.getByRole('tab', { name: 'Sign in' }));
+    await screen.findByRole('button', { name: 'Sign in' });
+    const submit = submitForm();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Accounts are unavailable right now. You can continue as a guest.',
+    );
+    expect(loginWithCredentials).toHaveBeenCalledOnce();
+    expect(submit).not.toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: /Continue as guest/ }));
     await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+  });
+
+  it('shows inline sign-in validation instead of silently blocking empty required fields', async () => {
+    render(<AuthScreen onSuccess={() => undefined} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Please complete the required fields: email address, password.',
+    );
+    expect(loginWithCredentials).not.toHaveBeenCalled();
+  });
+
+  it('validates required registration fields inline before calling the real handler', async () => {
+    render(<AuthScreen onSuccess={() => undefined} />);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Create account' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create account' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Please complete the required fields: name, email address, password, password confirmation, terms acceptance.',
+    );
+    expect(registerAccount).not.toHaveBeenCalled();
   });
 });
 
@@ -99,13 +153,12 @@ describe('sign-in acknowledgement', () => {
     const onSuccess = vi.fn();
     render(<AuthScreen onSuccess={onSuccess} />);
     const submit = submitForm();
-    expect(submit).toHaveAttribute('aria-busy', 'true');
-    await waitFor(() => expect(submit).toHaveAttribute('data-auth-handoff', 'confirmed'));
+    expect(await screen.findByRole('status', { name: 'Working' })).toBeInTheDocument();
     expect(onSuccess).not.toHaveBeenCalled();
-    expect(submit).toBeDisabled();
+    expect(submit).not.toBeDisabled();
     await waitFor(() => expect(onSuccess).toHaveBeenCalledExactlyOnceWith(user));
     expect(loginWithCredentials).toHaveBeenCalledTimes(1);
-    expect(submit).not.toHaveAttribute('data-auth-handoff');
+    expect(await screen.findByRole('img', { name: 'Done' })).toBeInTheDocument();
   });
 
   it('keeps errors visible and never plays a success acknowledgement for them', async () => {
@@ -137,5 +190,33 @@ describe('sign-in acknowledgement', () => {
     fireEvent.click(screen.getByRole('button', { name: /Continue as guest/ }));
     await waitFor(() => expect(onSuccess).toHaveBeenCalledExactlyOnceWith({ ...user, guest: true }));
     expect(container.querySelector('[data-auth-handoff]')).toBeNull();
+  });
+
+  it('preserves registration confirmation and terms before creating an account', async () => {
+    vi.mocked(registerAccount).mockResolvedValue(user);
+    const onSuccess = vi.fn();
+    render(<AuthScreen onSuccess={onSuccess} />);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Create account' }));
+    fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Rhea User' } });
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: user.email } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'StrongPass1!' } });
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'StrongPass1!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'workspace terms of use' }));
+    const termsDialog = await screen.findByRole('dialog', { name: 'Rhea Notebook Terms of Use' });
+    expect(termsDialog).toHaveTextContent('Your content');
+    fireEvent.click(within(termsDialog).getByRole('button', { name: 'I Agree' }));
+    expect(screen.getByRole('checkbox')).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+    await waitFor(() => expect(registerAccount).toHaveBeenCalledExactlyOnceWith({
+      name: 'Rhea User',
+      email: user.email,
+      password: 'StrongPass1!',
+      confirmPassword: 'StrongPass1!',
+      role: 'client',
+      acceptedTerms: true,
+    }));
+    expect(onSuccess).toHaveBeenCalledExactlyOnceWith(user);
   });
 });

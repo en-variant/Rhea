@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 
 const interactiveSelector =
-  'a, button, article, [role="button"], [role="tab"], [role="option"], [role="switch"], [data-cursor], [data-interactive-card], [class~="cursor-pointer"], .paper-card, input[type="checkbox"], input[type="radio"], select';
+  'a, button, [role="button"], [role="tab"], [role="option"], [role="switch"], [data-cursor], [data-interactive-card], [class~="cursor-pointer"], input[type="checkbox"], input[type="radio"], select';
 const arrowSelector =
   'svg.lucide-arrow-right, svg.lucide-arrow-up-right, svg.lucide-chevron-right';
 
@@ -61,6 +61,7 @@ export function InteractiveEffects() {
         if (
           element instanceof HTMLElement &&
           element.matches(interactiveSelector) &&
+          !element.matches('[data-status-flag]') &&
           !element.hasAttribute('data-interactive-motion-surface') &&
           !element.closest('[data-preview-example], [data-interactive-card="role"]') &&
           !element.matches(':disabled') &&

@@ -38,6 +38,7 @@ export function StatusBadge({ label, compact = false }: StatusBadgeProps) {
 
   return (
     <span
+      data-status-badge=""
       className={`inline-flex items-center gap-1.5 rounded-full border font-medium ${classes} ${
         compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-0.5 text-xs'
       }`}

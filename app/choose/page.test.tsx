@@ -191,27 +191,26 @@ describe('ChoosePage transition recovery', () => {
     );
   });
 
-  it('clears stale freelancer sessions and opens the launch notice', async () => {
+  it('routes freelancer sessions to the existing workspace without logging them out', async () => {
     globalThis.fetch = vi.fn()
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({
-          user: { id: 'old-1', email: 'old@example.com', name: 'Old user', role: 'freelancer' },
+          user: { id: 'freelancer-1', email: 'work@example.com', name: 'Rhea User', role: 'freelancer' },
         }),
-      })
-      .mockResolvedValueOnce({ ok: true });
+      });
 
     render(<ChoosePage />);
 
     await waitFor(() => {
-      expect(globalThis.fetch).toHaveBeenNthCalledWith(2, '/api/auth/logout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-      });
-      expect(routerMock.replace).toHaveBeenCalledWith(
-        '/choose?freelancer=launching-soon',
-      );
+      expect(routerMock.replace).toHaveBeenCalledWith('/workspace');
+    });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(setUserMock).toHaveBeenCalledWith({
+      id: 'freelancer-1',
+      email: 'work@example.com',
+      name: 'Rhea User',
+      role: 'freelancer',
     });
   });
 });

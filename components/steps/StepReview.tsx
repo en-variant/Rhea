@@ -9,7 +9,8 @@ import { CountUp } from '@/components/anim/CountUp';
 import { CursorTooltip } from '@/components/anim/CursorTooltip';
 import { HighlightSweep } from '@/components/anim/HighlightSweep';
 import { SplitText } from '@/components/anim/SplitText';
-import { Typewriter } from '@/components/anim/Typewriter';
+import HoverFillCard from '@/components/HoverFillCard';
+import { StatusFlag } from '@/components/StatusFlag';
 import { StatusBadge } from '@/components/StatusBadge';
 import { STEP_INTROS, pickCopy } from '@/lib/copy';
 import type { Item, Label } from '@/lib/schemas';
@@ -240,7 +241,14 @@ export function StepReview() {
                   key={item.id}
                   id={`highlight-${item.id}`}
                   controls={`review-card-${item.id}`}
-                  onActivate={() => setHoveredItemId(item.id)}
+                  onActivate={() => {
+                    setHoveredItemId(item.id);
+                    const cardEl = document.getElementById(`review-card-${item.id}`);
+                    cardEl?.scrollIntoView({
+                      behavior: prefersReduced ? 'auto' : 'smooth',
+                      block: 'nearest',
+                    });
+                  }}
                   text={seg.text}
                   label={item.label}
                   isActive={hoveredItemId === item.id}
@@ -269,6 +277,13 @@ export function StepReview() {
             const groupItems = analysis.items.filter((i) => i.label === label);
             if (groupItems.length === 0) return null;
 
+            const fillColor =
+              label === 'confirmed'
+                ? '#1f4d3a'
+                : label === 'unclear'
+                  ? '#7d5612'
+                  : '#9f3b2a';
+
             return (
               <div key={label} className="space-y-3">
                 <h2 className="font-display text-lg font-semibold text-forestDeep flex items-center gap-2">
@@ -281,20 +296,47 @@ export function StepReview() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {groupItems.map((item, idx) => {
                     const isHovered = hoveredItemId === item.id;
+                    const activateCard = () => {
+                      setHoveredItemId(item.id);
+                      if (label === 'confirmed' && item.quote) {
+                        const highlightEl = document.getElementById(`highlight-${item.id}`);
+                        highlightEl?.scrollIntoView({
+                          behavior: prefersReduced ? 'auto' : 'smooth',
+                          block: 'center',
+                        });
+                      } else if (label !== 'confirmed') {
+                        setCurrentStep(3);
+                      }
+                    };
+
                     return (
-                      <motion.article
+                      <HoverFillCard
                         key={item.id}
+                        id={`review-card-${item.id}`}
+                        as={motion.article}
                         tabIndex={0}
+                        role="button"
+                        data-interactive-motion-surface=""
                         initial={prefersReduced ? false : { opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.25, delay: Math.min(idx * 0.03, 0.25) }}
+                        onClick={activateCard}
+                        onKeyDown={(event: React.KeyboardEvent) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            activateCard();
+                          }
+                        }}
                         onMouseEnter={() => setHoveredItemId(item.id)}
                         onMouseLeave={() => setHoveredItemId(null)}
                         onFocus={() => setHoveredItemId(item.id)}
                         onBlur={() => setHoveredItemId(null)}
-                        className={`rounded-2xl border p-4 transition-all focus-visible:outline-2 focus-visible:outline-forest ${
+                        fill={fillColor}
+                        ink="#fdf8ec"
+                        padding="16px"
+                        className={`rounded-2xl border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-forest ${
                           isHovered
-                            ? 'bg-cream border-forest shadow-md -translate-y-0.5'
+                            ? 'bg-cream border-forest shadow-md'
                             : 'bg-cream/85 border-forest/15'
                         }`}
                       >
@@ -302,19 +344,36 @@ export function StepReview() {
                           <h3 className="font-display text-base font-semibold text-forestDeep leading-snug">
                             {item.topic}
                           </h3>
-                          <StatusBadge label={item.label} compact />
+                          {item.label === 'confirmed' ? (
+                            <StatusFlag kind="confirmed" />
+                          ) : item.label === 'unclear' ? (
+                            <StatusFlag kind="tbc" />
+                          ) : (
+                            <StatusBadge label="missing" compact />
+                          )}
                         </div>
 
                         {item.quote ? (
-                          <div className="rounded-xl bg-creamSoft px-2.5 py-1.5 mb-2 font-mono text-xs text-forestDeep">
-                            &ldquo;<Typewriter text={item.quote.text} />&rdquo;
+                          <div
+                            data-review-quote=""
+                            className="rounded-xl bg-creamSoft px-2.5 py-1.5 mb-2 font-mono text-xs text-forestDeep"
+                          >
+                            &ldquo;{item.quote.text}&rdquo;
                           </div>
                         ) : (
-                          <p className="font-mono text-xs text-coral mb-2">Not mentioned</p>
+                          <p className="font-mono text-xs text-coralInk mb-2">Not mentioned</p>
                         )}
 
                         <p className="text-xs text-forestDeep/80 leading-relaxed">{item.reason}</p>
-                      </motion.article>
+
+                        <p className="mt-2.5 font-mono text-[10px] uppercase tracking-wider text-forestDeep/65">
+                          {label === 'confirmed'
+                            ? 'Click to highlight quote receipt'
+                            : label === 'unclear'
+                              ? 'Click to clarify in Decide →'
+                              : 'Click to decide →'}
+                        </p>
+                      </HoverFillCard>
                     );
                   })}
                 </div>

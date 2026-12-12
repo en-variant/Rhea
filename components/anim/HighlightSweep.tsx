@@ -85,7 +85,7 @@ export function HighlightSweep({
         <motion.span
           aria-hidden="true"
           initial={{ scaleX: 0 }}
-          animate={{ scaleX: isActive ? 1 : 0.92 }}
+          animate={{ scaleX: 1, opacity: isActive ? 1 : 0.45 }}
           transition={{ duration: 0.32, ease: 'easeOut' }}
           style={{ transformOrigin: 'left center' }}
           className={`pointer-events-none absolute inset-0 rounded z-0 ${styles.sweep}`}

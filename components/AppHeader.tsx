@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, LogOut, RotateCcw, Settings2, Sparkles, UserCircle2 } from 'lucide-react';
+import { ChevronDown, LogIn, LogOut, RotateCcw, Settings2, Sparkles, UserCircle2, UserPlus } from 'lucide-react';
 import { Logo, LogoIcon } from '@/components/Logo';
+import { HeaderRow } from '@/components/HeaderRow';
 import { ProgressPath } from '@/components/steps/ProgressPath';
 import type { AuthUser } from '@/lib/auth';
 import type { WorkflowStep } from '@/lib/store';
@@ -64,124 +65,139 @@ export function AppHeader({
 
   return (
     <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95">
-      <div className="site-container flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5 md:flex-nowrap sm:py-3">
-        <button
-          type="button"
-          onClick={() => {
-            setLogoutError(null);
-            setLogoutDialogOpen(true);
-          }}
-          className="flex items-center gap-2.5 min-w-0 rounded-lg transition-colors hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest cursor-pointer"
-        >
-          <span aria-hidden="true" className="sm:hidden">
-            <LogoIcon size={32} />
-          </span>
-          <span aria-hidden="true" className="hidden sm:block">
-            <Logo variant="light" width={132} />
-          </span>
-          <div aria-hidden="true" className="hidden items-baseline gap-2 min-w-0 xl:flex">
-            <span className="hidden 2xl:inline-block font-hand text-base text-coralInk truncate">
-              receipts for every requirement
-            </span>
-          </div>
-          <span className="sr-only">Open sign-out confirmation</span>
-        </button>
-
-        <div className="order-3 md:order-2 w-full md:w-auto flex justify-center shrink-0">
-          <ProgressPath
-            currentStep={currentStep}
-            hasAnalysis={hasAnalysis}
-            onSelectStep={onSelectStep}
-          />
-        </div>
-
-        <div className="order-2 md:order-3 flex items-center gap-2 shrink-0">
-          {user.guest ? (
-            <>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-forest/20 bg-creamSoft px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-forestDeep">
-                Guest
-              </span>
-              <Link
-                href="/login"
-                className="inline-flex items-center rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-              >
-                Sign in
-              </Link>
-              <Link
-                href="/register"
-                className="hidden sm:inline-flex items-center rounded-xl bg-forest px-2.5 py-1.5 text-xs font-medium text-cream hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-              >
-                Create account
-              </Link>
-            </>
-          ) : (
-            <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-forest/15 bg-creamSoft px-2.5 py-1 text-xs text-forestDeep">
-              <span className="font-medium max-w-[7.5rem] truncate">{user.name}</span>
-              <span className="font-mono text-[10px] uppercase tracking-wider text-forest">
-                {user.role}
-              </span>
-            </span>
-          )}
-
-          {!user.guest && (
-            <Link
-              href="/account"
-              className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-            >
-              <UserCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Account</span>
-            </Link>
-          )}
-
-          <details className="group relative">
-            <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-              <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Options</span>
-              <ChevronDown className="h-3 w-3" aria-hidden="true" />
-            </summary>
-            <div className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-forest/20 bg-cream p-4 shadow-xl">
-              <label className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium text-forestDeep">
-                <span className="inline-flex items-center gap-2"><Sparkles className="h-4 w-4" aria-hidden="true" />AI questions</span>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  aria-label="AI questions"
-                  checked={aiEnabled}
-                  disabled={aiConsent !== 'accepted'}
-                  onChange={(event) => onSetAiEnabled(event.target.checked)}
-                  className="h-4 w-4 accent-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-                />
-              </label>
-              {aiConsent !== 'accepted' && <p className="mt-2 text-xs text-forestDeep/70">Choose “Yes, ask the AI” on Review to enable this option.</p>}
-            </div>
-          </details>
-
-          {canReset && (
-            <button
-              type="button"
-              onClick={onReset}
-              title="Start a new request"
-              aria-label="Start a new request"
-              className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden lg:inline">New</span>
-            </button>
-          )}
-
+      <HeaderRow
+        logo={
           <button
             type="button"
             onClick={() => {
               setLogoutError(null);
               setLogoutDialogOpen(true);
             }}
-            className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:border-coral hover:text-coralInk transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+            className="flex shrink-0 items-center gap-2 rounded-lg px-1 py-0.5 transition-colors hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Sign out</span>
+            <span aria-hidden="true" className="sm:hidden">
+              <LogoIcon size={32} />
+            </span>
+            <span aria-hidden="true" className="hidden sm:block">
+              <Logo variant="light" width={120} />
+            </span>
+            <div aria-hidden="true" className="hidden items-baseline gap-2 2xl:flex">
+              <span className="font-hand text-base text-coralInk whitespace-nowrap">
+                receipts for every requirement
+              </span>
+            </div>
+            <span className="sr-only">Open sign-out confirmation</span>
           </button>
-        </div>
-      </div>
+        }
+        progress={
+          <ProgressPath
+            currentStep={currentStep}
+            hasAnalysis={hasAnalysis}
+            onSelectStep={onSelectStep}
+          />
+        }
+        actions={
+          <>
+            {user.guest ? (
+              <>
+                <span
+                  aria-label="Guest"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-forest/20 bg-creamSoft px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-forestDeep"
+                >
+                  <UserCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden xl:inline">Guest</span>
+                </span>
+                <Link
+                  href="/login"
+                  aria-label="Sign in"
+                  className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest whitespace-nowrap"
+                >
+                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden xl:inline">Sign in</span>
+                </Link>
+                <Link
+                  href="/register"
+                  aria-label="Create account"
+                  className="inline-flex items-center gap-1 rounded-xl bg-forest px-2.5 py-1.5 text-xs font-medium text-cream hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest whitespace-nowrap"
+                >
+                  <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden xl:inline">Create account</span>
+                </Link>
+              </>
+            ) : (
+              <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-forest/15 bg-creamSoft px-2.5 py-1 text-xs text-forestDeep">
+                <span className="font-medium max-w-[7.5rem] truncate">{user.name}</span>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-forest">
+                  {user.role}
+                </span>
+              </span>
+            )}
+
+            {!user.guest && (
+              <Link
+                href="/account"
+                aria-label="Account"
+                className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              >
+                <UserCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Account</span>
+              </Link>
+            )}
+
+            <details className="group relative">
+              <summary
+                aria-label="Options"
+                className="inline-flex cursor-pointer list-none items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              >
+                <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden xl:inline">Options</span>
+                <ChevronDown className="h-3 w-3" aria-hidden="true" />
+              </summary>
+              <div className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-forest/20 bg-cream p-4 shadow-xl">
+                <label className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium text-forestDeep">
+                  <span className="inline-flex items-center gap-2"><Sparkles className="h-4 w-4" aria-hidden="true" />AI questions</span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label="AI questions"
+                    checked={aiEnabled}
+                    disabled={aiConsent !== 'accepted'}
+                    onChange={(event) => onSetAiEnabled(event.target.checked)}
+                    className="h-4 w-4 accent-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                  />
+                </label>
+                {aiConsent !== 'accepted' && <p className="mt-2 text-xs text-forestDeep/70">Choose “Yes, ask the AI” on Review to enable this option.</p>}
+              </div>
+            </details>
+
+            {canReset && (
+              <button
+                type="button"
+                onClick={onReset}
+                title="Start a new request"
+                aria-label="Start a new request"
+                className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden lg:inline">New</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setLogoutError(null);
+                setLogoutDialogOpen(true);
+              }}
+              aria-label="Sign out"
+              className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:border-coral hover:text-coralInk transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden xl:inline">Sign out</span>
+            </button>
+          </>
+        }
+      />
 
       <dialog
         ref={dialogRef}

@@ -9,7 +9,6 @@ import {
   type CSSProperties,
 } from 'react';
 import * as THREE from 'three';
-import Link from 'next/link';
 import { ChevronDown, UserRound, UsersRound } from 'lucide-react';
 import {
   clamp,
@@ -18,6 +17,7 @@ import {
   useSmoothedScrollProgress,
 } from '@/lib/scroll';
 import { useWorkspaceTransitionActive } from '@/components/TransitionProvider';
+import RM from '@/lib/rhea-motion';
 import styles from './ChooseYourSide.module.css';
 
 export type SideRole = 'client' | 'freelancer';
@@ -150,6 +150,7 @@ export function ChooseYourSide({
   const [previewRoleCurrent, setPreviewRoleCurrent] =
     useState<SideRole | null>(null);
   const [collageVisible, setCollageVisible] = useState(true);
+  const demoAnimationActiveRef = useRef(false);
   const isOnRef = useRef(false);
   const reducedMotionRef = useRef(false);
   const modalWasOpenRef = useRef(false);
@@ -158,6 +159,14 @@ export function ChooseYourSide({
   const navigationBypassRef = useRef(false);
   const previousTargetProgressRef = useRef(0);
   const transitionActive = useWorkspaceTransitionActive();
+
+  function launchDemo(button: HTMLButtonElement) {
+    if (demoAnimationActiveRef.current || entering || demoLoading) return;
+    demoAnimationActiveRef.current = true;
+    void RM.rocket(button, { onLaunch: onDemo }).finally(() => {
+      demoAnimationActiveRef.current = false;
+    });
+  }
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -687,37 +696,18 @@ export function ChooseYourSide({
             <span className={styles.cardName}>{isClient ? 'Client' : 'Freelancer'}</span>
             <span className={styles.cardDescription}>{description}</span>
           </button>
-          {isClient ? (
-            <Link
-              className={styles.cardLink}
-              href="/client"
-              prefetch={false}
-              aria-label="Explore the client experience"
-              aria-disabled={entering}
-              tabIndex={entering ? -1 : undefined}
-              onClick={(event) => {
-                if (entering) event.preventDefault();
-              }}
-              onMouseEnter={() => setPreviewRole(role)}
-              onFocus={() => setPreviewRole(role)}
-              onBlur={() => setPreviewRole(null)}
-            >
-              Explore
-            </Link>
-          ) : (
-            <button
-              type="button"
-              className={styles.cardLink}
-              aria-label="Explore the freelancer experience"
-              disabled={entering}
-              onClick={(event) => onChooseRole(role, event.currentTarget)}
-              onMouseEnter={() => setPreviewRole(role)}
-              onFocus={() => setPreviewRole(role)}
-              onBlur={() => setPreviewRole(null)}
-            >
-              Explore
-            </button>
-          )}
+          <button
+            type="button"
+            className={styles.cardLink}
+            aria-label={`Explore the ${isClient ? 'client' : 'freelancer'} experience`}
+            disabled={entering}
+            onClick={(event) => onChooseRole(role, event.currentTarget)}
+            onMouseEnter={() => setPreviewRole(role)}
+            onFocus={() => setPreviewRole(role)}
+            onBlur={() => setPreviewRole(null)}
+          >
+            Explore
+          </button>
           {previewRoleCurrent === role && selectedRole !== role && (
             <aside
               className={styles.preview}
@@ -887,7 +877,7 @@ export function ChooseYourSide({
             <button
               type="button"
               className={styles.demoButton}
-              onClick={onDemo}
+              onClick={(event) => launchDemo(event.currentTarget)}
               disabled={entering || demoLoading}
             >
               {demoLoading ? 'Opening demo…' : 'Try the demo'}

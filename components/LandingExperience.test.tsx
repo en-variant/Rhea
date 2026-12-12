@@ -1,9 +1,46 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
+import { createRef } from 'react';
 import { LandingExperience } from './LandingExperience';
+import { AuthModal, type AuthModalHandle } from '@/components/auth/AuthModal';
 import type { AuthUser } from '@/lib/auth';
+
+const { routerPushMock, routerReplaceMock } = vi.hoisted(() => ({
+  routerPushMock: vi.fn(),
+  routerReplaceMock: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: routerPushMock, replace: routerReplaceMock }),
+}));
+
+vi.mock('@/lib/rhea-motion', () => ({
+  default: {
+    rocket: vi.fn(async (_button: HTMLElement, options?: { onLaunch?: () => void }) => {
+      options?.onLaunch?.();
+    }),
+    flipSwap: vi.fn(async (_element: HTMLElement, mutate: () => void | Promise<void>) => {
+      await mutate();
+    }),
+    flipApart: vi.fn(async (_element: HTMLElement, mutate: () => void | Promise<void>) => {
+      await mutate();
+    }),
+    typeInto: vi.fn(async () => undefined),
+    morph: vi.fn((_trigger: HTMLElement, card: HTMLElement, options?: { backdrop?: HTMLElement }) => ({
+      async open() {
+        card.hidden = false;
+        if (options?.backdrop) options.backdrop.hidden = false;
+      },
+      async close() {
+        card.hidden = true;
+        if (options?.backdrop) options.backdrop.hidden = true;
+      },
+    })),
+    commit: vi.fn(async (mutate: () => void) => mutate()),
+  },
+}));
 
 function renderLanding(onSuccess: (user: AuthUser) => void = () => undefined) {
   return render(<LandingExperience onSuccess={onSuccess} />);
@@ -15,6 +52,8 @@ let originalClose: PropertyDescriptor | undefined;
 let originalIntersectionObserver: PropertyDescriptor | undefined;
 
 beforeEach(() => {
+  routerPushMock.mockClear();
+  routerReplaceMock.mockClear();
   originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
@@ -92,6 +131,37 @@ afterEach(() => {
 });
 
 describe('LandingExperience', () => {
+  it('keeps auth-modal opening and form state local to the modal', () => {
+    const modalRef = createRef<AuthModalHandle>();
+    let hostRenders = 0;
+
+    function ModalHost() {
+      hostRenders += 1;
+      return (
+        <>
+          <button type="button" onClick={() => modalRef.current?.open()}>
+            Open auth modal
+          </button>
+          <AuthModal ref={modalRef} onSuccess={() => undefined} />
+        </>
+      );
+    }
+
+    render(<ModalHost />);
+    const initialHostRenders = hostRenders;
+    const originalOverflow = document.body.style.overflow;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open auth modal' }));
+    fireEvent.change(screen.getByLabelText('Email address'), {
+      target: { value: 'rhea@example.test' },
+    });
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email address')).toHaveValue('rhea@example.test');
+    expect(hostRenders).toBe(initialHostRenders);
+    expect(document.body.style.overflow).toBe(originalOverflow);
+  });
+
   it('starts the page at role choice and keeps the remaining sections in order', () => {
     const { container } = renderLanding();
     const sectionIds = Array.from(container.querySelectorAll('main > section'), (section) => section.id);
@@ -102,7 +172,7 @@ describe('LandingExperience', () => {
     expect(screen.getByRole('link', { name: 'How it works' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Two sides. One shared understanding.' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Choose your side' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Explore the client experience' })).toHaveAttribute('href', '/client');
+    expect(screen.getByRole('button', { name: 'Explore the client experience' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Explore the freelancer experience' })).toBeInTheDocument();
     expect(container.querySelector('[data-thread-story-cards]')).toBeInTheDocument();
     expect(container.querySelector('[data-scroll-hint]')).toHaveTextContent('Scroll down');
@@ -141,7 +211,7 @@ describe('LandingExperience', () => {
     expect(storyCards[1]).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('shows role-specific questions and opens a closable client login dialog', async () => {
+  it('opens the Client login dialog immediately and removes its story thread on close', async () => {
     renderLanding();
 
     expect(screen.getByRole('heading', { name: 'Two sides. One shared understanding.' })).toBeInTheDocument();
@@ -149,59 +219,101 @@ describe('LandingExperience', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
     expect(screen.getByText('How many pages should the website have?')).toBeInTheDocument();
+    expect(document.body.querySelector('path[stroke="#FF6F59"]')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close client sign in' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(document.body.querySelector('path[stroke="#FF6F59"]')).not.toBeInTheDocument();
   });
 
-  it('restores role cards after the sign-in dialog closes', async () => {
+  it('opens the isolated auth modal from Sign in without locking page scroll', () => {
+    renderLanding();
+    const originalOverflow = document.body.style.overflow;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
+    expect(document.body.style.overflow).toBe(originalOverflow);
+  });
+
+  it('preserves role-card scroll reveal progress while the auth modal is open', async () => {
     const { container } = renderLanding();
     const clientCard = container.querySelector<HTMLElement>('[data-role="client"]');
     if (!clientCard) throw new Error('Expected the Client role card to render.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Close client sign in' })).toBeInTheDocument());
+    const revealOpacity = clientCard.style.getPropertyValue('--reveal-opacity');
+    const pointerEvents = clientCard.style.getPropertyValue('--card-pointer-events');
     fireEvent.click(screen.getByRole('button', { name: 'Close client sign in' }));
 
-    await waitFor(() => expect(clientCard.style.getPropertyValue('--reveal-opacity')).toBe('1'));
-    expect(clientCard.style.getPropertyValue('--card-pointer-events')).toBe('auto');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(clientCard.style.getPropertyValue('--reveal-opacity')).toBe(revealOpacity);
+    expect(clientCard.style.getPropertyValue('--card-pointer-events')).toBe(pointerEvents);
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Try the demo' })).toBeEnabled();
   });
 
-  it('opens and closes the portaled modal ten times for both roles', async () => {
+  it('opens and closes the auth modal repeatedly without changing page scroll styles', async () => {
     const { container } = renderLanding();
     const client = screen.getByRole('button', { name: 'Choose Client' });
-    const freelancer = screen.getByRole('button', { name: 'Choose Freelancer' });
+    const originalOverflow = document.body.style.overflow;
     for (let attempt = 0; attempt < 10; attempt += 1) {
-      const isFreelancer = attempt % 2 === 1;
-      const trigger = isFreelancer ? freelancer : client;
-      fireEvent.click(trigger);
-      expect(screen.getByRole('heading', {
-        name: isFreelancer ? 'Freelancer workspace is launching soon' : 'Client sign in',
-      })).toBeInTheDocument();
+      fireEvent.click(client);
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
+      });
       expect(document.body.querySelector('dialog')).toBeInTheDocument();
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: isFreelancer ? 'Close freelancer launch notice' : 'Close client sign in',
-        }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Close client sign in' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(document.activeElement).toBe(trigger);
+      expect(document.activeElement).toBe(client);
     }
     expect(container.querySelector('.landing-dialog')).not.toBeInTheDocument();
-    expect(document.body.style.overflow).toBe('');
+    expect(document.body.style.overflow).toBe(originalOverflow);
     expect(document.body.style.paddingRight).toBe('');
   }, 15000);
+
+  it('removes the Client dialog when the landing view unmounts', () => {
+    const { unmount } = renderLanding();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
+    expect(document.body.querySelector('dialog.landing-dialog')).toBeInTheDocument();
+
+    unmount();
+
+    expect(document.body.querySelector('dialog.landing-dialog')).not.toBeInTheDocument();
+  });
+
+  it('reverses an in-flight Client close when the modal is reopened', async () => {
+    renderLanding();
+    const client = screen.getByRole('button', { name: 'Choose Client' });
+
+    fireEvent.click(client);
+    fireEvent.click(screen.getByRole('button', { name: 'Close client sign in' }));
+    fireEvent.click(client);
+
+    const dialog = document.body.querySelector('dialog.landing-dialog');
+    expect(dialog).toBeInTheDocument();
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 450));
+    });
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close client sign in' }));
+    await waitFor(() => expect(document.body.querySelector('dialog.landing-dialog')).not.toBeInTheDocument());
+  });
 
   it('closes on Escape and backdrop clicks', async () => {
     renderLanding();
     const client = screen.getByRole('button', { name: 'Choose Client' });
     fireEvent.click(client);
+    await waitFor(() => expect(document.body.querySelector('dialog')).not.toBeNull());
     const dialog = document.body.querySelector('dialog');
     if (!dialog) throw new Error('Expected the portaled role dialog to render.');
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     fireEvent.click(client);
+    await waitFor(() => expect(document.body.querySelector('dialog')).not.toBeNull());
     fireEvent.click(document.body.querySelector('dialog')!);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
@@ -246,11 +358,12 @@ describe('LandingExperience', () => {
     expect(clientCard.style.getPropertyValue('--reveal-opacity')).toBe('1');
   });
 
-  it('keeps the role pop-up open when the landing experience rerenders', () => {
+  it('keeps the role pop-up open when the landing experience rerenders', async () => {
     const onSuccess = () => undefined;
     const { container, rerender } = renderLanding(onSuccess);
 
     fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
     const main = container.querySelector('main');
     if (!main) throw new Error('Expected the landing page to render.');
     fireEvent.pointerMove(main, { pointerType: 'mouse', clientX: 120, clientY: 100 });
@@ -260,24 +373,38 @@ describe('LandingExperience', () => {
     expect(screen.getByRole('button', { name: 'Close client sign in' })).toBeInTheDocument();
   });
 
-  it('opens the freelancer launch notice and routes its CTA to client sign-in', async () => {
-    const onDemo = vi.fn();
-    render(<LandingExperience onSuccess={() => undefined} onDemo={onDemo} />);
+  it('opens and closes the Freelancer notice in place', async () => {
+    renderLanding();
+    const freelancer = screen.getByRole('button', { name: 'Choose Freelancer' });
 
+    fireEvent.click(freelancer);
+
+    expect(routerPushMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: 'Freelancer workspace is launching soon',
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close freelancer notice' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(freelancer);
+  });
+
+  it('switches from the Freelancer notice to Client sign-in without leaving an overlay', async () => {
+    renderLanding();
     fireEvent.click(screen.getByRole('button', { name: 'Choose Freelancer' }));
-    expect(screen.getByRole('heading', {
-      name: 'Freelancer workspace is launching soon',
-    })).toBeInTheDocument();
-    const notice = screen.getByRole('dialog');
-    expect(notice).toHaveClass('max-w-xl');
-    expect(notice.querySelector('[data-freelancer-reveal]')).toHaveAttribute('aria-hidden', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Continue as client' }));
-    expect(screen.getByRole('dialog')).toHaveClass('max-w-5xl');
-    expect(notice.querySelector('[data-freelancer-reveal]')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Try the demo' }));
-    expect(onDemo).toHaveBeenCalledOnce();
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Freelancer workspace is launching soon',
+      }),
+    ).not.toBeInTheDocument();
+    expect(document.body.querySelectorAll('dialog')).toHaveLength(1);
   });
 
   it('updates the live receipt when a chapter receives keyboard focus', async () => {

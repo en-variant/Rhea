@@ -56,11 +56,13 @@ describe('InteractiveEffects', () => {
           <a href="#client">
             Explore <svg className="lucide lucide-arrow-right" aria-hidden="true" />
           </a>
+          <button type="button">Choose Client</button>
         </article>
       </>,
     );
     const card = document.querySelector('article[data-interactive-card="role"]');
     const link = screen.getByRole('link', { name: 'Explore' });
+    const control = screen.getByRole('button', { name: 'Choose Client' });
     const arrow = link.querySelector('svg');
     if (!arrow) throw new Error('Expected the role card arrow to render.');
 
@@ -71,6 +73,11 @@ describe('InteractiveEffects', () => {
     expect(arrow).not.toHaveAttribute('data-interactive-arrow-active');
     expect(link).not.toHaveAttribute('data-interactive-hover');
     expect(document.body.querySelector('.rhea-interactive-arrow-clone')).not.toBeInTheDocument();
+
+    fireEvent.pointerDown(control);
+    fireEvent.click(control);
+    expect(control).not.toHaveAttribute('data-interactive-pressed');
+    expect(control).not.toHaveAttribute('data-interactive-clicked');
   });
 
   it('activates custom role buttons with Enter without adding detached effects', () => {

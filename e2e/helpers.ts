@@ -10,10 +10,21 @@ export async function openWorkspace(page: Page) {
   await page.goto(`${baseUrl}/workspace`);
 }
 
+export async function holdToReview(page: Page) {
+  const review = page.getByRole('button', { name: /Review my request/ });
+  await review.focus();
+  await page.keyboard.down('Enter');
+  try {
+    await expect(page.getByRole('heading', { name: 'What your request proves.' })).toBeVisible();
+  } finally {
+    await page.keyboard.up('Enter');
+  }
+}
+
 export async function enterWorkspace(page: Page, request = 'Build a modern website quickly. It should have a menu and a contact form.') {
   await openWorkspace(page);
   await page.getByLabel('Client project request').fill(request);
-  await page.getByRole('button', { name: 'Review my request' }).click();
+  await holdToReview(page);
 }
 
 export async function enterDecide(page: Page, request = 'Build a modern website quickly. It should have a menu and a contact form.') {
