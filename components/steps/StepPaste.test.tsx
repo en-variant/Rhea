@@ -28,6 +28,10 @@ beforeEach(() => {
     removeListener: () => undefined,
     dispatchEvent: () => false,
   }));
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    disconnect() {}
+  });
   toPng.mockReset();
   toPng.mockResolvedValue('data:image/png;base64,old-content');
 });
@@ -49,7 +53,10 @@ describe('StepPaste project type transition', () => {
     });
 
     render(<StepPaste />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Logo and branding' }));
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Website' }), { key: 'ArrowRight' });
+
+    expect(screen.getByRole('radio', { name: 'Logo and branding' })).toBeChecked();
+    expect(useRheaStore.getState().projectType).toBe('website');
 
     await waitFor(() => {
       expect(useRheaStore.getState().projectType).toBe('branding');
@@ -62,9 +69,9 @@ describe('StepPaste project type transition', () => {
     expect(screen.getByRole('button', { name: 'Fairly clear branding' })).toBeInTheDocument();
   });
 
-  it('does not start a transition when the selected type is clicked again', () => {
+  it('does not start a transition when the selected type cannot move further left', () => {
     render(<StepPaste />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Website' }));
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Website' }), { key: 'ArrowLeft' });
 
     expect(toPng).not.toHaveBeenCalled();
     expect(useRheaStore.getState().projectType).toBe('website');

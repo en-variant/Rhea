@@ -7,6 +7,7 @@ import type {
 
 export interface PaperSwapHandle {
   swap(update: () => void): Promise<void>;
+  prepare(): Promise<string | null>;
 }
 
 export interface PaperSwapProps {
@@ -14,6 +15,7 @@ export interface PaperSwapProps {
   crumpleDuration?: number;
   crumpleAmount?: number;
   fadeMs?: number;
+  snapshotScale?: number;
   className?: string;
   style?: CSSProperties;
 }

@@ -20,6 +20,10 @@ beforeEach(() => {
     removeListener: () => undefined,
     dispatchEvent: () => false,
   }));
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    disconnect() {}
+  });
 });
 
 afterEach(() => {
@@ -69,7 +73,7 @@ describe('project-specific sample requests', () => {
   it('keeps branding selected for every branding sample and reviews branding requirements', async () => {
     render(<StepPaste />);
     const branding = screen.getByRole('radio', { name: 'Logo and branding' });
-    fireEvent.click(branding);
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Website' }), { key: 'ArrowRight' });
     const request = screen.getByLabelText('Client project request');
     for (const [label, phrase] of [
       ['Vague request', 'modern logo and branding'],
@@ -95,9 +99,9 @@ describe('project-specific sample requests', () => {
 
   it('still offers the original website samples when switching back', () => {
     render(<StepPaste />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Logo and branding' }));
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Website' }), { key: 'ArrowRight' });
     const website = screen.getByRole('radio', { name: 'Website' });
-    fireEvent.click(website);
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Logo and branding' }), { key: 'ArrowLeft' });
     const request = screen.getByLabelText('Client project request');
     for (const [label, phrase] of [
       ['Vague request', 'Build a modern website quickly.'],
@@ -113,6 +117,22 @@ describe('project-specific sample requests', () => {
 });
 
 describe('stationary review actions', () => {
+  it('uses the direction-aware fill on confirmed and missing cards only', () => {
+    useRheaStore.getState().setText('Build a website with a menu and a contact form.');
+    useRheaStore.getState().runAnalysis();
+    const analysis = useRheaStore.getState().analysis!;
+    const expectedConfirmed = analysis.items.filter((item) => item.label === 'confirmed').length;
+    const expectedMissing = analysis.items.filter((item) => item.label === 'missing').length;
+    const { container } = render(<StepReview />);
+    const cards = [...container.querySelectorAll<HTMLElement>('.hfc')];
+
+    expect(cards.filter((card) => card.style.getPropertyValue('--hfc-fill') === '#1f4d3a')).toHaveLength(expectedConfirmed);
+    expect(cards.filter((card) => card.style.getPropertyValue('--hfc-fill') === '#9f3b2a')).toHaveLength(expectedMissing);
+    expect(cards).toHaveLength(expectedConfirmed + expectedMissing);
+    expect(cards.every((card) => card.style.getPropertyValue('--hfc-ink') === '#f6f1e4')).toBe(true);
+    expect(cards.every((card) => card.style.getPropertyValue('--hfc-pad') === '16px')).toBe(true);
+  });
+
   it('skips delegated pointer and press effects while retaining navigation', () => {
     useRheaStore.getState().setText('Build a website.');
     useRheaStore.getState().runAnalysis();

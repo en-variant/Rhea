@@ -6,11 +6,17 @@ import { ArrowRight, Globe, Palette, Sparkles } from 'lucide-react';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import HoldToSubmit from '@/components/HoldToSubmit';
-import PaperSwap from '@/components/PaperSwap';
+import PaperSwap, { type PaperSwapHandle } from '@/components/PaperSwap';
+import RubberSegment from '@/components/RubberSegment';
 import { EMPTY_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
 import RM from '@/lib/rhea-motion';
 import type { ProjectType } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
+
+const PROJECT_TYPE_ITEMS = [
+  { value: 'website', label: 'Website', icon: <Globe className="h-3.5 w-3.5" aria-hidden="true" /> },
+  { value: 'branding', label: 'Logo and branding', icon: <Palette className="h-3.5 w-3.5" aria-hidden="true" /> },
+] as const;
 
 const SAMPLES: Record<ProjectType, { id: string; label: string; text: string }[]> = {
   website: [
@@ -58,7 +64,7 @@ export function StepPaste() {
   const runAnalysis = useRheaStore((s) => s.runAnalysis);
 
   const requestRef = useRef<HTMLTextAreaElement>(null);
-  const swapRef = useRef<{ swap: (update: () => void) => Promise<void> } | null>(null);
+  const swapRef = useRef<PaperSwapHandle | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
   const canSubmit = text.trim().length > 0 && text.length <= 8000 && !isAnalyzing;
@@ -108,44 +114,21 @@ export function StepPaste() {
           <span className="text-xs font-mono uppercase tracking-wider text-forestDeep/70">
             Project type
           </span>
-          <div
-            role="radiogroup"
+          <RubberSegment
             aria-label="Project type"
-            className="project-type-track max-w-full rounded-xl bg-cream p-1 border border-forest/15"
-            data-project-type={projectType}
-          >
-            <span className="project-type-indicator" aria-hidden="true" />
-            <button
-              type="button"
-              role="radio"
-              aria-checked={projectType === 'website'}
-              onClick={() => changeProjectType('website')}
-              data-interactive-motion-surface=""
-              className={`relative inline-flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-1.5 text-xs font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
-                projectType === 'website'
-                  ? 'text-cream'
-                  : 'text-forestDeep/75 hover:text-forestDeep'
-              }`}
-            >
-              <Globe className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Website</span>
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={projectType === 'branding'}
-              onClick={() => changeProjectType('branding')}
-              data-interactive-motion-surface=""
-              className={`relative inline-flex items-center justify-center gap-1.5 rounded-lg px-2 sm:px-3.5 py-1.5 text-xs font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
-                projectType === 'branding'
-                  ? 'text-cream'
-                  : 'text-forestDeep/75 hover:text-forestDeep'
-              }`}
-            >
-              <Palette className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Logo and branding</span>
-            </button>
-          </div>
+            items={PROJECT_TYPE_ITEMS}
+            defaultValue={projectType}
+            onChange={changeProjectType}
+            size="md"
+            radius={12}
+            inset={4}
+            equalSlots={false}
+            trackColor="#f7f0e1"
+            thumbColor="#1f4d3a"
+            textColor="#1f4d3a"
+            activeTextColor="#f6f1e4"
+            className="w-[300px] max-w-full sm:w-[324px]"
+          />
         </div>
 
         <PaperSwap ref={swapRef}>

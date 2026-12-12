@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import './PaperCrumple.css';
+const PATH_CACHE = new Map();
 const spring = (value = 0) => ({ value, target: value, velocity: 0 });
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const finite = (value, fallback) => (Number.isFinite(value) ? value : fallback);
@@ -274,7 +275,6 @@ const PaperCrumple = ({
   className = '',
   style
 }) => {
-  const pathCache = useRef(null);
   const rootRef = useRef(null);
   const canvasRef = useRef(null);
   const hitRef = useRef(null);
@@ -375,13 +375,14 @@ const PaperCrumple = ({
       }
     }
     const pathKey = JSON.stringify([paperWidth, paperHeight, resolution, foldTotal, sharpness, depth, seed]);
-    if (pathCache.current?.key !== pathKey) {
-      pathCache.current = {
-        key: pathKey,
-        value: createPaperPath(original, indices, shortSide, foldTotal, sharpness, depth, finite(seed, 7))
-      };
+    if (!PATH_CACHE.has(pathKey)) {
+      PATH_CACHE.set(
+        pathKey,
+        createPaperPath(original, indices, shortSide, foldTotal, sharpness, depth, finite(seed, 7))
+      );
+      if (PATH_CACHE.size > 6) PATH_CACHE.delete(PATH_CACHE.keys().next().value);
     }
-    const paperPath = pathCache.current.value;
+    const paperPath = PATH_CACHE.get(pathKey);
     const renderPositions = new Float32Array(indices.length * 3);
     const renderNormals = new Float32Array(indices.length * 3);
     const renderUvs = new Float32Array(indices.length * 2);

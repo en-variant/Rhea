@@ -10,6 +10,7 @@ import { CursorTooltip } from '@/components/anim/CursorTooltip';
 import { HighlightSweep } from '@/components/anim/HighlightSweep';
 import { SplitText } from '@/components/anim/SplitText';
 import { Typewriter } from '@/components/anim/Typewriter';
+import HoverFillCard from '@/components/HoverFillCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { STEP_INTROS, pickCopy } from '@/lib/copy';
 import type { Item, Label } from '@/lib/schemas';
@@ -281,6 +282,52 @@ export function StepReview() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {groupItems.map((item, idx) => {
                     const isHovered = hoveredItemId === item.id;
+                    const cardContent = (
+                      <>
+                        <div className="flex items-start justify-between gap-2 mb-2">
+                          <h3 className="font-display text-base font-semibold text-forestDeep leading-snug">
+                            {item.topic}
+                          </h3>
+                          <StatusBadge label={item.label} compact />
+                        </div>
+
+                        {item.quote ? (
+                          <div className="rounded-xl bg-creamSoft px-2.5 py-1.5 mb-2 font-mono text-xs text-forestDeep">
+                            &ldquo;<Typewriter text={item.quote.text} />&rdquo;
+                          </div>
+                        ) : (
+                          <p className="font-mono text-xs text-coral mb-2">Not mentioned</p>
+                        )}
+
+                        <p className="text-xs text-forestDeep/80 leading-relaxed">{item.reason}</p>
+                      </>
+                    );
+
+                    if (label === 'confirmed' || label === 'missing') {
+                      return (
+                        <HoverFillCard
+                          key={item.id}
+                          as={motion.article}
+                          tabIndex={0}
+                          initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.25, delay: Math.min(idx * 0.03, 0.25) }}
+                          onMouseEnter={() => setHoveredItemId(item.id)}
+                          onMouseLeave={() => setHoveredItemId(null)}
+                          onFocus={() => setHoveredItemId(item.id)}
+                          onBlur={() => setHoveredItemId(null)}
+                          fill={label === 'confirmed' ? '#1f4d3a' : '#9f3b2a'}
+                          ink="#f6f1e4"
+                          padding="16px"
+                          className={`rounded-2xl border transition-colors focus-visible:outline-2 focus-visible:outline-forest ${
+                            isHovered ? 'bg-cream border-forest' : 'bg-cream/85 border-forest/15'
+                          }`}
+                        >
+                          {cardContent}
+                        </HoverFillCard>
+                      );
+                    }
+
                     return (
                       <motion.article
                         key={item.id}
@@ -298,22 +345,7 @@ export function StepReview() {
                             : 'bg-cream/85 border-forest/15'
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-2 mb-2">
-                          <h3 className="font-display text-base font-semibold text-forestDeep leading-snug">
-                            {item.topic}
-                          </h3>
-                          <StatusBadge label={item.label} compact />
-                        </div>
-
-                        {item.quote ? (
-                          <div className="rounded-xl bg-creamSoft px-2.5 py-1.5 mb-2 font-mono text-xs text-forestDeep">
-                            &ldquo;<Typewriter text={item.quote.text} />&rdquo;
-                          </div>
-                        ) : (
-                          <p className="font-mono text-xs text-coral mb-2">Not mentioned</p>
-                        )}
-
-                        <p className="text-xs text-forestDeep/80 leading-relaxed">{item.reason}</p>
+                        {cardContent}
                       </motion.article>
                     );
                   })}
