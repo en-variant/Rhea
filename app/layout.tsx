@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import { Caveat, DM_Sans, Fraunces, JetBrains_Mono } from 'next/font/google';
 import { AuthProvider } from '@/components/auth/AuthProvider';
 import { InteractiveEffects } from '@/components/InteractiveEffects';
-import IntroOverlayHost from '@/components/intro/IntroOverlayHost';
 import { TransitionProvider } from '@/components/TransitionProvider';
 import './globals.css';
 import '../lib/rhea-motion.css';
@@ -80,7 +79,6 @@ export default function RootLayout({
           <TransitionProvider>
             <div className="relative flex flex-1 flex-col">{children}</div>
             <InteractiveEffects />
-            <IntroOverlayHost />
           </TransitionProvider>
         </AuthProvider>
       </body>

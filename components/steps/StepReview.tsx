@@ -10,6 +10,7 @@ import { CursorTooltip } from '@/components/anim/CursorTooltip';
 import { HighlightSweep } from '@/components/anim/HighlightSweep';
 import { SplitText } from '@/components/anim/SplitText';
 import HoverFillCard from '@/components/HoverFillCard';
+import { StatusFlag } from '@/components/StatusFlag';
 import { StatusBadge } from '@/components/StatusBadge';
 import { STEP_INTROS, pickCopy } from '@/lib/copy';
 import type { Item, Label } from '@/lib/schemas';
@@ -343,7 +344,13 @@ export function StepReview() {
                           <h3 className="font-display text-base font-semibold text-forestDeep leading-snug">
                             {item.topic}
                           </h3>
-                          <StatusBadge label={item.label} compact />
+                          {item.label === 'confirmed' ? (
+                            <StatusFlag kind="confirmed" />
+                          ) : item.label === 'unclear' ? (
+                            <StatusFlag kind="tbc" />
+                          ) : (
+                            <StatusBadge label="missing" compact />
+                          )}
                         </div>
 
                         {item.quote ? (

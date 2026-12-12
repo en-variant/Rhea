@@ -53,6 +53,16 @@ function renderHeader(onLogout: () => Promise<void>) {
 }
 
 describe('AppHeader sign-out confirmation', () => {
+  it('keeps logged-in actions accessible without showing guest account links', () => {
+    renderHeader(vi.fn().mockResolvedValue(undefined));
+
+    expect(screen.getByRole('link', { name: 'Account' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Options')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Create account' })).not.toBeInTheDocument();
+  });
+
   it('opens the sign-out confirmation from the logo', async () => {
     const onLogout = vi.fn().mockResolvedValue(undefined);
     renderHeader(onLogout);

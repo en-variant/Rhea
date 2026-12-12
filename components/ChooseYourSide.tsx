@@ -9,7 +9,6 @@ import {
   type CSSProperties,
 } from 'react';
 import * as THREE from 'three';
-import Link from 'next/link';
 import { ChevronDown, UserRound, UsersRound } from 'lucide-react';
 import {
   clamp,
@@ -18,7 +17,6 @@ import {
   useSmoothedScrollProgress,
 } from '@/lib/scroll';
 import { useWorkspaceTransitionActive } from '@/components/TransitionProvider';
-import { useRipple } from '@/components/useRipple';
 import RM from '@/lib/rhea-motion';
 import styles from './ChooseYourSide.module.css';
 
@@ -152,8 +150,6 @@ export function ChooseYourSide({
   const [previewRoleCurrent, setPreviewRoleCurrent] =
     useState<SideRole | null>(null);
   const [collageVisible, setCollageVisible] = useState(true);
-  const clientRipple = useRipple();
-  const freelancerRipple = useRipple();
   const demoAnimationActiveRef = useRef(false);
   const isOnRef = useRef(false);
   const reducedMotionRef = useRef(false);
@@ -660,7 +656,6 @@ export function ChooseYourSide({
     index: number,
   ) => {
     const isClient = role === 'client';
-    const ripple = isClient ? clientRipple : freelancerRipple;
     const Icon = isClient ? UserRound : UsersRound;
     const question = roleContent[role].questions[0];
     return (
@@ -673,20 +668,7 @@ export function ChooseYourSide({
         data-interactive-card="role"
         data-role={role}
         data-role-selected={selectedRole === role ? 'true' : undefined}
-        onPointerDown={ripple.onPointerDown}
-        onKeyDown={ripple.onKeyDown}
       >
-        <div className={styles.rippleLayer} aria-hidden="true">
-          {ripple.ripples.map((item) => (
-            <span
-              key={item.id}
-              className={styles.ripple}
-              data-role-ripple
-              style={ripple.getRippleStyle(item)}
-              onAnimationEnd={() => ripple.removeRipple(item.id)}
-            />
-          ))}
-        </div>
         <div className={styles.cardFace}>
           <button
             type="button"
@@ -694,10 +676,7 @@ export function ChooseYourSide({
             aria-label={`Choose ${isClient ? 'Client' : 'Freelancer'}`}
             aria-pressed={selectedRole === role}
             disabled={entering}
-            onClick={(event) => {
-              const trigger = event.currentTarget;
-              ripple.scheduleActivation(() => onChooseRole(role, trigger));
-            }}
+            onClick={(event) => onChooseRole(role, event.currentTarget)}
             onMouseEnter={() => {
               setPreviewRole(role);
             }}
@@ -717,40 +696,18 @@ export function ChooseYourSide({
             <span className={styles.cardName}>{isClient ? 'Client' : 'Freelancer'}</span>
             <span className={styles.cardDescription}>{description}</span>
           </button>
-          {isClient ? (
-            <Link
-              className={styles.cardLink}
-              href="/client"
-              prefetch={false}
-              aria-label="Explore the client experience"
-              aria-disabled={entering}
-              tabIndex={entering ? -1 : undefined}
-              onClick={(event) => {
-                if (entering) event.preventDefault();
-              }}
-              onMouseEnter={() => setPreviewRole(role)}
-              onFocus={() => setPreviewRole(role)}
-              onBlur={() => setPreviewRole(null)}
-            >
-              Explore
-            </Link>
-          ) : (
-            <button
-              type="button"
-              className={styles.cardLink}
-              aria-label="Explore the freelancer experience"
-              disabled={entering}
-              onClick={(event) => {
-                const trigger = event.currentTarget;
-                ripple.scheduleActivation(() => onChooseRole(role, trigger));
-              }}
-              onMouseEnter={() => setPreviewRole(role)}
-              onFocus={() => setPreviewRole(role)}
-              onBlur={() => setPreviewRole(null)}
-            >
-              Explore
-            </button>
-          )}
+          <button
+            type="button"
+            className={styles.cardLink}
+            aria-label={`Explore the ${isClient ? 'client' : 'freelancer'} experience`}
+            disabled={entering}
+            onClick={(event) => onChooseRole(role, event.currentTarget)}
+            onMouseEnter={() => setPreviewRole(role)}
+            onFocus={() => setPreviewRole(role)}
+            onBlur={() => setPreviewRole(null)}
+          >
+            Explore
+          </button>
           {previewRoleCurrent === role && selectedRole !== role && (
             <aside
               className={styles.preview}
