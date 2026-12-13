@@ -7,10 +7,17 @@ export interface TourStepDef {
   text: string;
   basic: boolean;
   preferredStep: StudioStep;
+  requiredStudioState: {
+    studioStep: StudioStep;
+    advancedSettingsOpen: boolean;
+    targetSelector: string;
+  };
   hasShowMe?: boolean;
 }
 
-export const TOUR_STEPS_25: readonly TourStepDef[] = [
+type TourStepDefinition = Omit<TourStepDef, 'requiredStudioState'>;
+
+const TOUR_STEP_DEFINITIONS: readonly TourStepDefinition[] = [
   {
     id: 'studio-overview',
     title: 'Your sketch space',
@@ -190,6 +197,19 @@ export const TOUR_STEPS_25: readonly TourStepDef[] = [
   },
 ];
 
+export const TOUR_STEPS_25: readonly TourStepDef[] =
+  TOUR_STEP_DEFINITIONS.map((step) => ({
+    ...step,
+    requiredStudioState: {
+      studioStep: step.preferredStep,
+      advancedSettingsOpen: step.id === 'advanced',
+      targetSelector:
+        step.id === 'advanced'
+          ? '[data-tour="advanced-panel"]'
+          : `[data-tour="${step.id}"]`,
+    },
+  }));
+
 export function getTourStepsForLevel(
   level: StudioKnowledgeLevel,
 ): TourStepDef[] {
@@ -199,6 +219,7 @@ export function getTourStepsForLevel(
 }
 
 export const TOUR_MEMORY_KEY = 'rhea-studio-tour-v1';
+export const TOUR_DISMISSED_KEY = 'puzzle_board_tour_dismissed';
 
 export interface TourMemory {
   level: StudioKnowledgeLevel;
@@ -233,5 +254,27 @@ export function writeTourMemory(mem: TourMemory): void {
     window.localStorage.setItem(TOUR_MEMORY_KEY, JSON.stringify(mem));
   } catch {
     // Ignore quota errors
+  }
+}
+
+export function readTourDismissed(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(TOUR_DISMISSED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function writeTourDismissed(dismissed: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (dismissed) {
+      window.localStorage.setItem(TOUR_DISMISSED_KEY, 'true');
+    } else {
+      window.localStorage.removeItem(TOUR_DISMISSED_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts
   }
 }

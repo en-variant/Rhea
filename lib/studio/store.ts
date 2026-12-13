@@ -44,6 +44,7 @@ import {
   type ColorRole,
   type ColorSystem,
   type DesignDoc,
+  type GradientStop,
   type Page,
   type PhotoRef,
   type Tokens,
@@ -253,6 +254,7 @@ export interface DesignStoreState {
   applyTextSize: (size: TextSizePresetId) => ActionResult;
   applyCorners: (corners: CornersPresetId) => ActionResult;
   applyBlend: (presetId: GradientPresetId | null) => ActionResult;
+  applyCustomBlend: (stops: GradientStop[]) => ActionResult;
   applyToAllPages: (
     blockType: 'header' | 'footer',
     patch: { variant?: string; props?: Record<string, unknown> },
@@ -1214,6 +1216,43 @@ export const useDesignStore = create<DesignStoreState>()(
             {
               coachMessage: COACH_MESSAGES.blendChanged(preset.name),
               logLabel: `Colour blend: ${preset.name}`,
+            },
+          );
+        },
+
+        applyCustomBlend: (stops) => {
+          const state = get();
+          if (!state.doc) return { ok: false, reason: 'No design loaded.' };
+          const gradient = GradientSchema.safeParse({
+            enabled: true,
+            kind: 'linear',
+            angle: 110,
+            stops,
+            usedOn: ['hero', 'primaryButton'],
+          });
+          if (!gradient.success) {
+            return { ok: false, reason: 'Invalid custom colour blend.' };
+          }
+          return commitDoc(
+            {
+              ...state.doc,
+              tokens: {
+                ...state.doc.tokens,
+                gradient: gradient.data,
+              },
+              ...(state.doc.colorSystem
+                ? {
+                    colorSystem: {
+                      ...state.doc.colorSystem,
+                      linkGradient: false,
+                    },
+                  }
+                : {}),
+              touched: { ...state.doc.touched, gradient: true },
+            },
+            {
+              coachMessage: COACH_MESSAGES.blendChanged('Custom blend'),
+              logLabel: 'Colour blend: Custom blend',
             },
           );
         },

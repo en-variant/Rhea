@@ -31,7 +31,12 @@ import {
 } from '@/lib/studio/level';
 import type { LayoutPlan } from '@/lib/studio/plan';
 import { useDesignStore } from '@/lib/studio/store';
-import { readTourMemory } from '@/lib/studio/tourSteps';
+import {
+  readTourDismissed,
+  readTourMemory,
+  writeTourDismissed,
+  writeTourMemory,
+} from '@/lib/studio/tourSteps';
 import { CoachLine } from './CoachLine';
 import type { DeviceMode } from './DeviceFrame';
 import { autoFillPhotos, PhotoPickerModal } from './PhotoPickerModal';
@@ -129,6 +134,9 @@ export default function StudioClient() {
   const [tourLevelOverride, setTourLevelOverride] =
     useState<StudioKnowledgeLevel | null>(null);
   const [tourJumpStepId, setTourJumpStepId] = useState<string | null>(null);
+  const [tourDismissed, setTourDismissed] = useState(() =>
+    readTourDismissed(),
+  );
   const [aiPlanStatus, setAiPlanStatus] =
     useState<StepPlanAiState['status']>('idle');
   const [aiPlanNote, setAiPlanNote] = useState<string | undefined>(undefined);
@@ -136,6 +144,24 @@ export default function StudioClient() {
   const [aiRegenCount, setAiRegenCount] = useState(0);
   const [pendingAiPlan, setPendingAiPlan] = useState<LayoutPlan | null>(null);
   const lastPhotoCatRef = useRef<string | null>(null);
+
+  const openTourManually = (
+    levelOverride: StudioKnowledgeLevel | null,
+    jumpStepId: string | null = null,
+  ) => {
+    writeTourDismissed(false);
+    setTourDismissed(false);
+    setTourLevelOverride(levelOverride);
+    setTourJumpStepId(jumpStepId);
+    if (!jumpStepId) {
+      writeTourMemory({
+        level: levelOverride ?? getStudioLevel(),
+        lastStep: 0,
+        done: false,
+      });
+    }
+    setTourOpen(true);
+  };
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'test') return;
@@ -346,12 +372,16 @@ export default function StudioClient() {
   useEffect(() => {
     if (process.env.NODE_ENV === 'test') return;
     if (!rheaHydrated || !doc) return;
+    if (tourDismissed) return;
     const level = getStudioLevel();
     if (level === 'expert') return;
     const mem = readTourMemory();
-    if (mem?.done) return;
+    if (mem?.done) {
+      writeTourDismissed(true);
+      return;
+    }
     setTourOpen(true);
-  }, [rheaHydrated, doc, setTourOpen]);
+  }, [rheaHydrated, doc, setTourOpen, tourDismissed]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -586,24 +616,16 @@ export default function StudioClient() {
               setCoachMessage(COACH_MESSAGES.redid);
             }}
             onOpenTour={() => {
-              setTourLevelOverride(null);
-              setTourJumpStepId(null);
-              setTourOpen(true);
+              openTourManually(null);
             }}
             onOpenFullTour={() => {
-              setTourLevelOverride('new');
-              setTourJumpStepId(null);
-              setTourOpen(true);
+              openTourManually('new');
             }}
             onOpenQuickTour={() => {
-              setTourLevelOverride('basic');
-              setTourJumpStepId(null);
-              setTourOpen(true);
+              openTourManually('basic');
             }}
             onJumpToTourStep={(id) => {
-              setTourLevelOverride('new');
-              setTourJumpStepId(id);
-              setTourOpen(true);
+              openTourManually('new', id);
             }}
             onRequestReset={() => setConfirmResetOpen(true)}
             onOpenAdvanced={() => setAdvancedOpen(true)}
@@ -699,10 +721,15 @@ export default function StudioClient() {
           photosEnabled={photosEnabled}
           device={device}
           onChangeDevice={setDevice}
-          onSelectStudioStep={setStep}
+          onSelectStudioStep={(studioStep, advancedSettingsOpen) => {
+            setStep(studioStep);
+            setAdvancedOpen(advancedSettingsOpen);
+          }}
           onClose={(skipped) => {
             setTourOpen(false);
             setTourJumpStepId(null);
+            writeTourDismissed(true);
+            setTourDismissed(true);
             if (skipped) {
               setToastPaused(false);
               setActiveToast({

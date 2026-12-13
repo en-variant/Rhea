@@ -1,11 +1,12 @@
 'use client';
 
 import { memo, useEffect, useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  Plus,
   SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ import {
 import { contrast, onColor } from '@/lib/studio/contrast';
 import { STEP_PRIMARY_LABELS } from '@/lib/studio/copy';
 import { tokensToCssVars, tokensToDataAttrs } from '@/lib/studio/cssVars';
+import { deriveGradientCss } from '@/lib/studio/derive';
 import { STUDIO_FONT_STACKS } from '@/lib/studio/fontsLoader';
 import { GRADIENT_PRESETS } from '@/lib/studio/gradients';
 import {
@@ -67,6 +69,8 @@ function suggestAccessiblePrimary(primary: string): string | null {
   }
   return '#1F4D3A';
 }
+
+const EXTRA_BLEND_COLOURS = ['#EC4899', '#8B5CF6', '#14B8A6'] as const;
 
 const LookMiniPreview = memo(function LookMiniPreview({
   look,
@@ -140,6 +144,7 @@ export function StepLook({ device, answers }: StepLookProps) {
   const applyTextSize = useDesignStore((s) => s.applyTextSize);
   const applyCorners = useDesignStore((s) => s.applyCorners);
   const applyBlend = useDesignStore((s) => s.applyBlend);
+  const applyCustomBlend = useDesignStore((s) => s.applyCustomBlend);
   const setStep = useDesignStore((s) => s.setStep);
   const setAdvancedOpen = useDesignStore((s) => s.setAdvancedOpen);
 
@@ -151,11 +156,13 @@ export function StepLook({ device, answers }: StepLookProps) {
   } | null>(null);
   const [cornersPulseId, setCornersPulseId] = useState<string | null>(null);
   const [showAllLooks, setShowAllLooks] = useState(false);
+  const [hoveredLookId, setHoveredLookId] = useState<string | null>(null);
   const [previewsReady, setPreviewsReady] = useState(false);
   const [suggestedPrimary, setSuggestedPrimary] = useState<string | null>(null);
   const [suggestColoursOpen, setSuggestColoursOpen] = useState(false);
   const [suggestMatchingOpen, setSuggestMatchingOpen] = useState(false);
   const [suggestFontsOpen, setSuggestFontsOpen] = useState(false);
+  const [blendError, setBlendError] = useState<string | null>(null);
   const [suggestLookHint, setSuggestLookHint] = useState(false);
   const [matchIdeas, setMatchIdeas] = useState<{
     active: { harmony: HarmonyId; scheme: SchemeId; reason: string };
@@ -198,6 +205,32 @@ export function StepLook({ device, answers }: StepLookProps) {
   if (!doc || !firstPage) return null;
 
   const tokens: Tokens = doc.tokens;
+  const activeBlendPreset = tokens.gradient.enabled
+    ? GRADIENT_PRESETS.find(
+        (preset) =>
+          preset.kind === tokens.gradient.kind &&
+          preset.angle === tokens.gradient.angle &&
+          preset.stops.length === tokens.gradient.stops.length &&
+          preset.stops.every(
+            (stop, index) =>
+              stop.color === tokens.gradient.stops[index]?.color &&
+              stop.pos === tokens.gradient.stops[index]?.pos,
+          ),
+      )
+    : undefined;
+  const blendGradient = deriveGradientCss(tokens.gradient);
+  const flowingBlendGradient = `linear-gradient(${
+    tokens.gradient.kind === 'linear' ? tokens.gradient.angle : 110
+  }deg, ${tokens.gradient.stops
+    .map((stop) => `${stop.color} ${stop.pos}%`)
+    .join(', ')})`;
+  const nextBlendColour = EXTRA_BLEND_COLOURS.find(
+    (colour) => !tokens.gradient.stops.some((stop) => stop.color === colour),
+  );
+  const canAddBlendColour =
+    tokens.gradient.enabled &&
+    tokens.gradient.stops.length < 3 &&
+    nextBlendColour !== undefined;
   const activeLookId =
     EXTENDED_LOOKS.find(
       (look) =>
@@ -317,17 +350,33 @@ export function StepLook({ device, answers }: StepLookProps) {
                 <div
                   key={look.id}
                   data-tour-look-id={look.id}
+                  data-look-hovered={hoveredLookId === look.id}
                   role="button"
                   tabIndex={0}
                   aria-pressed={isSelected}
+                  onMouseEnter={() => setHoveredLookId(look.id)}
+                  onMouseLeave={() => setHoveredLookId(null)}
                   onClick={selectExtendedLook}
+                  style={
+                    {
+                      '--look-btn-bg': look.hoverTokens.btnBg,
+                      '--look-btn-text': look.hoverTokens.btnText,
+                      '--look-btn-border': look.hoverTokens.btnBorder,
+                      '--look-btn-hover-bg': look.hoverTokens.btnHoverBg,
+                      '--look-btn-hover-text': look.hoverTokens.btnHoverText,
+                      '--look-btn-hover-border': look.hoverTokens.btnHoverBorder,
+                      '--look-btn-hover-shadow': look.hoverTokens.btnHoverShadow,
+                      '--look-card-hover-bg': look.hoverTokens.cardHoverBg,
+                      '--look-card-hover-border': look.hoverTokens.cardHoverBorder,
+                    } as React.CSSProperties
+                  }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       selectExtendedLook();
                     }
                   }}
-                  className={`flex flex-col gap-2 rounded-2xl border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
+                  className={`studio-look-card flex flex-col gap-2 rounded-2xl border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
                     isSelected
                       ? 'border-forest ring-2 ring-forest bg-white'
                       : 'border-forest/15 bg-creamSoft/40 hover:border-forest/50'
@@ -998,15 +1047,51 @@ export function StepLook({ device, answers }: StepLookProps) {
           </div>
         </section>
 
-        {/* Quiet colour blend row */}
+        {/* Colour blend controls */}
         <section className="space-y-3 border-t border-forest/15 pt-4">
           <div className="flex min-h-11 items-center justify-between gap-3">
             <div>
-              <span className="block text-xs font-semibold text-forestDeep">
+              <span
+                className={`block text-xs font-semibold ${
+                  tokens.gradient.enabled
+                    ? 'animate-colour-blend bg-clip-text text-transparent'
+                    : 'text-forestDeep'
+                }`}
+                style={
+                  tokens.gradient.enabled
+                    ? {
+                        backgroundImage: flowingBlendGradient,
+                        backgroundClip: 'text',
+                        WebkitBackgroundClip: 'text',
+                        color: 'transparent',
+                        backgroundSize: '240% 240%',
+                      }
+                    : undefined
+                }
+              >
                 Add a colour blend
               </span>
               <span className="block text-[11px] text-forestDeep/70">
-                Applies across your opening area and main buttons
+                {tokens.gradient.enabled ? (
+                  <>
+                    Blending{' '}
+                    <span
+                      className="animate-colour-blend bg-clip-text font-semibold text-transparent"
+                      style={{
+                        backgroundImage: flowingBlendGradient,
+                        backgroundClip: 'text',
+                        WebkitBackgroundClip: 'text',
+                        color: 'transparent',
+                        backgroundSize: '240% 240%',
+                      }}
+                    >
+                      {tokens.gradient.stops.length} live colours
+                    </span>{' '}
+                    across your opening area and main buttons
+                  </>
+                ) : (
+                  'Applies across your opening area and main buttons'
+                )}
               </span>
             </div>
             <button
@@ -1014,53 +1099,154 @@ export function StepLook({ device, answers }: StepLookProps) {
               role="switch"
               aria-checked={tokens.gradient.enabled}
               aria-label="Add a colour blend"
-              onClick={() =>
-                applyBlend(tokens.gradient.enabled ? null : GRADIENT_PRESETS[0].id)
+              onClick={() => {
+                const result = applyBlend(
+                  tokens.gradient.enabled ? null : GRADIENT_PRESETS[0].id,
+                );
+                setBlendError(result.ok ? null : result.reason);
+              }}
+              style={
+                tokens.gradient.enabled
+                  ? { backgroundImage: flowingBlendGradient }
+                  : undefined
               }
               className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
                 tokens.gradient.enabled
-                  ? 'border-forest bg-forest'
+                  ? 'animate-colour-blend border-transparent shadow-sm'
                   : 'border-forest/30 bg-white'
               }`}
             >
-              <span
-                className={`inline-block h-4 w-4 rounded-full transition-transform ${
-                  tokens.gradient.enabled
-                    ? 'translate-x-5.5 bg-cream'
-                    : 'translate-x-1 bg-forestDeep/45'
+              <motion.span
+                animate={{ x: tokens.gradient.enabled ? 20 : 0 }}
+                transition={{
+                  type: 'spring',
+                  stiffness: 500,
+                  damping: 32,
+                  duration: prefersReduced ? 0 : undefined,
+                }}
+                className={`ml-1 inline-block h-4 w-4 rounded-full shadow-sm ${
+                  tokens.gradient.enabled ? 'bg-white' : 'bg-forestDeep/45'
                 }`}
               />
             </button>
           </div>
 
-          {tokens.gradient.enabled ? (
-            <div className="flex flex-wrap gap-2">
-              {GRADIENT_PRESETS.map((g) => {
-                const isActive =
-                  tokens.gradient.stops.length === g.stops.length &&
-                  tokens.gradient.stops[0]?.color === g.stops[0]?.color;
-                return (
-                  <button
-                    key={g.id}
-                    type="button"
-                    aria-label={`Apply ${g.name} colour blend`}
-                    aria-pressed={isActive}
-                    onClick={() => applyBlend(g.id)}
-                    className={`h-9 w-14 rounded-xl border-2 cursor-pointer transition-transform ${
-                      isActive
-                        ? 'border-forestDeep scale-105 ring-2 ring-forest/30'
-                        : 'border-white shadow-sm hover:scale-105'
-                    }`}
-                    style={{
-                      backgroundImage: `linear-gradient(135deg, ${g.stops
-                        .map((s) => `${s.color} ${s.pos}%`)
-                        .join(', ')})`,
-                    }}
+          <AnimatePresence initial={false}>
+            {tokens.gradient.enabled && (
+              <motion.div
+                key="colour-blend-tray"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{
+                  duration: prefersReduced ? 0 : 0.28,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="overflow-hidden"
+              >
+                <div className="mt-4 border-t border-forest/15 pt-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center">
+                      <div
+                        className="flex items-center -space-x-2"
+                        role="group"
+                        aria-label={`${tokens.gradient.stops.length} colours in blend`}
+                      >
+                        {tokens.gradient.stops.map((stop, index) => (
+                          <motion.span
+                            key={`${stop.color}-${index}`}
+                            initial={
+                              prefersReduced
+                                ? false
+                                : { scale: 0, x: -10, opacity: 0 }
+                            }
+                            animate={{ scale: 1, x: 0, opacity: 1 }}
+                            transition={{
+                              delay: prefersReduced ? 0 : index * 0.06,
+                              type: 'spring',
+                              stiffness: 420,
+                              damping: 22,
+                            }}
+                            style={{ backgroundColor: stop.color }}
+                            className="h-6 w-6 rounded-full border-2 border-cream shadow-sm"
+                            aria-hidden="true"
+                          />
+                        ))}
+                      </div>
+                      {canAddBlendColour ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!nextBlendColour) return;
+                            const colours = [
+                              ...tokens.gradient.stops.map((stop) => stop.color),
+                              nextBlendColour,
+                            ];
+                            const stops = colours.map((color, index) => ({
+                              color,
+                              pos: Math.round(
+                                (index * 100) / (colours.length - 1),
+                              ),
+                            }));
+                            const result = applyCustomBlend(stops);
+                            setBlendError(result.ok ? null : result.reason);
+                          }}
+                          className="ml-2.5 inline-flex min-h-8 items-center gap-1 rounded-full border border-forest/20 bg-white px-2.5 py-1 text-[11px] font-semibold text-forestDeep transition-colors hover:border-forest hover:bg-cream cursor-pointer"
+                        >
+                          <Plus className="h-3 w-3" aria-hidden="true" />
+                          Add colour
+                        </button>
+                      ) : (
+                        <span className="ml-2.5 text-[11px] text-forestDeep/65">
+                          Maximum 3 colours
+                        </span>
+                      )}
+                    </div>
+
+                    <label className="inline-flex items-center gap-2 text-[11px] font-medium text-forestDeep">
+                      Palette
+                      <select
+                        aria-label="Colour blend palette"
+                        value={activeBlendPreset?.id ?? 'custom'}
+                        onChange={(event) => {
+                          const preset = GRADIENT_PRESETS.find(
+                            (option) => option.id === event.currentTarget.value,
+                          );
+                          if (preset) {
+                            const result = applyBlend(preset.id);
+                            setBlendError(result.ok ? null : result.reason);
+                          }
+                        }}
+                        className="min-h-8 rounded-lg border border-forest/20 bg-white px-2 text-xs text-forestDeep focus-visible:outline-2 focus-visible:outline-forest"
+                      >
+                        {!activeBlendPreset && (
+                          <option value="custom">Custom blend</option>
+                        )}
+                        {GRADIENT_PRESETS.map((preset) => (
+                          <option key={preset.id} value={preset.id}>
+                            {preset.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <motion.div
+                    layout
+                    aria-label="Live colour blend preview"
+                    role="img"
+                    style={{ backgroundImage: blendGradient }}
+                    className="animate-colour-blend mt-3 h-2.5 w-full rounded-full"
                   />
-                );
-              })}
-            </div>
-          ) : null}
+                  {blendError && (
+                    <p role="alert" className="mt-2 text-xs text-coralInk">
+                      {blendError}
+                    </p>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <button
             type="button"
@@ -1085,7 +1271,10 @@ export function StepLook({ device, answers }: StepLookProps) {
       </div>
 
       {/* Right 60%: Read-only first page preview */}
-      <div data-tour="preview" className="min-h-0 overflow-y-auto bg-creamSoft/30 p-4">
+      <div
+        data-tour="preview"
+        className="stable-scroll-canvas min-h-0 overflow-y-auto bg-creamSoft/30 p-4"
+      >
         <DeviceFrame device={device}>
           <div className="transition-colors duration-200">
             <CanvasRoot pageName={firstPage.name} editMode={false}>

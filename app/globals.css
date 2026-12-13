@@ -35,6 +35,24 @@
   }
 }
 
+@keyframes colour-blend-flow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.animate-colour-blend {
+  background-size: 240% 240%;
+  animation: colour-blend-flow 3.4s ease infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-colour-blend {
+    animation: none;
+    background-position: 50% 50%;
+  }
+}
+
 .site-container {
   box-sizing: border-box;
   width: 100%;

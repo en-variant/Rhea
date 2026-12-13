@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pushMock = vi.fn();
@@ -46,10 +46,12 @@ describe('Spec 4 A: Design gate, skip, and knowledge level', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
   });
 
-  it('supports keyboard radio selection, Start designing, and stores level', () => {
+  it('supports keyboard radio selection and shows the launch state before navigating', () => {
+    vi.useFakeTimers();
     render(<DesignGate />);
 
     const radios = screen.getAllByRole('radio');
@@ -60,13 +62,24 @@ describe('Spec 4 A: Design gate, skip, and knowledge level', () => {
     expect(radios[1].getAttribute('aria-checked')).toBe('true');
 
     fireEvent.click(screen.getByRole('button', { name: 'Start designing' }));
+    expect(
+      screen.getByRole('button', { name: 'Opening canvas...' }),
+    ).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(520);
+    });
     expect(window.localStorage.getItem(STUDIO_LEVEL_KEY)).toBe('basic');
     expect(pushMock).toHaveBeenCalledWith('/studio');
   });
 
   it('Skip this part logs decision, sets designSkipped, preserves saved design, and shows Brief wording', () => {
+    vi.useFakeTimers();
     render(<DesignGate />);
     fireEvent.click(screen.getByRole('button', { name: 'Skip this part' }));
+    expect(screen.getByRole('button', { name: 'Skipping...' })).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(420);
+    });
 
     const rheaState = useRheaStore.getState();
     expect(rheaState.designSkipped).toBe(true);

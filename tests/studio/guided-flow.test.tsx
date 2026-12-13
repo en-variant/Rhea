@@ -24,6 +24,10 @@ vi.mock('next/navigation', () => ({
 import StudioClient from '@/components/studio/StudioClient';
 import { BANNED_DEFAULT_UI_WORDS } from '@/lib/studio/copy';
 import { useDesignStore } from '@/lib/studio/store';
+import {
+  readTourMemory,
+  TOUR_DISMISSED_KEY,
+} from '@/lib/studio/tourSteps';
 
 describe('Guided Studio acceptance flow and wording rules', () => {
   beforeEach(() => {
@@ -32,6 +36,30 @@ describe('Guided Studio acceptance flow and wording rules', () => {
 
   afterEach(() => {
     cleanup();
+    window.localStorage.removeItem(TOUR_DISMISSED_KEY);
+  });
+
+  it('only reopens a dismissed tour after an explicit replay and starts at step one', async () => {
+    window.localStorage.setItem(TOUR_DISMISSED_KEY, 'true');
+    render(<StudioClient />);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Help tour' }));
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Take the full tour' }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('dialog', { name: 'Your sketch space' }),
+      ).toBeTruthy();
+    });
+    expect(window.localStorage.getItem(TOUR_DISMISSED_KEY)).toBeNull();
+    expect(readTourMemory()).toMatchObject({
+      level: 'new',
+      lastStep: 0,
+      done: false,
+    });
   });
 
   it('completes the full acceptance test with Advanced settings closed and accurate coach lines', async () => {

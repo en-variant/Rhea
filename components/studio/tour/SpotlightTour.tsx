@@ -15,6 +15,7 @@ import {
   getTourStepsForLevel,
   readTourMemory,
   TOUR_STEPS_25,
+  writeTourDismissed,
   writeTourMemory,
   type TourStepDef,
 } from '@/lib/studio/tourSteps';
@@ -31,7 +32,10 @@ interface SpotlightTourProps {
   photosEnabled?: boolean;
   device?: DeviceMode;
   onChangeDevice?: (device: DeviceMode) => void;
-  onSelectStudioStep: (step: StudioStep) => void;
+  onSelectStudioStep: (
+    step: StudioStep,
+    advancedSettingsOpen: boolean,
+  ) => void;
   onClose: (skipped: boolean) => void;
 }
 
@@ -55,6 +59,13 @@ interface DemoBeat {
   dwellMs?: number;
   click?: boolean;
   action?: () => void;
+}
+
+interface TourWarning {
+  kind: 'demo' | 'target';
+  message: string;
+  recoveryIndex: number | null;
+  skipMissingStep: boolean;
 }
 
 type DesignHistory = ReturnType<typeof useDesignStore.getState>['history'];
@@ -274,7 +285,6 @@ export function SpotlightTour({
   const snapshotRef = useRef<TourSnapshot | null>(null);
   const zoomedElRef = useRef<HTMLElement | null>(null);
   const closedRef = useRef(false);
-  const navDirectionRef = useRef<'forward' | 'back'>('forward');
   const demoActiveDocRef = useRef<DesignDoc | null>(null);
   const deviceRef = useRef(device);
   const onChangeDeviceRef = useRef(onChangeDevice);
@@ -330,9 +340,13 @@ export function SpotlightTour({
     h: typeof window !== 'undefined' ? window.innerHeight : 800,
   });
   const [showMeActive, setShowMeActive] = useState(false);
+  const [stepWarning, setStepWarning] = useState<TourWarning | null>(null);
   const [keepPromptPending, setKeepPromptPending] = useState<{
     skipped: boolean;
   } | null>(null);
+  const completedDemoIdsRef = useRef(new Set<string>());
+  const runningDemoIdRef = useRef<string | null>(null);
+  const [measureVersion, setMeasureVersion] = useState(0);
   const [resumeOffer, setResumeOffer] = useState<number | null>(() => {
     if (jumpToStepId) return null;
     const mem = readTourMemory();
@@ -394,27 +408,40 @@ export function SpotlightTour({
       resetCameraTransform(zoomedElRef.current);
       zoomedElRef.current = null;
     }
+    if (currentStep) {
+      const required = currentStep.requiredStudioState;
+      onSelectStudioStepRef.current(
+        required.studioStep,
+        required.advancedSettingsOpen,
+      );
+      syncPagesUiForTourStep(currentStep.id);
+    }
+    setStepWarning(null);
     setTargetRect(null);
-  }, []);
+    setMeasureVersion((version) => version + 1);
+  }, [currentStep]);
 
   useEffect(() => {
     if (!open || closedRef.current || !currentStep || resumeOffer !== null || keepPromptPending !== null) {
       return;
     }
 
-    onSelectStudioStepRef.current(currentStep.preferredStep);
+    const requiredState = currentStep.requiredStudioState;
+    onSelectStudioStepRef.current(
+      requiredState.studioStep,
+      requiredState.advancedSettingsOpen,
+    );
     syncPagesUiForTourStep(currentStep.id);
 
     let rafId = 0;
+    let settleTimer = 0;
     let cancelled = false;
     let attempts = 0;
-    const isLazyModalStep =
-      currentStep.id === 'section-toolbar' ||
-      currentStep.id === 'picker-search' ||
-      currentStep.id === 'edit-text';
     const startAt =
       typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const maxWaitMs = isLazyModalStep ? 1200 : 250;
+    const maxWaitMs = 1500;
+    let resizeObserver: ResizeObserver | null = null;
+    let mutationObserver: MutationObserver | null = null;
 
     const cleanupZoom = () => {
       if (zoomedElRef.current) {
@@ -436,30 +463,39 @@ export function SpotlightTour({
         return;
       }
 
-      const readySelector = overrideSelector ?? `[data-tour="${currentStep.id}"]`;
+      const readySelector =
+        overrideSelector ?? requiredState.targetSelector;
       const el = document.querySelector<HTMLElement>(readySelector);
       if (!el) {
         attempts += 1;
         const now =
           typeof performance !== 'undefined' ? performance.now() : Date.now();
-        const timedOut =
-          attempts >= 12 && (!isLazyModalStep || now - startAt >= maxWaitMs);
+        const timedOut = attempts >= 3 && now - startAt >= maxWaitMs;
         if (!timedOut) {
           rafId = requestAnimationFrame(() => measureAndZoom(skipScroll));
           return;
         }
-        // Skip missing target automatically in the active navigation direction (G.5)
-        if (navDirectionRef.current === 'back') {
-          if (safeStepIdx > 0) {
-            setStepIdx((i) => Math.max(0, i - 1));
-          } else {
-            setTargetRect(null);
-          }
-        } else if (safeStepIdx < steps.length - 1) {
-          setStepIdx((i) => Math.min(steps.length - 1, i + 1));
-        } else {
-          setTargetRect(null);
-        }
+        setTargetRect(null);
+        setStepWarning({
+          kind: 'target',
+          message: 'This step is not ready yet. Go back or continue without its spotlight.',
+          recoveryIndex: safeStepIdx > 0 ? safeStepIdx - 1 : null,
+          skipMissingStep: true,
+        });
+        return;
+      }
+
+      const activeDialog = document.querySelector<HTMLElement>(
+        '[aria-modal="true"]:not([data-tour-ui="true"])',
+      );
+      if (activeDialog && !activeDialog.contains(el)) {
+        setTargetRect(null);
+        setStepWarning({
+          kind: 'target',
+          message: 'An open panel is covering this step. Go back or continue anyway.',
+          recoveryIndex: safeStepIdx > 0 ? safeStepIdx - 1 : null,
+          skipMissingStep: true,
+        });
         return;
       }
 
@@ -479,6 +515,32 @@ export function SpotlightTour({
       }
 
       const raw = el.getBoundingClientRect();
+      const hit =
+        typeof document.elementFromPoint === 'function'
+          ? document.elementFromPoint(
+              raw.left + raw.width / 2,
+              raw.top + raw.height / 2,
+            )
+          : null;
+      if (
+        hit &&
+        !el.contains(hit) &&
+        !hit.contains(el) &&
+        !hit.closest('[data-tour-ui="true"]')
+      ) {
+        setTargetRect(null);
+        setStepWarning({
+          kind: 'target',
+          message: 'Another panel is covering this step. Go back or continue anyway.',
+          recoveryIndex: safeStepIdx > 0 ? safeStepIdx - 1 : null,
+          skipMissingStep: true,
+        });
+        return;
+      }
+      setStepWarning((warning) =>
+        warning?.kind === 'target' ? null : warning,
+      );
+
       const cam = computeCamera(
         { left: raw.left, top: raw.top, width: raw.width, height: raw.height },
         { left: 0, top: 0, width: vwW, height: vwH },
@@ -519,7 +581,40 @@ export function SpotlightTour({
       }
     };
 
+    const scheduleSettledMeasure = () => {
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => {
+        if (cancelled) return;
+        if (zoomedElRef.current) cleanupZoom();
+        rafId = requestAnimationFrame(() => measureAndZoom(true));
+      }, 250);
+    };
+
     scheduleMeasure();
+    scheduleSettledMeasure();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(scheduleSettledMeasure);
+      const target = document.querySelector<HTMLElement>(
+        overrideSelector ?? requiredState.targetSelector,
+      );
+      if (target) resizeObserver.observe(target);
+      const panel = document.querySelector<HTMLElement>('[data-tour="advanced-panel"]');
+      if (panel) resizeObserver.observe(panel);
+    }
+
+    const studioRoot = document.querySelector<HTMLElement>(
+      '[data-tour="studio-overview"]',
+    );
+    if (studioRoot && typeof MutationObserver !== 'undefined') {
+      mutationObserver = new MutationObserver(scheduleSettledMeasure);
+      mutationObserver.observe(studioRoot, {
+        attributes: true,
+        attributeFilter: ['class', 'hidden', 'aria-hidden'],
+        childList: true,
+        subtree: true,
+      });
+    }
 
     const onViewportChange = () => {
       cleanupZoom();
@@ -532,6 +627,9 @@ export function SpotlightTour({
     return () => {
       cancelled = true;
       cancelAnimationFrame(rafId);
+      window.clearTimeout(settleTimer);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
       window.removeEventListener('resize', onViewportChange);
       window.removeEventListener('scroll', onViewportChange, true);
       cleanupZoom();
@@ -545,6 +643,7 @@ export function SpotlightTour({
     keepPromptPending,
     prefersReduced,
     overrideSelector,
+    measureVersion,
   ]);
 
   useEffect(() => {
@@ -865,6 +964,8 @@ export function SpotlightTour({
     const demo = DEMOS[currentStep.id];
     if (!demo) return;
 
+    const demoStepId = currentStep.id;
+    runningDemoIdRef.current = demoStepId;
     const ac = new AbortController();
     const snapshot = useDesignStore.getState();
     const base = {
@@ -897,14 +998,20 @@ export function SpotlightTour({
     });
 
     void (async () => {
+      let completed = false;
       try {
         await api.settle(undefined, 120);
         await demo(api);
+        completed = !ac.signal.aborted;
       } catch (error) {
         if (!(error instanceof DemoAborted)) {
-          console.error('[tour demo]', currentStep.id, error);
+          console.error('[tour demo]', demoStepId, error);
         }
       } finally {
+        if (completed) completedDemoIdsRef.current.add(demoStepId);
+        if (runningDemoIdRef.current === demoStepId) {
+          runningDemoIdRef.current = null;
+        }
         api.clearCue();
         api.retarget(null);
         restore();
@@ -913,6 +1020,9 @@ export function SpotlightTour({
 
     return () => {
       ac.abort();
+      if (runningDemoIdRef.current === demoStepId) {
+        runningDemoIdRef.current = null;
+      }
       restore();
     };
   }, [open, currentStep, prefersReduced, resumeOffer, keepPromptPending]);
@@ -959,32 +1069,81 @@ export function SpotlightTour({
   );
 
   const handleSkip = useCallback(() => {
+    writeTourDismissed(true);
     writeTourMemory({ level, lastStep: safeStepIdx, done: false });
     requestClose(true);
   }, [level, safeStepIdx, requestClose]);
 
   const handleNext = useCallback(() => {
-    navDirectionRef.current = 'forward';
     setShowMeActive(false);
+    setTargetRect(null);
+    setDemoCue(null);
+    setTourCue(null);
+    setOverrideSelector(null);
+    setStepWarning(null);
     if (safeStepIdx >= steps.length - 1) {
+      writeTourDismissed(true);
       writeTourMemory({ level, lastStep: steps.length - 1, done: true });
       requestClose(false);
     } else {
       const next = safeStepIdx + 1;
+      const unfinishedDemo =
+        !prefersReduced &&
+        currentStep !== null &&
+        Boolean(DEMOS[currentStep.id]) &&
+        !completedDemoIdsRef.current.has(currentStep.id);
       setStepIdx(next);
+      if (unfinishedDemo) {
+        setStepWarning({
+          kind: 'demo',
+          message: "Previous demo step wasn't completed yet.",
+          recoveryIndex: safeStepIdx,
+          skipMissingStep: false,
+        });
+      }
       writeTourMemory({ level, lastStep: next, done: false });
     }
-  }, [safeStepIdx, steps.length, level, requestClose]);
+  }, [safeStepIdx, steps.length, level, requestClose, prefersReduced, currentStep]);
 
   const handleBack = useCallback(() => {
-    navDirectionRef.current = 'back';
     setShowMeActive(false);
+    setStepWarning(null);
+    setTargetRect(null);
+    setDemoCue(null);
+    setTourCue(null);
+    setOverrideSelector(null);
     if (safeStepIdx > 0) {
       const prev = safeStepIdx - 1;
       setStepIdx(prev);
       writeTourMemory({ level, lastStep: prev, done: false });
     }
   }, [safeStepIdx, level]);
+
+  const handleWarningBack = useCallback(() => {
+    if (stepWarning?.recoveryIndex === null || !stepWarning) return;
+    setStepWarning(null);
+    setTargetRect(null);
+    setDemoCue(null);
+    setTourCue(null);
+    setOverrideSelector(null);
+    setShowMeActive(false);
+    setStepIdx(stepWarning.recoveryIndex);
+    writeTourMemory({
+      level,
+      lastStep: stepWarning.recoveryIndex,
+      done: false,
+    });
+  }, [level, stepWarning]);
+
+  const handleContinueAnyway = useCallback(() => {
+    setStepWarning(null);
+    setTargetRect(null);
+    if (stepWarning?.skipMissingStep && safeStepIdx < steps.length - 1) {
+      const next = safeStepIdx + 1;
+      setStepIdx(next);
+      writeTourMemory({ level, lastStep: next, done: false });
+    }
+  }, [level, safeStepIdx, stepWarning, steps.length]);
 
   useEffect(() => {
     if (!open || currentStep?.id !== 'plan-buttons') return;
@@ -1269,6 +1428,32 @@ export function SpotlightTour({
             </p>
           </motion.div>
         </AnimatePresence>
+
+        {stepWarning ? (
+          <div
+            role="alert"
+            className="mt-3 rounded-xl border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950"
+          >
+            <p className="font-semibold">{stepWarning.message}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button
+                variant="primary"
+                disabled={stepWarning.recoveryIndex === null}
+                className="min-h-9! px-3! py-1.5! text-xs!"
+                onClick={handleWarningBack}
+              >
+                Go to previous step
+              </Button>
+              <Button
+                variant="secondary"
+                className="min-h-9! px-3! py-1.5! text-xs!"
+                onClick={handleContinueAnyway}
+              >
+                Continue anyway
+              </Button>
+            </div>
+          </div>
+        ) : null}
 
         {currentStep.hasShowMe ? (
           <div className="mt-3 space-y-2">

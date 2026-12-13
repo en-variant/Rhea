@@ -246,7 +246,7 @@ export function StepCheckSave({
             <KineticActionButton
               kind="save"
               label={STEP_PRIMARY_LABELS[3]}
-              feedbackLabel="Saved!"
+              feedbackLabel="Design stamped!"
               variant="primary"
               data-tour-target="save"
               className="min-h-10! px-4! py-1.5! text-xs!"
@@ -461,7 +461,7 @@ export function StepCheckSave({
       </div>
 
       {/* Right: full-page preview with page tabs */}
-      <div className="min-h-0 overflow-y-auto bg-creamSoft/30 p-4">
+      <div className="stable-scroll-canvas min-h-0 overflow-y-auto bg-creamSoft/30 p-4">
         <div className="mb-3 flex flex-wrap gap-1 border-b border-forest/15 pb-2">
           {doc.pages.map((p) => (
             <button

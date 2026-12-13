@@ -119,6 +119,47 @@ describe('JWT tokens (jose HS256)', () => {
 });
 
 describe('Auth routes & security invariants', () => {
+  it('creates a freelancer user with the freelancer role and a persisted session', async () => {
+    const response = await registerPost(
+      jsonRequest('http://localhost:3000/api/auth/register', 'POST', {
+        name: 'Rhea Freelancer',
+        email: 'freelancer@example.com',
+        password: 'ValidLongPassword99!',
+        confirmPassword: 'ValidLongPassword99!',
+        role: 'freelancer',
+        acceptedTerms: true,
+      }),
+    );
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({
+      ok: true,
+      user: {
+        email: 'freelancer@example.com',
+        role: 'freelancer',
+        freelancerProfile: {
+          headline: '',
+          bio: '',
+          skills: [],
+          experienceYears: 0,
+          availability: 'available',
+          portfolioUrl: '',
+          published: false,
+        },
+      },
+    });
+    expect(await repo.findUserByEmail('freelancer@example.com')).toMatchObject({
+      role: 'freelancer',
+      freelancerProfile: {
+        headline: '',
+        published: false,
+      },
+    });
+    expect(repo.sessions.size).toBe(1);
+    expect(extractCookie(response, getAccessCookieName())).toBeTruthy();
+    expect(extractCookie(response, getRefreshCookieName())).toBeTruthy();
+  });
+
   it('rejects duplicate email registration with 409 email_taken', async () => {
     const payload = {
       name: 'Alice Client',

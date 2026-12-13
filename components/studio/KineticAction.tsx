@@ -93,7 +93,12 @@ export function KineticActionButton({
       typeof process !== 'undefined' && process.env.NODE_ENV === 'test';
     const effectiveDelay = prefersReduced || isTestEnv ? 0 : actionDelayMs;
 
-    if (!prefersReduced) {
+    if (prefersReduced) {
+      if (kind === 'save' || kind === 'copy') {
+        setPhase('done');
+        schedule(1500, () => setPhase('idle'));
+      }
+    } else {
       setBurstSeq((sequence) => sequence + 1);
       setPhase('burst');
       if (kind === 'save' || kind === 'copy') {
@@ -238,7 +243,13 @@ export function KineticActionButton({
     >
       <span className="sr-only">{label}</span>
       <span aria-hidden="true" className="relative inline-flex items-center gap-2">
-        <KineticIcon kind={kind} hovered={hovered} phase={phase} reduced={prefersReduced} />
+        <KineticIcon
+          kind={kind}
+          hovered={hovered}
+          phase={phase}
+          reduced={prefersReduced}
+          burstSeq={burstSeq}
+        />
         <span className={compactChars ? 'hidden sm:inline-flex items-center' : 'inline-flex items-center'}>
           {renderChars(chars, 'full')}
         </span>
@@ -270,11 +281,13 @@ function KineticIcon({
   hovered,
   phase,
   reduced,
+  burstSeq,
 }: {
   kind: KineticKind;
   hovered: boolean;
   phase: 'idle' | 'burst' | 'done';
   reduced: boolean;
+  burstSeq: number;
 }) {
   if (kind === 'delete') {
     return (
@@ -299,14 +312,53 @@ function KineticIcon({
   }
   if (kind === 'save') {
     return (
-      <motion.span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center" animate={reduced ? undefined : phase === 'burst' ? { scale: [1, 1.16, 0.9, 1.04, 1] } : hovered ? { scale: 1.08 } : { scale: 1 }} transition={{ duration: 0.42 }}>
-        <svg viewBox="0 0 24 24" className="h-4 w-4 overflow-visible" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
-          {phase === 'done' && !reduced ? (
-            <motion.path d="m9 13 2 2 4-4" initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ duration: 0.25 }} />
-          ) : null}
-        </svg>
-      </motion.span>
+      <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center">
+        <AnimatePresence>
+          {phase === 'burst' && !reduced
+            ? [0, 60, 120, 180, 240, 300].map((degree) => (
+                <motion.span
+                  key={`${burstSeq}-${degree}`}
+                  initial={{ scale: 0, opacity: 0.9, x: 0, y: 0 }}
+                  animate={{
+                    scale: [0, 1, 0],
+                    opacity: [0.9, 1, 0],
+                    x: Math.cos((degree * Math.PI) / 180) * 12,
+                    y: Math.sin((degree * Math.PI) / 180) * 12,
+                  }}
+                  transition={{ duration: 0.55, ease: 'easeOut' }}
+                  className="absolute left-1/2 top-1/2 h-1 w-1 rounded-full bg-current"
+                />
+              ))
+            : null}
+        </AnimatePresence>
+        <motion.svg
+          viewBox="0 0 24 24"
+          className="h-4 w-4 overflow-visible"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          animate={
+            reduced
+              ? undefined
+              : phase === 'burst'
+                ? { scale: [1, 0.72, 1.12, 1], rotate: [0, -16, 360] }
+                : hovered
+                  ? { scale: 1.08 }
+                  : { scale: 1, rotate: 0 }
+          }
+          transition={{ duration: phase === 'burst' ? 0.7 : 0.3, ease: 'easeOut' }}
+        >
+          <path d="M12 2.75L14.3 4.35L17.05 4.1L17.85 6.75L20.3 8.05L19.7 10.75L21.25 13.05L19.45 15.15L19.55 17.9L16.85 18.6L15.4 20.95L12.75 20.15L10.35 21.55L8.35 19.65L5.6 19.6L5.05 16.9L2.75 15.35L3.65 12.75L2.35 10.3L4.35 8.4L4.55 5.65L7.25 5.2L8.9 2.95L11.5 3.95L12 2.75Z" />
+          <motion.path
+            d="m8.5 12.3 2.4 2.3 4.8-5"
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={phase === 'done' ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
+            transition={{ duration: reduced ? 0 : 0.3, ease: 'easeOut' }}
+          />
+        </motion.svg>
+      </span>
     );
   }
   if (kind === 'exit') {

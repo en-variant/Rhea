@@ -82,9 +82,6 @@ export function DeviceFrame({ device, children }: DeviceFrameProps) {
           width: Math.round(targetWidth * scale),
           height: scaledHeight,
           position: 'relative',
-          transition: prefersReduced
-            ? 'none'
-            : 'width 360ms cubic-bezier(0.22, 1, 0.36, 1)',
           contain: 'layout paint',
         }}
       >

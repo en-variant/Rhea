@@ -26,6 +26,7 @@ import {
 import type { BlockType, Page } from '@/lib/studio/schema';
 import { useDesignStore } from '@/lib/studio/store';
 import { BlockRenderer } from './blocks/BlockRenderer';
+import { AddSectionButton } from './AddSectionButton';
 import { CanvasRoot } from './CanvasRoot';
 import { DeviceFrame, type DeviceMode } from './DeviceFrame';
 import { useDismissOnOutside } from './useDismissOnOutside';
@@ -443,7 +444,7 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
         ) : null}
 
         {/* Full-width canvas */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
+        <div className="stable-scroll-canvas min-h-0 flex-1 overflow-y-auto px-4 py-6">
         <DeviceFrame device={device}>
           <CanvasRoot pageName={activePage.name} editMode={!trying}>
             {activePage.blocks.length === 0 ? (
@@ -451,14 +452,11 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
                 <p className="text-sm font-medium text-forestDeep">
                   {EMPTY_COPY.noSections}
                 </p>
-                <div className="mt-4 flex justify-center">
-                  <Button
-                    variant="secondary"
-                    onClick={() => setPickerOpen(true, null)}
-                  >
-                    {EMPTY_COPY.addSection}
-                  </Button>
-                </div>
+                <AddSectionButton
+                  label={EMPTY_COPY.addSection}
+                  containerClassName="mt-4 py-0"
+                  onAddSection={() => setPickerOpen(true, null)}
+                />
               </div>
             ) : (
               <div>
@@ -640,31 +638,26 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
                 })}
 
                 {!trying ? (
-                  <div className="flex justify-center py-3">
-                    <Button
-                      variant="secondary"
-                      data-tour="add-section"
-                      className="min-h-10! px-4! py-1.5! text-xs!"
-                      onClick={() => setPickerOpen(true, undefined)}
-                    >
-                      {EMPTY_COPY.addSection}
-                    </Button>
-                  </div>
+                  <AddSectionButton
+                    label={EMPTY_COPY.addSection}
+                    onAddSection={() => setPickerOpen(true, undefined)}
+                  />
                 ) : null}
               </div>
             )}
           </CanvasRoot>
         </DeviceFrame>
 
-        <div className="mx-auto mt-6 flex max-w-[1100px] justify-end">
+        </div>
+
+        <div className="fixed bottom-5 right-6 z-50">
           <Button
             variant="primary"
-            className="min-h-11! px-4! py-2! text-xs!"
+            className="min-h-11! px-4! py-2! text-xs! shadow-lg"
             onClick={() => setStep(3)}
           >
             {STEP_PRIMARY_LABELS[2]}
           </Button>
-        </div>
         </div>
 
         {openSectionBlock && !trying ? (
