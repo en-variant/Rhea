@@ -447,14 +447,27 @@ export function StepDecide() {
           <h2 className="font-display text-3xl font-semibold text-forestDeep mb-3">
             {EMPTY_STATES[2]}
           </h2>
-          <button
-            type="button"
-            onClick={() => setCurrentStep(4)}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep cursor-pointer"
-          >
-            <span>Open brief &amp; checklist</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                const skipped = useRheaStore.getState().designSkipped;
+                if (!skipped) router.push('/studio/gate');
+                else setCurrentStep(4);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep cursor-pointer"
+            >
+              <span>Continue to design studio</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrentStep(4)}
+              className="inline-flex items-center gap-2 rounded-xl border border-forest/20 bg-cream px-4 py-3 text-sm font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
+            >
+              <span>Open brief &amp; checklist</span>
+            </button>
+          </div>
         </div>
       </section>
     );
