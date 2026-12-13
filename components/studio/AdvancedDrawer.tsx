@@ -36,6 +36,7 @@ export function AdvancedDrawer({ open, onClose }: AdvancedDrawerProps) {
         role="dialog"
         aria-modal="true"
         aria-label="Advanced settings"
+        data-tour="advanced-panel"
         className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[420px] flex-col border-l border-forest/20 bg-cream text-forestDeep shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3 border-b border-forest/15 p-4">

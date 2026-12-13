@@ -8,7 +8,6 @@ import {
   Plus,
   RefreshCw,
   Sparkles,
-  Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import type { Analysis, Answer, Quote } from '@/lib/schemas';
@@ -23,6 +22,7 @@ import {
 } from '@/lib/studio/plan';
 import type { BlockType } from '@/lib/studio/schema';
 import { useDesignStore } from '@/lib/studio/store';
+import { KineticActionButton } from './KineticAction';
 import {
   BUSINESS_TYPE_IDS,
   type BusinessTypeId,
@@ -258,15 +258,16 @@ export function StepPlan({
                   </p>
                 ) : null}
               </div>
-              <button
+              <KineticActionButton
+                kind="delete"
+                label={`Remove ${getFriendlySectionName(block.sectionKey)}`}
+                variant="ghost"
+                actionDelayMs={260}
                 type="button"
                 aria-label={`Remove ${getFriendlySectionName(block.sectionKey)}`}
                 onClick={() => removePlanBlock(pageName, block.sectionKey)}
                 className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-[#B8432F] hover:bg-creamSoft cursor-pointer shrink-0"
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Remove</span>
-              </button>
+              />
             </div>
             );
           })}
@@ -469,14 +470,14 @@ export function StepPlan({
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
                   Accept all suggestions
                 </Button>
-                <Button
+                <KineticActionButton
+                  kind="delete"
+                  label="Remove all suggestions"
                   variant="secondary"
                   className="min-h-9! px-2.5! py-1! text-xs!"
+                  actionDelayMs={260}
                   onClick={() => removeAllPlanSuggestions()}
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Remove all suggestions
-                </Button>
+                />
               </div>
             ) : null}
           </div>

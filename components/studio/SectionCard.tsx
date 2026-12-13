@@ -5,10 +5,8 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
-  Copy,
   Maximize2,
   Minimize2,
-  Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import { BLOCK_CATALOG_MAP } from '@/lib/studio/blocks';
@@ -20,6 +18,7 @@ import type {
   Page,
 } from '@/lib/studio/schema';
 import { useDesignStore } from '@/lib/studio/store';
+import { KineticActionButton } from './KineticAction';
 
 interface SectionCardProps {
   page: Page;
@@ -367,14 +366,14 @@ export function SectionCard({
             <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
             Move down
           </Button>
-          <Button
+          <KineticActionButton
+            kind="delete"
+            label="Remove"
             variant="danger"
+            actionDelayMs={280}
             className="min-h-10! px-2! py-1.5! text-xs!"
             onClick={() => onDeleteWithToast(page.id, block.id, friendly.name)}
-          >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Remove
-          </Button>
+          />
         </div>
 
         {/* More options expander */}
@@ -451,7 +450,10 @@ export function SectionCard({
                 </div>
               </div>
 
-              <Button
+              <KineticActionButton
+                kind="copy"
+                label="Duplicate"
+                feedbackLabel="Duplicated!"
                 variant="secondary"
                 disabled={!canDuplicate}
                 className="min-h-10! w-full px-3! py-1.5! text-xs!"
@@ -461,10 +463,7 @@ export function SectionCard({
                     setCoachMessage(COACH_MESSAGES.sectionDuplicated(friendly.name));
                   }
                 }}
-              >
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                Duplicate
-              </Button>
+              />
             </div>
           ) : null}
         </div>

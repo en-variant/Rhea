@@ -8,7 +8,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Maximize2,
-  Minimize2,
   Redo2,
   Save,
   Undo2,
@@ -40,6 +39,7 @@ import { StepCheckSave } from './StepCheckSave';
 import { StepLook } from './StepLook';
 import { StepPages } from './StepPages';
 import { StepPlan, type StepPlanAiState } from './StepPlan';
+import { KineticActionButton } from './KineticAction';
 import { TopBar } from './TopBar';
 
 const LazyAdvancedDrawer = dynamic(
@@ -490,8 +490,11 @@ export default function StudioClient() {
       {fullscreen ? (
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-forest/15 bg-cream px-4 py-2 text-xs">
           <div className="flex items-center gap-3">
-            <Button
+            <KineticActionButton
+              kind="exit"
+              label="Exit full screen"
               variant="secondary"
+              actionDelayMs={180}
               className="min-h-9! px-3! py-1! text-xs!"
               onClick={() => {
                 setFullscreen(false);
@@ -501,10 +504,7 @@ export default function StudioClient() {
                     ?.focus();
                 });
               }}
-            >
-              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Exit full screen</span>
-            </Button>
+            />
             <span className="font-semibold text-forestDeep">
               {activePageName}
             </span>
@@ -697,6 +697,8 @@ export default function StudioClient() {
           level={tourLevelOverride ?? getStudioLevel()}
           jumpToStepId={tourJumpStepId}
           photosEnabled={photosEnabled}
+          device={device}
+          onChangeDevice={setDevice}
           onSelectStudioStep={setStep}
           onClose={(skipped) => {
             setTourOpen(false);

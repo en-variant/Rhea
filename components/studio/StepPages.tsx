@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
+import { KineticActionButton } from './KineticAction';
 import {
   COACH_MESSAGES,
   EMPTY_COPY,
@@ -712,16 +713,17 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
               >
                 Cancel
               </Button>
-              <Button
+              <KineticActionButton
+                kind="delete"
+                label="Remove page"
                 variant="danger"
                 className="min-h-10! px-3! py-1.5! text-xs!"
+                actionDelayMs={280}
                 onClick={() => {
                   deletePage(activePage.id);
                   setConfirmRemovePage(false);
                 }}
-              >
-                Remove page
-              </Button>
+              />
             </div>
           </div>
         </div>

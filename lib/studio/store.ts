@@ -22,6 +22,7 @@ import {
   STUDIO_LOOK_MAP,
   TEXT_SIZE_PRESETS,
   type CornersPresetId,
+  type ExtendedStudioLook,
   type FontPairId,
   type LookId,
   type TextSizePresetId,
@@ -239,6 +240,7 @@ export interface DesignStoreState {
   setIncludeReferencePhotos: (include: boolean) => ActionResult;
 
   applyLook: (lookId: LookId) => ActionResult;
+  applyExtendedLook: (look: ExtendedStudioLook) => ActionResult;
   applyMainColour: (hex: string, harmony?: HarmonyId | ColourHarmony) => ActionResult;
   applyHarmony: (harmony: HarmonyId | ColourHarmony) => ActionResult;
   applyScheme: (scheme: SchemeId) => ActionResult;
@@ -624,6 +626,66 @@ export const useDesignStore = create<DesignStoreState>()(
               tokens: cloned,
               colorSystem: nextCs,
               touched: {
+                colors: true,
+                gradient: true,
+                typography: true,
+                shape: true,
+                buttons: true,
+                inputs: true,
+                layout: true,
+              },
+              pages: nextPages,
+            },
+            {
+              coachMessage: COACH_MESSAGES.lookChanged(look.name),
+              logLabel: `Applied look: ${look.name}`,
+            },
+          );
+        },
+
+        applyExtendedLook: (look) => {
+          const state = get();
+          if (!state.doc) return { ok: false, reason: 'No design loaded.' };
+
+          const harmony: HarmonyId =
+            look.baseLookId === 'boldExpressive'
+              ? 'complement'
+              : look.baseLookId === 'calmProfessional'
+                ? 'triad'
+                : 'analogous';
+          const scheme: SchemeId = look.scheme ?? 'light';
+          const cloned = cloneTokens(look.tokens);
+          cloned.harmony = toSpecHarmony(harmony);
+          cloned.scheme = toSpecScheme(scheme);
+          cloned.manual = [];
+          cloned.link = { gradient: true };
+          const nextCs: ColorSystem = {
+            look: look.baseLookId,
+            mainSource: 'look',
+            harmony,
+            scheme,
+            manual: [],
+            linkGradient: true,
+          };
+          let nextPages = state.doc.pages;
+          if (!cloned.gradient.enabled) {
+            nextPages = state.doc.pages.map((page) => ({
+              ...page,
+              blocks: page.blocks.map((block) =>
+                block.props.background === 'gradient'
+                  ? ({ ...block, props: { ...block.props, background: 'default' } } as Block)
+                  : block,
+              ),
+            }));
+          }
+
+          return commitDoc(
+            {
+              ...state.doc,
+              colorSystem: nextCs,
+              tokens: cloned,
+              touched: {
+                ...state.doc.touched,
                 colors: true,
                 gradient: true,
                 typography: true,

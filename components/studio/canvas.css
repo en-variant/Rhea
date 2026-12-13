@@ -17,6 +17,57 @@
   box-sizing: border-box;
 }
 
+.studio-canvas,
+.studio-canvas .sc-section,
+.studio-canvas .sc-btn,
+.studio-canvas .sc-card,
+.studio-canvas h1,
+.studio-canvas h2,
+.studio-canvas h3,
+.studio-canvas p,
+.studio-canvas a,
+.studio-canvas button {
+  transition:
+    background-color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-canvas,
+  .studio-canvas .sc-section,
+  .studio-canvas .sc-btn,
+  .studio-canvas .sc-card,
+  .studio-canvas h1,
+  .studio-canvas h2,
+  .studio-canvas h3,
+  .studio-canvas p,
+  .studio-canvas a,
+  .studio-canvas button {
+    transition: none;
+  }
+}
+
+:root { --tour-ease: cubic-bezier(0.22, 1, 0.36, 1); }
+.studio-canvas,
+.studio-canvas :is(.sc-section, .sc-header, .sc-card, .sc-btn, .sc-input, .sc-select, .sc-textarea, .sc-hero-media, .sc-image-box, .sc-h1, .sc-h2, .sc-h3, .sc-h4, .sc-hero-display, .sc-body) {
+  transition:
+    background-color 340ms var(--tour-ease),
+    color 340ms var(--tour-ease),
+    border-color 340ms var(--tour-ease),
+    border-radius 340ms var(--tour-ease),
+    box-shadow 340ms var(--tour-ease),
+    opacity 340ms var(--tour-ease);
+}
+[data-resizing='true'] .studio-canvas,
+[data-resizing='true'] .studio-canvas * { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .studio-canvas, .studio-canvas * { transition: none !important; }
+}
+
 /* Performance: off-screen blocks use content-visibility: auto (Spec 2 P.5) */
 .studio-canvas .sc-block-wrap:not([data-selected="true"]) {
   content-visibility: auto;
@@ -519,5 +570,54 @@
   .studio-canvas .sc-btn,
   .studio-canvas .sc-block-wrap {
     transition: none;
+  }
+}
+
+.studio-canvas,
+.studio-canvas .sc-section,
+.studio-canvas .sc-header,
+.studio-canvas .sc-card,
+.studio-canvas .sc-btn,
+.studio-canvas .sc-input,
+.studio-canvas .sc-select,
+.studio-canvas .sc-textarea,
+.studio-canvas .sc-hero-media,
+.studio-canvas .sc-image-box,
+.studio-canvas .sc-h1,
+.studio-canvas .sc-h2,
+.studio-canvas .sc-h3,
+.studio-canvas .sc-h4,
+.studio-canvas .sc-hero-display,
+.studio-canvas .sc-body {
+  transition:
+    background-color 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    font-size 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-canvas,
+  .studio-canvas .sc-section,
+  .studio-canvas .sc-header,
+  .studio-canvas .sc-card,
+  .studio-canvas .sc-btn,
+  .studio-canvas .sc-input,
+  .studio-canvas .sc-select,
+  .studio-canvas .sc-textarea,
+  .studio-canvas .sc-hero-media,
+  .studio-canvas .sc-image-box,
+  .studio-canvas .sc-h1,
+  .studio-canvas .sc-h2,
+  .studio-canvas .sc-h3,
+  .studio-canvas .sc-h4,
+  .studio-canvas .sc-hero-display,
+  .studio-canvas .sc-body {
+    transition-duration: 0.01ms !important;
   }
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   AlertTriangle,
   Check,
@@ -131,9 +132,8 @@ interface StepLookProps {
 
 export function StepLook({ device, answers }: StepLookProps) {
   const doc = useDesignStore((s) => s.doc);
-  const applyLook = useDesignStore((s) => s.applyLook);
+  const applyExtendedLook = useDesignStore((s) => s.applyExtendedLook);
   const applyMainColour = useDesignStore((s) => s.applyMainColour);
-  const applyScheme = useDesignStore((s) => s.applyScheme);
   const applySuggestedMatch = useDesignStore((s) => s.applySuggestedMatch);
   const resetAllManualTokens = useDesignStore((s) => s.resetAllManualTokens);
   const applyFontPair = useDesignStore((s) => s.applyFontPair);
@@ -143,7 +143,13 @@ export function StepLook({ device, answers }: StepLookProps) {
   const setStep = useDesignStore((s) => s.setStep);
   const setAdvancedOpen = useDesignStore((s) => s.setAdvancedOpen);
 
+  const prefersReduced = useReducedMotion() ?? false;
   const [selectedLookId, setSelectedLookId] = useState<string | null>(null);
+  const [textSizePulse, setTextSizePulse] = useState<{
+    id: string;
+    seq: number;
+  } | null>(null);
+  const [cornersPulseId, setCornersPulseId] = useState<string | null>(null);
   const [showAllLooks, setShowAllLooks] = useState(false);
   const [previewsReady, setPreviewsReady] = useState(false);
   const [suggestedPrimary, setSuggestedPrimary] = useState<string | null>(null);
@@ -192,6 +198,16 @@ export function StepLook({ device, answers }: StepLookProps) {
   if (!doc || !firstPage) return null;
 
   const tokens: Tokens = doc.tokens;
+  const activeLookId =
+    EXTENDED_LOOKS.find(
+      (look) =>
+        look.baseLookId === doc.colorSystem?.look &&
+        look.tokens.colors.primary === tokens.colors.primary &&
+        look.tokens.typography.headingFont === tokens.typography.headingFont &&
+        look.tokens.shape.radius === tokens.shape.radius &&
+        (look.scheme ?? 'light') === (doc.colorSystem?.scheme ?? 'light'),
+    )?.id ??
+    selectedLookId;
   const primaryContrast = contrast(
     onColor(tokens.colors.primary),
     tokens.colors.primary,
@@ -245,7 +261,10 @@ export function StepLook({ device, answers }: StepLookProps) {
   return (
     <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(360px,40%)_minmax(0,60%)]">
       {/* Left 40%: Look & Make it yours */}
-      <div className="min-h-0 overflow-y-auto border-r border-forest/15 bg-cream p-5 pb-16 space-y-6">
+      <div
+        style={{ overflowAnchor: 'none' }}
+        className="min-h-0 overflow-x-hidden overflow-y-auto border-r border-forest/15 bg-cream p-5 pb-16 space-y-6"
+      >
         <section data-tour="look-cards">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-lg font-semibold text-forestDeep">
@@ -283,31 +302,21 @@ export function StepLook({ device, answers }: StepLookProps) {
                     ?.plan?.type,
                 )
             ).map((look: ExtendedStudioLook) => {
-              const isSelected = selectedLookId === look.id;
+              const isSelected = activeLookId === look.id;
               const isSuggested =
-                selectedLookId === null && suggestedLookId === look.id;
+                activeLookId === null && suggestedLookId === look.id;
 
               const selectExtendedLook = () => {
                 setSelectedLookId(look.id);
                 setSuggestedPrimary(null);
-                applyLook(look.baseLookId);
-                if (look.id !== look.baseLookId) {
-                  if (look.scheme) applyScheme(look.scheme);
-                  if (doc.colorSystem?.mainSource !== 'client') {
-                    applyMainColour(look.tokens.colors.primary);
-                  }
-                  const pair = FONT_PAIRS.find(
-                    (p) =>
-                      p.headingFont === look.tokens.typography.headingFont &&
-                      p.bodyFont === look.tokens.typography.bodyFont,
-                  );
-                  if (pair) applyFontPair(pair.id);
-                }
+                setMatchIdeas(null);
+                applyExtendedLook(look);
               };
 
               return (
                 <div
                   key={look.id}
+                  data-tour-look-id={look.id}
                   role="button"
                   tabIndex={0}
                   aria-pressed={isSelected}
@@ -502,7 +511,10 @@ export function StepLook({ device, answers }: StepLookProps) {
             ) : null}
 
             {suggestMatchingOpen ? (
-              <div className="space-y-1.5 rounded-xl border border-forest/15 bg-cream/60 p-2.5 text-xs">
+              <div
+                data-tour="suggest-match-panel"
+                className="space-y-1.5 rounded-xl border border-forest/15 bg-cream/60 p-2.5 text-xs"
+              >
                 {(['calm', 'lively', 'balanced'] as readonly ColourHarmony[]).map(
                   (harmonyOption) => {
                     const previewPalette = generatePalette(
@@ -822,20 +834,86 @@ export function StepLook({ device, answers }: StepLookProps) {
             <div className="grid grid-cols-3 gap-1.5">
               {TEXT_SIZE_PRESETS.map((sz) => {
                 const isSelected = tokens.typography.baseSize === sz.baseSize;
+                const justClicked = textSizePulse?.id === sz.id ? textSizePulse.seq : 0;
+                const chars = Array.from(sz.label);
+                const targetScale =
+                  sz.id === 'small' ? 0.78 : sz.id === 'large' ? 1.28 : 1;
+                const burstScale =
+                  sz.id === 'small'
+                    ? [1, 0.66, 0.78]
+                    : sz.id === 'large'
+                      ? [1, 1.42, 1.28]
+                      : [1, 0.96, 1.02, 1];
                 return (
-                  <button
+                  <motion.button
                     key={sz.id}
                     type="button"
                     aria-pressed={isSelected}
-                    onClick={() => applyTextSize(sz.id)}
-                    className={`min-h-11 rounded-xl border text-xs font-medium cursor-pointer ${
+                    whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+                    onClick={() => {
+                      applyTextSize(sz.id);
+                      setTextSizePulse((prev) => ({
+                        id: sz.id,
+                        seq: (prev?.seq ?? 0) + 1,
+                      }));
+                    }}
+                    className={`min-h-11 rounded-xl border text-xs font-medium transition-colors duration-200 cursor-pointer ${
                       isSelected
                         ? 'border-forest bg-forest text-cream'
-                        : 'border-forest/20 bg-white text-forestDeep'
+                        : 'border-forest/20 bg-white text-forestDeep hover:border-forest/50'
                     }`}
                   >
-                    {sz.label}
-                  </button>
+                    <span className="sr-only">{sz.label}</span>
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex items-center justify-center"
+                    >
+                      {chars.map((char, idx) => (
+                        <motion.span
+                          key={`${sz.id}-${justClicked}-${idx}`}
+                          className="inline-block will-change-transform"
+                          initial={false}
+                          animate={
+                            prefersReduced
+                              ? { scale: isSelected ? targetScale : 1 }
+                              : isSelected && justClicked > 0
+                                ? {
+                                    scale: burstScale,
+                                    y:
+                                      sz.id === 'large'
+                                        ? [0, -2.5, 0]
+                                        : sz.id === 'small'
+                                          ? [0, 1.5, 0]
+                                          : [0, -1, 0],
+                                    marginInline:
+                                      sz.id === 'large'
+                                        ? '0.03em'
+                                        : sz.id === 'small'
+                                          ? '-0.02em'
+                                          : '0em',
+                                  }
+                                : {
+                                    scale: isSelected ? targetScale : 1,
+                                    y: 0,
+                                    marginInline:
+                                      isSelected && sz.id === 'large'
+                                        ? '0.03em'
+                                        : isSelected && sz.id === 'small'
+                                          ? '-0.02em'
+                                          : '0em',
+                                  }
+                          }
+                          transition={{
+                            duration: prefersReduced ? 0 : 0.36,
+                            delay: prefersReduced ? 0 : idx * 0.024,
+                            ease: [0.22, 1, 0.36, 1],
+                          }}
+                        >
+                          {char}
+                        </motion.span>
+                      ))}
+                    </span>
+                  </motion.button>
                 );
               })}
             </div>
@@ -852,20 +930,68 @@ export function StepLook({ device, answers }: StepLookProps) {
             <div className="grid grid-cols-4 gap-1.5">
               {CORNERS_PRESETS.map((c) => {
                 const isSelected = tokens.shape.radius === c.radius;
+                const isPulsing = cornersPulseId === c.id && !prefersReduced;
+                const morphAnimate =
+                  c.id === 'sharp'
+                    ? {
+                        borderRadius: [12, 0, 0, 12],
+                        scale: [1, 0.96, 1.03, 1],
+                        scaleX: [1, 1, 1, 1],
+                        scaleY: [1, 1, 1, 1],
+                      }
+                    : c.id === 'soft'
+                      ? {
+                          borderRadius: [12, 16, 14, 12],
+                          scale: [1, 1.03, 0.99, 1],
+                          scaleX: [1, 1.04, 0.99, 1],
+                          scaleY: [1, 0.95, 1.02, 1],
+                        }
+                      : c.id === 'round'
+                        ? {
+                            borderRadius: [12, 24, 22, 12],
+                            scale: [1, 1.04, 1.02, 1],
+                            scaleX: [1, 1, 1, 1],
+                            scaleY: [1, 1, 1, 1],
+                          }
+                        : {
+                            borderRadius: [12, 999, 999, 12],
+                            scale: [1, 1.02, 1, 1],
+                            scaleX: [1, 1.07, 1.04, 1],
+                            scaleY: [1, 0.9, 0.94, 1],
+                          };
                 return (
-                  <button
+                  <motion.button
                     key={c.id}
                     type="button"
                     aria-pressed={isSelected}
-                    onClick={() => applyCorners(c.id)}
-                    className={`min-h-11 rounded-xl border text-xs font-medium cursor-pointer ${
+                    whileTap={prefersReduced ? undefined : { scale: 0.96 }}
+                    animate={
+                      isPulsing
+                        ? morphAnimate
+                        : { borderRadius: 12, scale: 1, scaleX: 1, scaleY: 1 }
+                    }
+                    transition={{
+                      duration: prefersReduced ? 0 : isPulsing ? 0.95 : 0.25,
+                      times: isPulsing ? [0, 0.24, 0.72, 1] : undefined,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    onAnimationComplete={() => {
+                      if (cornersPulseId === c.id) {
+                        setCornersPulseId(null);
+                      }
+                    }}
+                    onClick={() => {
+                      applyCorners(c.id);
+                      setCornersPulseId(c.id);
+                    }}
+                    className={`min-h-11 border text-xs font-medium transition-colors duration-200 cursor-pointer will-change-transform ${
                       isSelected
                         ? 'border-forest bg-forest text-cream'
-                        : 'border-forest/20 bg-white text-forestDeep'
+                        : 'border-forest/20 bg-white text-forestDeep hover:border-forest/50'
                     }`}
                   >
                     {c.label}
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>

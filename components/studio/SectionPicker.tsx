@@ -231,11 +231,12 @@ export function SectionPicker({
       aria-modal="true"
       aria-label="Add a section"
       onClick={(e) => {
+        if ((e.target as Element | null)?.closest?.('[data-tour-root], [data-tour-ui="true"]')) return;
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-forestDeep/45 p-4"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-forestDeep/45 px-4 pt-[8vh]"
     >
-      <div className="flex max-h-[85vh] w-full max-w-4xl flex-col rounded-2xl border border-forest/20 bg-cream text-forestDeep shadow-2xl">
+      <div className="flex h-[min(78vh,720px)] w-full max-w-4xl flex-col rounded-2xl border border-forest/20 bg-cream text-forestDeep shadow-2xl">
         <div className="flex items-center justify-between border-b border-forest/15 px-5 py-4">
           <h2 className="font-display text-xl font-semibold">Add a section</h2>
           <Button
@@ -327,7 +328,10 @@ export function SectionPicker({
           </div>
         ) : null}
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-5 space-y-6">
+        <div
+          data-tour="picker-results"
+          className="min-h-0 flex-1 overflow-y-auto p-5 space-y-6"
+        >
           {query === '' &&
           activeCategory === 'All' &&
           suggestedTypes.length > 0 ? (

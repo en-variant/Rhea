@@ -2,18 +2,17 @@
 
 import { useRef, useState } from 'react';
 import {
-  ChevronLeft,
   HelpCircle,
   Laptop,
   MoreHorizontal,
   Puzzle,
   Redo2,
-  Save,
   Smartphone,
   Tablet,
   Undo2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
+import { KineticActionButton } from '@/components/studio/KineticAction';
 import { STEP_LABELS, type StudioStep } from '@/lib/studio/copy';
 import {
   getStudioLevel,
@@ -83,18 +82,16 @@ export function TopBar({
   return (
     <header className="flex flex-wrap sm:flex-nowrap sm:h-14 items-center justify-between gap-1.5 sm:gap-2 border-b border-forest/15 bg-cream px-2 sm:px-3 py-1.5 sm:py-0 text-forestDeep">
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <Button
+        <KineticActionButton
+          kind="exit"
           variant="ghost"
+          label={from === 'brief' ? 'Back to brief' : 'Back to questions'}
+          compactLabel="Back"
+          actionDelayMs={200}
           aria-label={from === 'brief' ? 'Back to brief' : 'Back to questions'}
           className="min-h-10! sm:min-h-11! px-2! sm:px-2.5! py-1! sm:py-1.5! text-xs! whitespace-nowrap shrink-0"
           onClick={onBack}
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          <span className="hidden sm:inline">
-            {from === 'brief' ? 'Back to brief' : 'Back to questions'}
-          </span>
-          <span className="sm:hidden">Back</span>
-        </Button>
+        />
         <span className="hidden lg:inline-flex items-center gap-1 rounded-full bg-forest/10 px-2.5 py-1 text-[11px] font-semibold text-forestDeep">
           <Puzzle className="h-3.5 w-3.5 text-forest" aria-hidden="true" />
           <span>Puzzle Board</span>
@@ -383,15 +380,15 @@ export function TopBar({
         </div>
 
         {step === 3 ? (
-          <Button
+          <KineticActionButton
             variant="primary"
+            kind="save"
+            label="Save my design"
+            feedbackLabel="Saved!"
             data-tour="save-share"
             className="min-h-11! px-3.5! py-1.5! text-xs! whitespace-nowrap"
             onClick={onSaveDesign}
-          >
-            <Save className="h-3.5 w-3.5" aria-hidden="true" />
-            Save my design
-          </Button>
+          />
         ) : null}
       </div>
     </header>

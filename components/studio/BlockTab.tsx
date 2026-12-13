@@ -3,12 +3,12 @@
 import {
   ArrowDown,
   ArrowUp,
-  Copy,
   HelpCircle,
   Plus,
   Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
+import { KineticActionButton } from './KineticAction';
 import { BLOCK_CATALOG_MAP, DEFAULT_COPY } from '@/lib/studio/blocks';
 import type {
   Block,
@@ -783,23 +783,23 @@ export function BlockTab({
             <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
             Move down
           </Button>
-          <Button
+          <KineticActionButton
+            kind="copy"
+            label="Duplicate"
+            feedbackLabel="Duplicated!"
             variant="secondary"
             disabled={!canDuplicate}
             className="min-h-10 px-2 py-1.5 text-xs"
             onClick={onDuplicate}
-          >
-            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-            Duplicate
-          </Button>
-          <Button
+          />
+          <KineticActionButton
+            kind="delete"
+            label="Delete"
             variant="danger"
             className="min-h-10 px-2 py-1.5 text-xs"
+            actionDelayMs={280}
             onClick={onDelete}
-          >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Delete
-          </Button>
+          />
         </div>
 
         {block.fromTopicId && onShowQuestion ? (
