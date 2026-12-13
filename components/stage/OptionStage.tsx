@@ -13,6 +13,7 @@ import { previewRegistry } from './registry';
 import { CompareView } from './CompareView';
 import { RateControl } from './CostPanel';
 import { DevFPSCounter } from '@/components/anim/DevFPSCounter';
+import { computeCamera } from '@/components/studio/camera';
 
 interface OptionStageProps {
   topic: ChecklistTopic;
@@ -56,6 +57,16 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
   // Respect the explicit dismissal until another action opens it again.
   const open = ui.stageOpen || (legacyOpen && !ui.stageDismissed);
   const width = ui.stageWidthPercent;
+  const stageCamera = useMemo(
+    () =>
+      computeCamera(
+        { left: 0, top: 0, width: Math.max(240, width * 6), height: 320 },
+        { left: 0, top: 0, width: 1000, height: 600 },
+        { reducedMotion },
+      ),
+    [width, reducedMotion],
+  );
+  void stageCamera;
   const maxWidth = 60;
 
   useEffect(() => {

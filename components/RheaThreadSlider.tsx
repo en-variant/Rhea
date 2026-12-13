@@ -180,7 +180,7 @@ export function RheaThreadSlider() {
                         }`}>
                           {index === 0 ? <Check className="h-4 w-4" aria-hidden="true" /> : index === 1 ? <CircleHelp className="h-4 w-4" aria-hidden="true" /> : <span aria-hidden="true">—</span>}
                         </span>
-                        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/55">0{index + 1} / 03</span>
+                        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/80">0{index + 1} / 03</span>
                       </div>
                       <div className="mt-5 flex items-center justify-between gap-3">
                         <h3 className="font-display text-2xl font-semibold text-forestDeep sm:text-3xl">{item.title}</h3>
@@ -208,7 +208,7 @@ export function RheaThreadSlider() {
                   </div>
 
                   <div className="my-8 rounded-2xl border border-forest/10 bg-cream p-5 text-forestDeep sm:p-7">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/55">Sample client message</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/80">Sample client message</p>
                     <p className="mt-5 font-display text-2xl font-medium leading-snug sm:text-3xl">“{STORY_STEPS[activeStory].quote}”</p>
                     <div className="mt-7 border-t border-forest/15 pt-5">
                       <div className="flex items-center justify-between gap-3">

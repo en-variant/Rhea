@@ -194,6 +194,7 @@ export interface BoardLogEntry {
   source: 'client' | 'custom' | 'accepted-suggestion';
   at: string;
   origin?: 'ai';
+  note?: string;
 }
 
 export type BoardState = 'snapped' | 'half' | 'empty';

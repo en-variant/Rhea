@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -13,6 +14,7 @@ import { SplitText } from '@/components/anim/SplitText';
 import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
 import { BriefActionBar } from '@/components/brief/BriefActionBar';
 import { BriefCard, BriefPoint } from '@/components/brief/BriefKit';
+import { BriefPackCard } from '@/components/brief/BriefPackCard';
 import { ChangeRequestPanel } from '@/components/ChangeRequestPanel';
 import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
 import { DeliveryCheck } from '@/components/DeliveryCheck';
@@ -21,12 +23,16 @@ import { briefToMarkdown, buildBrief, getQuestion, hasDraftEstimates as hasDraft
 import type { Brief, BriefSection, Question } from '@/lib/schemas';
 import { encodeShareState } from '@/lib/share';
 import { useRheaStore } from '@/lib/store';
+import { useDesignStore } from '@/lib/studio/store';
+import { VisualDirectionSection } from '@/components/studio/VisualDirectionSection';
 import { appendOpenedAiBriefSections } from './aiBrief';
 
 export function StepBrief() {
   const prefersReduced = useReducedMotion();
   const analysis = useRheaStore((s) => s.analysis);
   const answers = useRheaStore((s) => s.answers);
+  const designSkipped = useRheaStore((s) => s.designSkipped);
+  const designDoc = useDesignStore((s) => s.doc);
   const aiQuestionsState = useRheaStore((s) => s.aiQuestions);
   const aiQuestions = useMemo(() => aiQuestionsState.status === 'ready' ? aiQuestionsState.questions : [], [aiQuestionsState]);
   const openedAiQuestionIds = useRheaStore((s) => s.openedAiQuestionIds);
@@ -123,11 +129,23 @@ export function StepBrief() {
       briefEdits: editedBriefValues,
       changeRequests,
       decisionLog,
-    });
+    };
+
+    let encoded = encodeShareState(
+      designDoc ? { ...basePayload, design: designDoc } : basePayload,
+    );
+    let omittedDesign = false;
+
+    if (encoded.length > 6000 && designDoc) {
+      encoded = encodeShareState(basePayload);
+      omittedDesign = true;
+    }
+
     if (encoded.length > 6000) {
       showToastMessage('This brief is too long for a chat link—use Download .md.', true);
       return false;
     }
+
     const url = `${window.location.origin}/b#d=${encoded}`;
     const success = await copyToClipboard(url);
     if (success) showToastMessage('Share link copied to clipboard.');
@@ -197,6 +215,13 @@ export function StepBrief() {
               progress={totalSectionsCount > 0 ? confirmedSectionsCount / totalSectionsCount : 1}
               size={68}
             />
+            <Link
+              href={designDoc?.savedAt ? '/studio?from=brief' : '/studio/gate'}
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-forest/25 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep hover:border-forest hover:bg-creamSoft/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            >
+              <Puzzle className="h-3.5 w-3.5" aria-hidden="true" />
+              {designDoc?.savedAt ? 'Edit my design' : 'Design your layout'}
+            </Link>
             <button
               type="button"
               onClick={() => setCurrentStep(2)}
@@ -372,9 +397,33 @@ export function StepBrief() {
       </div>
 
       <YourSiteSoFar analysis={analysis} answers={answers} readOnly />
+      {designDoc?.savedAt ? (
+        <VisualDirectionSection doc={designDoc} answers={answers} />
+      ) : designSkipped ? (
+        <section className="mt-6 rounded-2xl border border-forest/15 bg-creamSoft/50 p-5 space-y-3">
+          <h2 className="font-display text-lg font-semibold text-forestDeep">
+            Visual direction
+          </h2>
+          <p className="text-sm text-forestDeep/80">
+            The client skipped this part. Your freelancer will propose a look.
+          </p>
+          <Link
+            href="/studio/gate"
+            className="inline-flex min-h-10 items-center justify-center rounded-xl border border-forest/25 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep hover:border-forest"
+          >
+            Design your layout
+          </Link>
+        </section>
+      ) : designDoc ? (
+        <VisualDirectionSection doc={designDoc} answers={answers} />
+      ) : null}
       {hasDraftEstimates && (
         <p className="mt-4 text-xs text-forestDeep/70">Some estimates are drafts.</p>
       )}
+
+      <div className="mt-6">
+        <BriefPackCard />
+      </div>
 
       <div className="mt-6">
         <ChangeRequestPanel />

@@ -61,12 +61,15 @@ interface RheaState {
   aiConsent: 'unset' | 'accepted' | 'declined';
   aiEnabled: boolean;
   aiRegeneratedHash: string | null;
+  aiTryCount?: number;
   openedAiQuestionIds: string[];
   questionIndex: number;
   customDrafts: Record<string, string>;
   revision: number;
   changeRequests: ChangeRequest[];
   boardLog: BoardLogEntry[];
+  designSkipped: boolean;
+  setDesignSkipped: (skipped: boolean) => void;
   activeTopicId: string | null;
   previewOption: { topicId: string; optionId: OptionId } | null;
   stage: OptionStageState;
@@ -155,12 +158,15 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
   aiConsent: 'unset',
   aiEnabled: false,
   aiRegeneratedHash: null,
+  aiTryCount: 0,
   openedAiQuestionIds: [],
   questionIndex: 0,
   customDrafts: {},
   revision: 0,
   changeRequests: [],
   boardLog: [],
+  designSkipped: false,
+  setDesignSkipped: (designSkipped) => set({ designSkipped }),
   activeTopicId: null,
   previewOption: null,
   stage: { activeTopicId: null, mode: 'idle', hoverOptionId: null, pinned: [null, null], seenZoom: false },
@@ -258,14 +264,17 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
     const state = get();
     if (!state.analysis || state.aiConsent !== 'accepted' || !state.aiEnabled) return false;
     const sameHash = state.aiQuestions.requestHash === requestHash;
-    if (manual && state.aiRegeneratedHash === requestHash) return false;
+    const currentTries = sameHash ? (state.aiTryCount ?? 0) : 0;
+    if (manual && (state.aiRegeneratedHash === requestHash || currentTries >= 3)) return false;
     if (sameHash && state.aiQuestions.status === 'loading') return false;
     if (!manual && sameHash && (state.aiQuestions.status === 'ready' || state.aiQuestions.status === 'disabled')) return false;
     if (!manual && sameHash && state.aiQuestions.status === 'failed') return false;
+    const nextTries = manual ? currentTries + 1 : currentTries;
     set({
       aiQuestions: { status: 'loading', questions: [], requestHash, source: null, message: null },
       openedAiQuestionIds: sameHash ? state.openedAiQuestionIds : [],
-      ...(manual ? { aiRegeneratedHash: requestHash } : {}),
+      aiTryCount: nextTries,
+      ...(manual && nextTries >= 3 ? { aiRegeneratedHash: requestHash } : {}),
     });
     return true;
   },
@@ -479,6 +488,8 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
       revision: state.revision + 1,
       changeRequests: [],
       boardLog: [],
+  designSkipped: false,
+  setDesignSkipped: (designSkipped) => set({ designSkipped }),
       activeTopicId: null,
       previewOption: null,
       stage: { activeTopicId: null, mode: 'idle', hoverOptionId: null, pinned: [null, null], seenZoom: false },

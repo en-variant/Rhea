@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
 import { Logo } from '@/components/Logo';
+import { HandUnderline } from '@/components/HandUnderline';
 import Link from 'next/link';
 import { getLandingRevealProps } from '@/components/anim/LandingReveal';
 import { AuthModal, type AuthModalHandle } from '@/components/auth/AuthModal';
@@ -351,6 +352,158 @@ export function LandingExperience({
         demoLoading={demoLoading}
         demoError={demoError}
       />
+
+      {/* Spec 5 D: Editorial handwriting overview, sticky-note steps, mock receipt, and tour CTA */}
+      <section
+        id="how-it-works"
+        aria-labelledby="editorial-overview-title"
+        className="landing-section relative z-10 border-t border-forest/10 bg-cream"
+      >
+        <div className="site-container space-y-10">
+          <div className="relative max-w-3xl space-y-3">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 48 48"
+              className="pointer-events-none absolute -left-12 top-1 hidden h-10 w-10 text-forestDeep/35 lg:block"
+            >
+              <path
+                d="M8 34 C 14 14, 28 10, 40 20 M33 12 L41 21 L30 23"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <h2
+              id="editorial-overview-title"
+              className="font-display text-3xl font-semibold text-forestDeep sm:text-4xl"
+            >
+              Turn one messy message into a <HandUnderline>confirmed</HandUnderline> plan and{' '}
+              <HandUnderline>sketch</HandUnderline>.
+            </h2>
+            <p className="font-note text-[21px] leading-snug text-forestDeep">
+              Every detail stays linked to your exact words — never guessed silently.
+            </p>
+          </div>
+
+          {/* Sticky-note cards for the three steps */}
+          <div className="grid gap-5 md:grid-cols-3">
+            {[
+              {
+                num: '01',
+                title: 'Paste the request',
+                body: 'Drop in an email, chat message, or rough note. Rhea highlights what is clear and what is missing.',
+              },
+              {
+                num: '02',
+                title: 'Answer only what is open',
+                body: 'Pick plain-English options with visual previews. Nothing is assumed without your click.',
+              },
+              {
+                num: '03',
+                title: 'Sketch & hand off cleanly',
+                body: 'Adjust colours, fonts, and sections in the Studio, then share a printable brief.',
+              },
+            ].map((step) => (
+              <article
+                key={step.num}
+                className="rounded-2xl border border-forest/15 bg-[#FAF6ED] p-5 shadow-sm space-y-2"
+              >
+                <span className="block font-hand text-[26px] leading-none font-bold text-[#B8432F]">
+                  {step.num}
+                </span>
+                <h3 className="font-display text-lg font-semibold text-forestDeep">
+                  {step.title}
+                </h3>
+                <p className="text-sm leading-relaxed text-forestDeep/85">
+                  {step.body}
+                </p>
+              </article>
+            ))}
+          </div>
+
+          {/* CSS mock receipt with hover/focus highlighted quote + Who is it for */}
+          <div className="grid gap-6 lg:grid-cols-2 lg:items-center">
+            <div className="rounded-2xl border border-forest/20 bg-white p-5 shadow-sm space-y-3">
+              <div className="flex items-center justify-between border-b border-dashed border-forest/20 pb-2 text-xs font-mono text-forestDeep/70">
+                <span>PROOF RECEIPT</span>
+                <span>CONFIRMED</span>
+              </div>
+              <p className="text-sm leading-relaxed text-forestDeep">
+                Client wrote:{' '}
+                <button
+                  type="button"
+                  className="rounded bg-coral/15 px-1.5 py-0.5 text-left font-medium text-forestDeep underline decoration-[#B8432F] underline-offset-4 hover:bg-coral/30 focus-visible:bg-coral/30 focus-visible:outline-2 focus-visible:outline-forest cursor-pointer"
+                >
+                  &ldquo;We need a menu and a contact form, no blog.&rdquo;
+                </button>
+              </p>
+              <p className="font-note text-[20px] text-[#B8432F]">
+                Menu &amp; Contact added as solid. Blog left out.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl border border-forest/15 bg-creamSoft/60 p-4 space-y-1.5">
+                <p className="font-hand text-[24px] leading-tight font-bold text-forestDeep">
+                  For clients
+                </p>
+                <p className="text-xs leading-relaxed text-forestDeep/85">
+                  See what you are asking for in real pages before anyone writes code.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-forest/15 bg-creamSoft/60 p-4 space-y-1.5">
+                <p className="font-hand text-[24px] leading-tight font-bold text-forestDeep">
+                  For freelancers
+                </p>
+                <p className="text-xs leading-relaxed text-forestDeep/85">
+                  Receive a verified brief with receipts, open questions, and design tokens.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-forest/15 bg-creamSoft/70 px-6 py-5">
+            <p className="font-display text-lg font-semibold text-forestDeep">
+              Ready to try it with a sample request?
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onDemo?.()}
+                disabled={demoLoading}
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest px-5 py-2.5 text-sm font-semibold text-cream hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
+              >
+                Start the 3-minute tour
+              </button>
+              <Link
+                href="/freelancers"
+                onClick={() => {
+                  try {
+                    localStorage.setItem(
+                      'rhea-workflow-v1',
+                      JSON.stringify({
+                        state: {
+                          text: 'I own a cozy neighbourhood cafe serving espresso, coffee, and weekend brunch. We need a menu and a contact form, no blog.',
+                          projectType: 'website',
+                          answers: [],
+                        },
+                        version: 1,
+                      }),
+                    );
+                  } catch {
+                    // Ignore storage errors
+                  }
+                }}
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-forest/25 bg-cream px-4 py-2.5 text-sm font-semibold text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              >
+                Judge tour
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <RheaThreadSlider />
 

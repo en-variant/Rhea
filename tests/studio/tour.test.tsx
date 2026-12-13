@@ -1,0 +1,169 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import fc from 'fast-check';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { computeCamera } from '@/components/studio/camera';
+import { SpotlightTour } from '@/components/studio/tour/SpotlightTour';
+import { seedFromAnswers } from '@/lib/studio/seed';
+import { useDesignStore } from '@/lib/studio/store';
+import {
+  getTourStepsForLevel,
+  readTourMemory,
+  TOUR_STEPS_25,
+} from '@/lib/studio/tourSteps';
+
+describe('Spec 4 G: SpotlightTour', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    useDesignStore.getState().clearAll();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('provides 25 steps for new, 9 for basic, and 0 for expert', () => {
+    expect(TOUR_STEPS_25).toHaveLength(25);
+    expect(getTourStepsForLevel('new')).toHaveLength(25);
+    expect(getTourStepsForLevel('basic')).toHaveLength(9);
+    expect(getTourStepsForLevel('expert')).toHaveLength(0);
+  });
+
+  it('skips missing targets, runs Show me sandbox without mutating DesignDoc, and Esc skips with memory', () => {
+    const doc = seedFromAnswers(null, []);
+    useDesignStore.setState({ doc, history: [], future: [] });
+    const beforeDoc = useDesignStore.getState().doc;
+
+    const onClose = vi.fn();
+    const onSelectStep = vi.fn();
+
+    render(
+      <div>
+        <div data-tour="studio-overview">Overview</div>
+        <div data-tour="look-cards">Looks</div>
+        <SpotlightTour
+          open={true}
+          level="basic"
+          jumpToStepId="look-cards"
+          onSelectStudioStep={onSelectStep}
+          onClose={onClose}
+        />
+      </div>,
+    );
+
+    expect(screen.getByText('Pick a look')).toBeTruthy();
+    expect(screen.getByText('Skip tour')).toBeTruthy();
+
+    // Show me sandbox does not mutate real DesignDoc
+    fireEvent.click(screen.getByRole('button', { name: /show me/i }));
+    expect(screen.getByLabelText('Sandbox preview')).toBeTruthy();
+    expect(useDesignStore.getState().doc).toBe(beforeDoc);
+
+    // Escape skips tour and saves memory
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledWith(true);
+    const mem = readTourMemory();
+    expect(mem?.done).toBe(false);
+    expect(mem?.lastStep).toBeGreaterThanOrEqual(0);
+  });
+
+  it('offers Continue the tour from step N when reopened after leaving early', () => {
+    window.localStorage.setItem(
+      'rhea-studio-tour-v1',
+      JSON.stringify({ level: 'basic', lastStep: 3, done: false }),
+    );
+
+    render(
+      <SpotlightTour
+        open={true}
+        level="basic"
+        onSelectStudioStep={() => {}}
+        onClose={() => {}}
+      />,
+    );
+
+    expect(screen.getByText('Continue the tour from step 4?')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Continue from step 4' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start over' })).toBeTruthy();
+  });
+
+  it('camera property test: always produces finite transforms within limits and falls back for tiny targets', () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          left: fc.integer({ min: 0, max: 1200 }),
+          top: fc.integer({ min: 0, max: 900 }),
+          width: fc.integer({ min: 1, max: 1400 }),
+          height: fc.integer({ min: 1, max: 1000 }),
+        }),
+        fc.record({
+          left: fc.constant(0),
+          top: fc.constant(0),
+          width: fc.integer({ min: 320, max: 1920 }),
+          height: fc.integer({ min: 400, max: 1200 }),
+        }),
+        fc.boolean(),
+        (target, container, reducedMotion) => {
+          const res = computeCamera(target, container, { reducedMotion });
+          expect(Number.isFinite(res.scale)).toBe(true);
+          expect(Number.isFinite(res.tx)).toBe(true);
+          expect(Number.isFinite(res.ty)).toBe(true);
+          expect(res.scale).toBeGreaterThanOrEqual(1);
+          expect(res.scale).toBeLessThanOrEqual(1.8);
+          if (reducedMotion || target.width < 20 || target.height < 16) {
+            expect(res.fallbackSpotlightOnly).toBe(true);
+            expect(res.scale).toBe(1);
+          }
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+
+  it('restores UI state snapshot on Escape and asks Keep what you changed if DesignDoc changed', () => {
+    const doc = seedFromAnswers(null, []);
+    useDesignStore.setState({
+      doc,
+      history: [],
+      future: [],
+      ui: {
+        ...useDesignStore.getState().ui,
+        step: 2,
+        trying: false,
+      },
+    });
+
+    const onClose = vi.fn();
+    render(
+      <div>
+        <div data-tour="studio-overview">Overview</div>
+        <SpotlightTour
+          open={true}
+          level="basic"
+          onSelectStudioStep={(s) => useDesignStore.getState().setStep(s)}
+          onClose={onClose}
+        />
+      </div>,
+    );
+
+    // Tour jumped to step 0 (studio-overview preferredStep: 0)
+    expect(useDesignStore.getState().ui.step).toBe(0);
+
+    // Mutate DesignDoc while tour is open
+    useDesignStore.getState().applyLook('boldExpressive');
+
+    // Escape triggers Keep/Restore prompt
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(
+      screen.getByText('Keep what you changed while learning?'),
+    ).toBeTruthy();
+
+    // Choosing Restore what I had restores both UI step (2) and original doc
+    fireEvent.click(screen.getByRole('button', { name: 'Restore what I had' }));
+    expect(useDesignStore.getState().doc).toStrictEqual(doc);
+    expect(useDesignStore.getState().ui.step).toBe(2);
+    expect(onClose).toHaveBeenCalledWith(true);
+  });
+});

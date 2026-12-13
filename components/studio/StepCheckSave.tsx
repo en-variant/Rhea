@@ -1,0 +1,485 @@
+'use client';
+
+import { useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  Download,
+  Puzzle,
+} from 'lucide-react';
+import { Button } from '@/components/ui/AuthPrimitives';
+import type { Answer } from '@/lib/schemas';
+import { runDesignChecks } from '@/lib/studio/checks';
+import { contrast, onColor } from '@/lib/studio/contrast';
+import { STEP_PRIMARY_LABELS } from '@/lib/studio/copy';
+import {
+  generateDesignJson,
+  generateDesignSummaryMd,
+  generateTokensCss,
+} from '@/lib/studio/export';
+import { FONT_MAP } from '@/lib/studio/fonts';
+import {
+  CORNERS_PRESETS,
+  FONT_PAIRS,
+  STUDIO_LOOKS,
+  TEXT_SIZE_PRESETS,
+} from '@/lib/studio/looks';
+import { useDesignStore } from '@/lib/studio/store';
+import { BlockRenderer } from './blocks/BlockRenderer';
+import { CanvasRoot } from './CanvasRoot';
+import { DeviceFrame, type DeviceMode } from './DeviceFrame';
+import { useDismissOnOutside } from './useDismissOnOutside';
+
+interface StepCheckSaveProps {
+  device: DeviceMode;
+  answers: Answer[];
+  onOpenQuestion: (topicId: string) => void;
+  onSaveDesign: () => void;
+}
+
+function triggerDownload(filename: string, content: string, mime: string): void {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export function StepCheckSave({
+  device,
+  answers,
+  onOpenQuestion,
+  onSaveDesign,
+}: StepCheckSaveProps) {
+  const doc = useDesignStore((s) => s.doc);
+  const setStep = useDesignStore((s) => s.setStep);
+  const setIncludeReferencePhotos = useDesignStore((s) => s.setIncludeReferencePhotos);
+  const setSlotPhotos = useDesignStore((s) => s.setSlotPhotos);
+  const setActivePage = useDesignStore((s) => s.setActivePage);
+  const applyMainColour = useDesignStore((s) => s.applyMainColour);
+  const fillSocket = useDesignStore((s) => s.fillSocket);
+  const skipSocket = useDesignStore((s) => s.skipSocket);
+  const ignoreMismatch = useDesignStore((s) => s.ignoreMismatch);
+
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const downloadRef = useRef<HTMLElement | null>(null);
+  useDismissOnOutside(downloadRef, downloadOpen, () => setDownloadOpen(false));
+
+  const report = useMemo(
+    () => (doc ? runDesignChecks(doc, answers) : null),
+    [doc, answers],
+  );
+
+  const activePage = useMemo(
+    () => doc?.pages.find((p) => p.id === doc.activePageId) ?? doc?.pages[0],
+    [doc],
+  );
+  const pageNames = useMemo(() => doc?.pages.map((p) => p.name) ?? [], [doc]);
+  const previewContext = useMemo(
+    () => ({
+      pageNames,
+      activePageName: activePage?.name ?? '',
+      preview: true,
+      photos: doc?.photos,
+      onNavigatePage: (name: string) => {
+        const target = doc?.pages.find((p) => p.name === name);
+        if (target) setActivePage(target.id);
+      },
+    }),
+    [pageNames, activePage?.name, doc?.pages, doc?.photos, setActivePage],
+  );
+
+  if (!doc || !activePage || !report) return null;
+
+  const { tokens } = doc;
+  const matchedLook = STUDIO_LOOKS.find(
+    (l) =>
+      l.tokens.colors.primary === tokens.colors.primary &&
+      l.tokens.typography.headingFont === tokens.typography.headingFont,
+  );
+  const matchedPair = FONT_PAIRS.find(
+    (p) =>
+      p.headingFont === tokens.typography.headingFont &&
+      p.bodyFont === tokens.typography.bodyFont,
+  );
+  const matchedSize = TEXT_SIZE_PRESETS.find(
+    (s) => s.baseSize === tokens.typography.baseSize,
+  );
+  const matchedCorners = CORNERS_PRESETS.find(
+    (c) => c.radius === tokens.shape.radius,
+  );
+
+  const summaryRows = [
+    {
+      label: 'Look',
+      value: matchedLook ? matchedLook.name : 'Custom look',
+      step: 1 as const,
+    },
+    {
+      label: 'Main colour',
+      value: tokens.colors.primary,
+      swatch: tokens.colors.primary,
+      step: 1 as const,
+    },
+    {
+      label: 'Fonts',
+      value: matchedPair
+        ? `${matchedPair.name} (${matchedPair.subtitle})`
+        : `${FONT_MAP[tokens.typography.headingFont].label} + ${FONT_MAP[tokens.typography.bodyFont].label}`,
+      step: 1 as const,
+    },
+    {
+      label: 'Text size',
+      value: matchedSize ? matchedSize.label : `${tokens.typography.baseSize}px`,
+      step: 1 as const,
+    },
+    {
+      label: 'Corners',
+      value: matchedCorners ? matchedCorners.label : `${tokens.shape.radius}px`,
+      step: 1 as const,
+    },
+    {
+      label: 'Colour blend',
+      value: tokens.gradient.enabled ? 'On' : 'Off',
+      step: 1 as const,
+    },
+    {
+      label: 'Pages',
+      value: doc.pages.map((p) => p.name).join(', '),
+      step: 2 as const,
+    },
+    {
+      label: 'Sections',
+      value: doc.pages
+        .map((p) => `${p.name} (${p.blocks.length})`)
+        .join(', '),
+      step: 2 as const,
+    },
+  ];
+
+  // Collect at most 5 items for "Things to look at"
+  const checkItems: Array<{
+    key: string;
+    kind: 'contrast' | 'socket' | 'mismatch' | 'other';
+    text: string;
+    primaryLabel?: string;
+    onPrimary?: () => void;
+    secondaryLabel?: string;
+    onSecondary?: () => void;
+  }> = [];
+
+  if (report.contrastProblems.length > 0) {
+    checkItems.push({
+      key: 'contrast',
+      kind: 'contrast',
+      text: 'Some text may be hard to read on your buttons.',
+      primaryLabel: 'Fix for me',
+      onPrimary: () => {
+        if (
+          contrast(onColor(tokens.colors.primary), tokens.colors.primary) < 4.5
+        ) {
+          applyMainColour('#1F4D3A');
+        }
+      },
+    });
+  }
+
+  for (const sock of report.unfilledSockets) {
+    if (checkItems.length >= 5) break;
+    checkItems.push({
+      key: `sock-${sock.id}`,
+      kind: 'socket',
+      text: `You have not decided on ${sock.label.replace(/: not decided yet$/i, '').toLowerCase()}.`,
+      primaryLabel: 'Add one',
+      onPrimary: () => fillSocket(sock.id, sock.accepts[0]),
+      secondaryLabel: 'Skip',
+      onSecondary: () => skipSocket(sock.id),
+    });
+  }
+
+  for (const m of report.mismatches) {
+    if (checkItems.length >= 5) break;
+    checkItems.push({
+      key: `mis-${m.topicId}-${m.kind}`,
+      kind: 'mismatch',
+      text: `Your layout does not match your answer about ${m.topicId.replace(/_/g, ' ')}.`,
+      primaryLabel: 'Open the question',
+      onPrimary: () => onOpenQuestion(m.topicId),
+      secondaryLabel: 'Ignore',
+      onSecondary: () => ignoreMismatch(m.topicId, m.kind),
+    });
+  }
+
+  if (checkItems.length < 5 && report.smallText.length > 0) {
+    checkItems.push({
+      key: 'small-text',
+      kind: 'other',
+      text: 'Some small text is under 14px.',
+      primaryLabel: 'Change',
+      onPrimary: () => setStep(1),
+    });
+  }
+
+  if (checkItems.length < 5 && report.textLimitsReached.length > 0) {
+    checkItems.push({
+      key: 'text-limit',
+      kind: 'other',
+      text: 'Some text reached its maximum length.',
+      primaryLabel: 'Change',
+      onPrimary: () => setStep(2),
+    });
+  }
+
+  return (
+    <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(360px,42%)_minmax(0,58%)]">
+      <div className="min-h-0 overflow-y-auto border-r border-forest/15 bg-cream p-5 space-y-6">
+        <section>
+          <h2 className="font-display text-lg font-semibold text-forestDeep">
+            Your design in plain words
+          </h2>
+          <dl className="mt-3 divide-y divide-forest/10 rounded-2xl border border-forest/15 bg-white px-4">
+            {summaryRows.map((row) => (
+              <div
+                key={row.label}
+                className="flex items-center justify-between gap-3 py-2.5 text-xs"
+              >
+                <dt className="font-semibold text-forestDeep">{row.label}</dt>
+                <dd className="flex items-center gap-2 text-right text-forestDeep/85">
+                  {row.swatch ? (
+                    <span
+                      className="h-3.5 w-3.5 rounded border border-forest/20"
+                      style={{ backgroundColor: row.swatch }}
+                    />
+                  ) : null}
+                  <span>{row.value}</span>
+                  <button
+                    type="button"
+                    onClick={() => setStep(row.step)}
+                    className="font-medium text-forest underline underline-offset-2 cursor-pointer"
+                  >
+                    Change
+                  </button>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {doc.photos && doc.photos.length > 0 ? (
+            <div className="mt-3 rounded-2xl border border-forest/15 bg-white p-3 text-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-forestDeep">
+                  Reference photos only. Your freelancer will use your own photos.
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-forestDeep cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={doc.includeReferencePhotos !== false}
+                      onChange={(e) => setIncludeReferencePhotos(e.target.checked)}
+                    />
+                    <span>Include reference photos in brief</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setSlotPhotos([])}
+                    className="underline text-[#B8432F] hover:text-forestDeep cursor-pointer"
+                  >
+                    Turn off reference photos
+                  </button>
+                </div>
+              </div>
+              <ul className="space-y-0.5 text-forestDeep/80">
+                {doc.photos.map((p) => (
+                  <li key={p.slotId}>
+                    Photo by{' '}
+                    <a
+                      href={p.credit.profileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      {p.credit.name}
+                    </a>{' '}
+                    on{' '}
+                    <a
+                      href={p.credit.photoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      Unsplash
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </section>
+
+        <section data-tour="check-tab">
+          <h2 className="font-display text-lg font-semibold text-forestDeep">
+            Things to look at
+          </h2>
+          {checkItems.length === 0 ? (
+            <p className="mt-2 flex items-center gap-2 rounded-2xl border border-forest/15 bg-white p-3 text-xs font-medium text-forest">
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Nothing to fix. Looks good.</span>
+            </p>
+          ) : (
+            <ul className="mt-2 space-y-2">
+              {checkItems.map((item) => (
+                <li
+                  key={item.key}
+                  className="rounded-2xl border border-forest/15 bg-white p-3 text-xs space-y-2"
+                >
+                  <div className="flex items-start gap-2">
+                    {item.kind === 'socket' ? (
+                      <Puzzle
+                        className="mt-0.5 h-4 w-4 shrink-0 text-forest"
+                        aria-hidden="true"
+                      />
+                    ) : item.kind === 'mismatch' ? (
+                      <AlertCircle
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[#B8432F]"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <AlertTriangle
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[#B8432F]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{item.text}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {item.primaryLabel && item.onPrimary ? (
+                      <Button
+                        variant="secondary"
+                        className="min-h-9! px-2.5! py-1! text-xs!"
+                        onClick={item.onPrimary}
+                      >
+                        {item.primaryLabel}
+                      </Button>
+                    ) : null}
+                    {item.secondaryLabel && item.onSecondary ? (
+                      <Button
+                        variant="ghost"
+                        className="min-h-9! px-2.5! py-1! text-xs!"
+                        onClick={item.onSecondary}
+                      >
+                        {item.secondaryLabel}
+                      </Button>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section ref={downloadRef} className="space-y-2 border-t border-forest/15 pt-4">
+          <Button
+            variant="secondary"
+            aria-expanded={downloadOpen}
+            className="min-h-10! px-3! py-1.5! text-xs!"
+            onClick={() => setDownloadOpen((v) => !v)}
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            Download
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          {downloadOpen ? (
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button
+                variant="ghost"
+                className="min-h-9! px-2.5! py-1! text-xs!"
+                onClick={() =>
+                  triggerDownload(
+                    'design.json',
+                    generateDesignJson(doc),
+                    'application/json',
+                  )
+                }
+              >
+                design.json
+              </Button>
+              <Button
+                variant="ghost"
+                className="min-h-9! px-2.5! py-1! text-xs!"
+                onClick={() =>
+                  triggerDownload(
+                    'tokens.css',
+                    generateTokensCss(doc.tokens),
+                    'text/css',
+                  )
+                }
+              >
+                tokens.css
+              </Button>
+              <Button
+                variant="ghost"
+                className="min-h-9! px-2.5! py-1! text-xs!"
+                onClick={() =>
+                  triggerDownload(
+                    'design-summary.md',
+                    generateDesignSummaryMd(doc, answers),
+                    'text/markdown',
+                  )
+                }
+              >
+                design-summary.md
+              </Button>
+            </div>
+          ) : null}
+        </section>
+
+        <div className="flex justify-end pt-2">
+          <Button
+            variant="primary"
+            data-tour-target="save"
+            className="min-h-11! px-4! py-2! text-xs!"
+            onClick={onSaveDesign}
+          >
+            {STEP_PRIMARY_LABELS[3]}
+          </Button>
+        </div>
+      </div>
+
+      {/* Right: full-page preview with page tabs */}
+      <div className="min-h-0 overflow-y-auto bg-creamSoft/30 p-4">
+        <div className="mb-3 flex flex-wrap gap-1 border-b border-forest/15 pb-2">
+          {doc.pages.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setActivePage(p.id)}
+              className={`min-h-9 border-b-2 px-3 text-xs font-semibold cursor-pointer ${
+                p.id === activePage.id
+                  ? 'border-forest text-forestDeep'
+                  : 'border-transparent text-forestDeep/70'
+              }`}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+        <DeviceFrame device={device}>
+          <CanvasRoot pageName={activePage.name} editMode={false}>
+            {activePage.blocks.map((block) => (
+              <BlockRenderer
+                key={block.id}
+                block={block}
+                context={previewContext}
+              />
+            ))}
+          </CanvasRoot>
+        </DeviceFrame>
+      </div>
+    </div>
+  );
+}

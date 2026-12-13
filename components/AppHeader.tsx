@@ -37,6 +37,29 @@ export function AppHeader({
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (user.guest) return;
+    let cancelled = false;
+    const loadUnread = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetch('/api/conversations')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { ok?: boolean; unreadTotal?: number } | null) => {
+          if (!cancelled && data?.ok && typeof data.unreadTotal === 'number') {
+            setUnreadCount(data.unreadTotal);
+          }
+        })
+        .catch(() => {});
+    };
+    loadUnread();
+    const id = window.setInterval(loadUnread, 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [user.guest]);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const logoutLabel = user.guest ? 'Exit guest' : 'Sign out';
   const logoutPendingLabel = user.guest ? 'Exiting guest mode…' : 'Signing out…';

@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { validateOriginAndContentType } from '@/lib/auth/http';
 import { getSessionFromRequest } from '@/lib/auth/session';
 import { analyze, getTopicsForProject } from '@/lib/engine';
 import type { Question, ChecklistOption } from '@/lib/schemas';
 import { redact } from '@/lib/llm/redact';
-import { AiRequestSchema } from '@/lib/ai/schemas';
+import { AiClassifyRequestSchema, AiClassifyResultSchema, AiRequestSchema } from '@/lib/ai/schemas';
+import { aiConfigured, chatJson } from '@/lib/ai/client';
 import { generateAiQuestions } from '@/lib/ai/pipeline';
 import { createOfflineAiQuestions } from '@/lib/ai/fallback';
 
@@ -11,6 +13,13 @@ const WINDOW_MS = 60_000;
 const MAX_CALLS = 5;
 const MAX_BODY_BYTES = 20_000;
 const requests = new Map<string, { start: number; count: number }>();
+
+function refund(ip: string): void {
+  const row = requests.get(ip);
+  if (row && row.count > 0) {
+    row.count -= 1;
+  }
+}
 
 function reserve(ip: string): boolean {
   const now = Date.now();
@@ -83,6 +92,10 @@ function toQuestion(ai: import('@/lib/ai/schemas').AiQuestion): Question {
 }
 
 export async function POST(request: NextRequest) {
+  if (request.headers.get('origin')) {
+    const originErr = validateOriginAndContentType(request);
+    if (originErr) return originErr;
+  }
   if (!(await getSessionFromRequest(request))) {
     return failureResponse(401, 'Sign in is required to prepare extra questions.', 'unauthorized');
   }
@@ -95,6 +108,37 @@ export async function POST(request: NextRequest) {
   if (!reserve(ip)) return failureResponse(429, 'Please wait a minute before asking for more questions.', 'rate_limited');
   try {
     const body = await readBoundedJson(request);
+    if (body && typeof body === 'object' && 'consent' in body && (body as { consent?: unknown }).consent === false) {
+      refund(ip);
+      return NextResponse.json({ status: 'disabled', stageReason: 'no_consent', questions: [], dropped: [], meta: { model: null, ms: 0, critic: 'skipped' } }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    if (body && typeof body === 'object' && 'mode' in body && (body as { mode?: unknown }).mode === 'classify') {
+      const classifyParsed = AiClassifyRequestSchema.safeParse(body);
+      if (!classifyParsed.success) {
+        refund(ip);
+        return failedResponse();
+      }
+      if (!aiConfigured()) {
+        refund(ip);
+        return NextResponse.json({ status: 'disabled', stageReason: 'disabled', classification: null }, { headers: { 'Cache-Control': 'no-store' } });
+      }
+      const safeRequest = redact(classifyParsed.data.text);
+      const system = [
+        'Classify the website request into one businessType and up to 3 moods.',
+        `businessType must be one of: ${BUSINESS_TYPE_IDS.join(', ')}.`,
+        `moods must be 0 to 3 of: ${MOOD_IDS.join(', ')}.`,
+        'confidence must be low, medium, or high.',
+        'Return strict JSON: {"businessType":"...","moods":[...],"confidence":"..."} and nothing else.',
+      ].join(' ');
+      const raw = await chatJson({ system, user: safeRequest, maxTokens: 160, temperature: 0 });
+      const parsedJson = JSON.parse(stripCodeFences(raw)) as unknown;
+      const valid = AiClassifyResultSchema.safeParse(parsedJson);
+      if (!valid.success) {
+        refund(ip);
+        return NextResponse.json({ status: 'failed', stageReason: 'schema_failed', classification: null }, { headers: { 'Cache-Control': 'no-store' } });
+      }
+      return NextResponse.json({ status: 'ok', stageReason: 'ok', classification: valid.data }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     const parsed = AiRequestSchema.safeParse(body);
     if (!parsed.success) return failureResponse(400, 'The request details were invalid. Review your request and try again.', 'invalid_request');
     const safeRequest = redact(parsed.data.text);
@@ -125,6 +169,7 @@ export async function POST(request: NextRequest) {
       console.error('[AI questions] generation failed', {
         model: pipeline.meta.model,
         ms: pipeline.meta.ms,
+        stageReason: pipeline.stageReason,
         reasons: pipeline.dropped.map(({ stage, reason }) => `${stage}:${reason}`),
         validationErrors: pipeline.debug.validation.flatMap((entry) => entry.schemaError ? [entry.schemaError] : []),
       });
@@ -146,7 +191,7 @@ export async function POST(request: NextRequest) {
       questions: pipeline.questions.map(toQuestion),
       dropped: pipeline.dropped,
       meta: pipeline.meta,
-      ...(process.env.NODE_ENV !== 'production' ? { debug: pipeline.debug } : {}),
+      ...(isDebugAllowed() ? { debug: pipeline.debug } : {}),
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[AI questions] request failed', error);

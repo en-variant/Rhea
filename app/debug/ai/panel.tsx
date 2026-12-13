@@ -7,6 +7,7 @@ import { getTopicsForProject } from '@/lib/engine';
 
 interface DebugResponse {
   status: string;
+  stageReason?: string;
   questions: Question[];
   dropped: unknown[];
   meta: unknown;
@@ -42,7 +43,7 @@ export function AiDebugClient() {
       </label>
       <button type="button" onClick={run} disabled={busy || !text.trim()} className="rounded-xl bg-forest px-4 py-2 text-cream disabled:opacity-50">{busy ? 'Checking…' : 'Generate and cross-check'}</button>
       {result && <div className="space-y-4">
-        <p role="status">Status: {result.status}{result.error ? ` — ${result.error}` : ''}</p>
+        <p role="status">Status: {result.status}{result.stageReason ? ` (${result.stageReason})` : ''}{result.error ? ` — ${result.error}` : ''}</p>
         <section><h2 className="font-semibold">Questions</h2><pre className="overflow-auto whitespace-pre-wrap rounded-xl bg-white p-4 text-xs">{JSON.stringify(result.questions, null, 2)}</pre></section>
         <section><h2 className="font-semibold">Raw model output and validation</h2><pre className="overflow-auto whitespace-pre-wrap rounded-xl bg-white p-4 text-xs">{JSON.stringify(result.debug, null, 2)}</pre></section>
         <section><h2 className="font-semibold">Dropped reasons</h2><pre className="overflow-auto whitespace-pre-wrap rounded-xl bg-white p-4 text-xs">{JSON.stringify(result.dropped, null, 2)}</pre></section>

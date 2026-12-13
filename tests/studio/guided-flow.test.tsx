@@ -1,0 +1,143 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/font/google', () => {
+  const mk = () => () => ({ variable: '--mock-font' });
+  return {
+    DM_Serif_Display: mk(),
+    Inter: mk(),
+    Lora: mk(),
+    Montserrat: mk(),
+    Playfair_Display: mk(),
+    Poppins: mk(),
+    Source_Sans_3: mk(),
+    Space_Grotesk: mk(),
+  };
+});
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+import StudioClient from '@/components/studio/StudioClient';
+import { BANNED_DEFAULT_UI_WORDS } from '@/lib/studio/copy';
+import { useDesignStore } from '@/lib/studio/store';
+
+describe('Guided Studio acceptance flow and wording rules', () => {
+  beforeEach(() => {
+    useDesignStore.getState().clearAll();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('completes the full acceptance test with Advanced settings closed and accurate coach lines', async () => {
+    render(<StudioClient />);
+
+    // Default step 1 coach line
+    const live = document.querySelector('[aria-live="polite"]')!;
+    expect(live.textContent).toContain(
+      'Step 1 of 3. Pick a look, then make it yours.',
+    );
+
+    // 1. Pick a look
+    fireEvent.click(screen.getByRole('button', { name: /Warm and friendly/i }));
+    expect(live.textContent).toContain(
+      'Look changed to Warm and friendly. You can undo with the arrow at the top.',
+    );
+
+    // 2. Change main colour
+    fireEvent.click(
+      screen.getByRole('button', { name: /Choose Ocean colour #0B5FA5/i }),
+    );
+    expect(live.textContent).toContain(
+      'Main colour changed to #0B5FA5. Use the undo arrow to go back.',
+    );
+
+    // 3. Go to Step 2
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Next: choose pages and sections' }),
+    );
+    expect(live.textContent).toContain(
+      'Step 2 of 3. Click any section to change it.',
+    );
+
+    // 4. Click hero to open SectionCard and edit headline
+    const heroSection = document.querySelector(
+      '[data-block-type="hero"]',
+    ) as HTMLElement;
+    fireEvent.click(heroSection);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Headline')).toBeTruthy();
+    });
+    fireEvent.change(screen.getByLabelText('Headline'), {
+      target: { value: 'Guided Headline' },
+    });
+    expect(live.textContent).toContain(
+      'Big opening area text updated. Use the undo arrow to go back.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    // 5. Add a section
+    fireEvent.click(screen.getByRole('button', { name: '+ Add a section' }));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', { name: 'Add a section' })).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Text section/i }));
+    expect(
+      useDesignStore
+        .getState()
+        .doc!.pages[0].blocks.some((b) => b.type === 'text'),
+    ).toBe(true);
+
+    // 6. Undo adding the section
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(
+      useDesignStore
+        .getState()
+        .doc!.pages[0].blocks.some((b) => b.type === 'text'),
+    ).toBe(false);
+
+    // 7. Go to Step 3 and Save
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Next: check and save' }),
+    );
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Save my design' })[0],
+    );
+    expect(useDesignStore.getState().doc!.savedAt).toBeTruthy();
+    expect(
+      screen.getAllByText('Design saved to your brief.').length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('never shows banned technical words in the default UI of Steps 1, 2, and 3', () => {
+    const { container } = render(<StudioClient />);
+
+    const assertNoBannedWords = (stepName: string) => {
+      const text = (container.textContent ?? '').toLowerCase();
+      for (const word of BANNED_DEFAULT_UI_WORDS) {
+        const re = new RegExp(`\\b${word}\\b`, 'i');
+        expect(re.test(text), `Found banned word "${word}" in ${stepName}`).toBe(
+          false,
+        );
+      }
+    };
+
+    assertNoBannedWords('Step 1');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Next: choose pages and sections' }),
+    );
+    assertNoBannedWords('Step 2');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Next: check and save' }),
+    );
+    assertNoBannedWords('Step 3');
+  });
+});

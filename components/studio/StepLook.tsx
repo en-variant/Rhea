@@ -1,0 +1,979 @@
+'use client';
+
+import { memo, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  SlidersHorizontal,
+  Sparkles,
+} from 'lucide-react';
+import { Button } from '@/components/ui/AuthPrimitives';
+import type { Answer } from '@/lib/schemas';
+import {
+  type HarmonyId,
+  type MatchCandidate,
+  type SchemeId,
+} from '@/lib/studio/color';
+import {
+  generatePalette,
+  type ColourHarmony,
+} from '@/lib/studio/colour';
+import { contrast, onColor } from '@/lib/studio/contrast';
+import { STEP_PRIMARY_LABELS } from '@/lib/studio/copy';
+import { tokensToCssVars, tokensToDataAttrs } from '@/lib/studio/cssVars';
+import { STUDIO_FONT_STACKS } from '@/lib/studio/fontsLoader';
+import { GRADIENT_PRESETS } from '@/lib/studio/gradients';
+import {
+  CORNERS_PRESETS,
+  EXTENDED_LOOKS,
+  FONT_PAIRS,
+  getBestHarmonyForContext,
+  getRecommendedLooks,
+  getSuggestedFontPairs,
+  getSuggestedMainColours,
+  TEXT_SIZE_PRESETS,
+  type ExtendedStudioLook,
+  type LookId,
+  type StudioLook,
+} from '@/lib/studio/looks';
+import { PALETTES } from '@/lib/studio/palettes';
+import type { Block, Tokens } from '@/lib/studio/schema';
+import { useDesignStore } from '@/lib/studio/store';
+import { BlockRenderer } from './blocks/BlockRenderer';
+import { CanvasRoot } from './CanvasRoot';
+import { DeviceFrame, type DeviceMode } from './DeviceFrame';
+import { applyTokensToElement } from './useCanvasTokens';
+
+function getPreviewCanvasRoot(): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  return document.querySelector<HTMLElement>(
+    '[data-tour="preview"] [data-testid="canvas-root"]',
+  );
+}
+
+function suggestAccessiblePrimary(primary: string): string | null {
+  const r = parseInt(primary.slice(1, 3), 16);
+  const g = parseInt(primary.slice(3, 5), 16);
+  const b = parseInt(primary.slice(5, 7), 16);
+  for (let step = 1; step <= 12; step++) {
+    const factor = Math.max(0, 1 - step * 0.08);
+    const hex = `#${[r, g, b]
+      .map((c) => Math.round(c * factor).toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()}`;
+    if (contrast(onColor(hex), hex) >= 4.5) return hex;
+  }
+  return '#1F4D3A';
+}
+
+const LookMiniPreview = memo(function LookMiniPreview({
+  look,
+  headerBlock,
+  heroBlock,
+  pageNames,
+}: {
+  look: StudioLook;
+  headerBlock: Block | undefined;
+  heroBlock: Block | undefined;
+  pageNames: string[];
+}) {
+  const vars = useMemo(() => {
+    const v = tokensToCssVars(look.tokens, {
+      look: 'cleanMinimal',
+      mainSource: 'look',
+      harmony: 'mono',
+      scheme: (look as { scheme?: SchemeId }).scheme ?? 'light',
+      manual: [],
+      linkGradient: true,
+    });
+    v['--d-font-heading'] = STUDIO_FONT_STACKS[look.tokens.typography.headingFont];
+    v['--d-font-body'] = STUDIO_FONT_STACKS[look.tokens.typography.bodyFont];
+    return v as React.CSSProperties;
+  }, [look]);
+
+  const attrs = useMemo(() => tokensToDataAttrs(look.tokens), [look.tokens]);
+  const ctx = useMemo(
+    () => ({
+      pageNames,
+      activePageName: pageNames[0] ?? 'Home',
+      preview: true,
+    }),
+    [pageNames],
+  );
+
+  return (
+    <div
+      className="relative h-[140px] w-full overflow-hidden rounded-lg border border-forest/15"
+      style={{ backgroundColor: look.tokens.colors.background }}
+      aria-hidden="true"
+    >
+      <div
+        className="studio-canvas pointer-events-none origin-top-left"
+        style={{
+          ...vars,
+          width: 880,
+          transform: 'scale(0.32)',
+        }}
+        {...attrs}
+      >
+        {headerBlock ? <BlockRenderer block={headerBlock} context={ctx} /> : null}
+        {heroBlock ? <BlockRenderer block={heroBlock} context={ctx} /> : null}
+      </div>
+    </div>
+  );
+});
+
+interface StepLookProps {
+  device: DeviceMode;
+  answers: Answer[];
+}
+
+export function StepLook({ device, answers }: StepLookProps) {
+  const doc = useDesignStore((s) => s.doc);
+  const applyLook = useDesignStore((s) => s.applyLook);
+  const applyMainColour = useDesignStore((s) => s.applyMainColour);
+  const applyScheme = useDesignStore((s) => s.applyScheme);
+  const applySuggestedMatch = useDesignStore((s) => s.applySuggestedMatch);
+  const resetAllManualTokens = useDesignStore((s) => s.resetAllManualTokens);
+  const applyFontPair = useDesignStore((s) => s.applyFontPair);
+  const applyTextSize = useDesignStore((s) => s.applyTextSize);
+  const applyCorners = useDesignStore((s) => s.applyCorners);
+  const applyBlend = useDesignStore((s) => s.applyBlend);
+  const setStep = useDesignStore((s) => s.setStep);
+  const setAdvancedOpen = useDesignStore((s) => s.setAdvancedOpen);
+
+  const [selectedLookId, setSelectedLookId] = useState<string | null>(null);
+  const [showAllLooks, setShowAllLooks] = useState(false);
+  const [previewsReady, setPreviewsReady] = useState(false);
+  const [suggestedPrimary, setSuggestedPrimary] = useState<string | null>(null);
+  const [suggestColoursOpen, setSuggestColoursOpen] = useState(false);
+  const [suggestMatchingOpen, setSuggestMatchingOpen] = useState(false);
+  const [suggestFontsOpen, setSuggestFontsOpen] = useState(false);
+  const [suggestLookHint, setSuggestLookHint] = useState(false);
+  const [matchIdeas, setMatchIdeas] = useState<{
+    active: { harmony: HarmonyId; scheme: SchemeId; reason: string };
+    others: MatchCandidate[];
+  } | null>(null);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setPreviewsReady(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  const styleAnswer = answers.find(
+    (a) => a.topicId === 'visual_style' && a.status === 'confirmed',
+  );
+  const suggestedLookId: LookId | null =
+    styleAnswer?.choice === 'A'
+      ? 'cleanMinimal'
+      : styleAnswer?.choice === 'B'
+        ? 'boldExpressive'
+        : null;
+
+  const firstPage = doc?.pages[0];
+  const headerBlock = firstPage?.blocks.find((b) => b.type === 'header');
+  const heroBlock = firstPage?.blocks.find((b) => b.type === 'hero');
+  const pageNames = useMemo(
+    () => doc?.pages.map((p) => p.name) ?? ['Home'],
+    [doc?.pages],
+  );
+
+  const previewContext = useMemo(
+    () => ({
+      pageNames,
+      activePageName: firstPage?.name ?? 'Home',
+      preview: true,
+      photos: doc?.photos,
+    }),
+    [pageNames, firstPage?.name, doc?.photos],
+  );
+
+  if (!doc || !firstPage) return null;
+
+  const tokens: Tokens = doc.tokens;
+  const primaryContrast = contrast(
+    onColor(tokens.colors.primary),
+    tokens.colors.primary,
+  );
+  const primaryReadable = primaryContrast >= 4.5;
+
+  const storedPlan = doc.plan as
+    | {
+        understanding?: {
+          moods?: Array<{ id: string }>;
+          explicitColours?: Array<{ id: string; hex: string }>;
+        };
+        plan?: { type?: string; look?: LookId; palette?: { reason?: string } };
+      }
+    | null
+    | undefined;
+  const planType = storedPlan?.plan?.type;
+  const planLookId = storedPlan?.plan?.look ?? suggestedLookId;
+  const planMoods = (storedPlan?.understanding?.moods ?? []).map((m) => m.id);
+  const planExplicitColours = storedPlan?.understanding?.explicitColours ?? [];
+  const suggestedColoursList = getSuggestedMainColours(
+    planType,
+    planMoods,
+    planExplicitColours,
+  );
+  const bestHarmonyPick = getBestHarmonyForContext(planType, planMoods);
+  const rankedFontPairs = getSuggestedFontPairs(planType, planMoods);
+
+  const previewTokensImperatively = (nextTokens: Tokens) => {
+    const el = getPreviewCanvasRoot();
+    if (el) applyTokensToElement(el, nextTokens, doc.colorSystem);
+  };
+
+  const restoreCanvasTokens = () => {
+    const el = getPreviewCanvasRoot();
+    if (el) applyTokensToElement(el, doc.tokens, doc.colorSystem);
+  };
+
+  const activeFontPair = FONT_PAIRS.find(
+    (p) =>
+      p.headingFont === tokens.typography.headingFont &&
+      p.bodyFont === tokens.typography.bodyFont,
+  );
+  const activeTextSize = TEXT_SIZE_PRESETS.find(
+    (t) => t.baseSize === tokens.typography.baseSize,
+  );
+  const activeCorners = CORNERS_PRESETS.find(
+    (c) => c.radius === tokens.shape.radius,
+  );
+
+  return (
+    <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(360px,40%)_minmax(0,60%)]">
+      {/* Left 40%: Look & Make it yours */}
+      <div className="min-h-0 overflow-y-auto border-r border-forest/15 bg-cream p-5 pb-16 space-y-6">
+        <section data-tour="look-cards">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-semibold text-forestDeep">
+              Choose a look
+            </h2>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setSuggestLookHint((v) => !v)}
+                className="inline-flex items-center gap-1 text-xs font-medium text-forest underline cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Suggest a look
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAllLooks((v) => !v)}
+                className="text-xs font-medium text-forest underline cursor-pointer"
+              >
+                {showAllLooks ? 'Show top 4' : 'Show all 12 looks'}
+              </button>
+            </div>
+          </div>
+          {suggestLookHint ? (
+            <p className="mt-1.5 text-xs text-forestDeep/80">
+              {storedPlan?.plan?.palette?.reason ??
+                'The highlighted card matches your request and site type.'}
+            </p>
+          ) : null}
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {(showAllLooks
+              ? EXTENDED_LOOKS
+              : getRecommendedLooks(
+                  (doc.plan as { plan?: { type?: string } } | null | undefined)
+                    ?.plan?.type,
+                )
+            ).map((look: ExtendedStudioLook) => {
+              const isSelected = selectedLookId === look.id;
+              const isSuggested =
+                selectedLookId === null && suggestedLookId === look.id;
+
+              const selectExtendedLook = () => {
+                setSelectedLookId(look.id);
+                setSuggestedPrimary(null);
+                applyLook(look.baseLookId);
+                if (look.id !== look.baseLookId) {
+                  if (look.scheme) applyScheme(look.scheme);
+                  if (doc.colorSystem?.mainSource !== 'client') {
+                    applyMainColour(look.tokens.colors.primary);
+                  }
+                  const pair = FONT_PAIRS.find(
+                    (p) =>
+                      p.headingFont === look.tokens.typography.headingFont &&
+                      p.bodyFont === look.tokens.typography.bodyFont,
+                  );
+                  if (pair) applyFontPair(pair.id);
+                }
+              };
+
+              return (
+                <div
+                  key={look.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isSelected}
+                  onClick={selectExtendedLook}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectExtendedLook();
+                    }
+                  }}
+                  className={`flex flex-col gap-2 rounded-2xl border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
+                    isSelected
+                      ? 'border-forest ring-2 ring-forest bg-white'
+                      : 'border-forest/15 bg-creamSoft/40 hover:border-forest/50'
+                  }`}
+                >
+                  {previewsReady ? (
+                    <div inert>
+                      <LookMiniPreview
+                        look={look}
+                        headerBlock={headerBlock}
+                        heroBlock={heroBlock}
+                        pageNames={pageNames}
+                      />
+                    </div>
+                  ) : (
+                    <div className="h-[140px] w-full rounded-lg bg-creamSoft" />
+                  )}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-forestDeep">
+                      {look.name}
+                    </span>
+                    {isSelected ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-forest px-2 py-0.5 text-[11px] font-medium text-cream">
+                        <Check className="h-3 w-3" aria-hidden="true" />
+                        Selected
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="text-[11px] text-forestDeep/75">
+                    {look.description}
+                  </p>
+                  {look.id === planLookId ? (
+                    <div
+                      data-tour="look-best"
+                      className="flex flex-wrap items-center gap-1.5 text-[11px]"
+                    >
+                      <span className="inline-flex items-center gap-1 rounded-full bg-forest/10 px-2 py-0.5 font-semibold text-forest">
+                        Best match for your request
+                      </span>
+                      {storedPlan?.plan?.palette?.reason ? (
+                        <span className="text-forestDeep/75">
+                          {storedPlan.plan.palette.reason}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : isSuggested ? (
+                    <p className="text-[11px] font-medium text-forest">
+                      Suggested from your answer.
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="space-y-4 border-t border-forest/15 pt-5">
+          <h2 className="font-display text-lg font-semibold text-forestDeep">
+            Make it yours
+          </h2>
+
+          {/* 1. Main colour */}
+          <div data-tour="main-colour" className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold">Main colour</span>
+              <span className="font-mono text-forestDeep/80">
+                {tokens.colors.primary}
+              </span>
+            </div>
+            <div data-tour="suggest-match" className="flex flex-wrap items-center gap-2">
+              {PALETTES.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  aria-label={`Choose ${p.name} colour ${p.colors.primary}`}
+                  onClick={() => {
+                    setSuggestedPrimary(null);
+                    setMatchIdeas(null);
+                    applyMainColour(p.colors.primary);
+                  }}
+                  className={`h-8 w-8 rounded-full border-2 cursor-pointer ${
+                    tokens.colors.primary === p.colors.primary
+                      ? 'border-forestDeep scale-110'
+                      : 'border-white shadow-sm'
+                  }`}
+                  style={{ backgroundColor: p.colors.primary }}
+                />
+              ))}
+              <label className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-forest/20 bg-white px-2.5 text-xs font-medium cursor-pointer">
+                <span>Pick your own</span>
+                <input
+                  type="color"
+                  aria-label="Pick your own main colour"
+                  value={tokens.colors.primary}
+                  onChange={(e) => {
+                    setSuggestedPrimary(null);
+                    setMatchIdeas(null);
+                    applyMainColour(e.target.value.toUpperCase());
+                  }}
+                  className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0"
+                />
+              </label>
+            </div>
+
+            <div data-tour="colour-suggest" className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                className="min-h-9! px-2.5! py-1! text-xs!"
+                onClick={() => setSuggestColoursOpen((v) => !v)}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Suggest a main colour</span>
+              </Button>
+              <Button
+                variant="secondary"
+                className="min-h-9! px-2.5! py-1! text-xs!"
+                onClick={() => setSuggestMatchingOpen((v) => !v)}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Suggest matching colours</span>
+              </Button>
+            </div>
+
+            {suggestColoursOpen ? (
+              <div className="space-y-1.5 rounded-xl border border-forest/15 bg-cream/60 p-2.5 text-xs">
+                {suggestedColoursList.map((opt) => {
+                  const previewPalette = generatePalette(
+                    opt.hex,
+                    tokens.harmony ?? 'calm',
+                    tokens.scheme ?? 'light',
+                  );
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onMouseEnter={() =>
+                        previewTokensImperatively({
+                          ...tokens,
+                          colors: previewPalette.colors,
+                          gradient: tokens.link?.gradient !== false
+                            ? { ...tokens.gradient, stops: previewPalette.gradientStops }
+                            : tokens.gradient,
+                        })
+                      }
+                      onMouseLeave={restoreCanvasTokens}
+                      onFocus={() =>
+                        previewTokensImperatively({
+                          ...tokens,
+                          colors: previewPalette.colors,
+                          gradient: tokens.link?.gradient !== false
+                            ? { ...tokens.gradient, stops: previewPalette.gradientStops }
+                            : tokens.gradient,
+                        })
+                      }
+                      onBlur={restoreCanvasTokens}
+                      onClick={() => {
+                        applyMainColour(opt.hex);
+                        setSuggestColoursOpen(false);
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg border border-forest/15 bg-white px-2.5 py-2 text-left hover:border-forest cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="h-4 w-4 shrink-0 rounded-full border border-black/10"
+                          style={{ backgroundColor: opt.hex }}
+                        />
+                        <span className="font-semibold text-forestDeep">{opt.name}</span>
+                        <span className="truncate text-[11px] text-forestDeep/70">
+                          {opt.reason}
+                        </span>
+                      </span>
+                      {opt.bestPick ? (
+                        <span className="shrink-0 rounded-full bg-forest/10 px-2 py-0.5 text-[10px] font-semibold text-forest">
+                          Best pick
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {suggestMatchingOpen ? (
+              <div className="space-y-1.5 rounded-xl border border-forest/15 bg-cream/60 p-2.5 text-xs">
+                {(['calm', 'lively', 'balanced'] as readonly ColourHarmony[]).map(
+                  (harmonyOption) => {
+                    const previewPalette = generatePalette(
+                      tokens.colors.primary,
+                      harmonyOption,
+                      tokens.scheme ?? 'light',
+                    );
+                    const isBest = bestHarmonyPick.harmony === harmonyOption;
+                    const label =
+                      harmonyOption.charAt(0).toUpperCase() +
+                      harmonyOption.slice(1);
+                    return (
+                      <button
+                        key={harmonyOption}
+                        type="button"
+                        onMouseEnter={() =>
+                          previewTokensImperatively({
+                            ...tokens,
+                            colors: previewPalette.colors,
+                            harmony: harmonyOption,
+                            gradient: tokens.link?.gradient !== false
+                              ? { ...tokens.gradient, stops: previewPalette.gradientStops }
+                              : tokens.gradient,
+                          })
+                        }
+                        onMouseLeave={restoreCanvasTokens}
+                        onFocus={() =>
+                          previewTokensImperatively({
+                            ...tokens,
+                            colors: previewPalette.colors,
+                            harmony: harmonyOption,
+                            gradient: tokens.link?.gradient !== false
+                              ? { ...tokens.gradient, stops: previewPalette.gradientStops }
+                              : tokens.gradient,
+                          })
+                        }
+                        onBlur={restoreCanvasTokens}
+                        onClick={() => applyMainColour(tokens.colors.primary, harmonyOption)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left cursor-pointer ${
+                          tokens.harmony === harmonyOption
+                            ? 'border-forest bg-white ring-1 ring-forest'
+                            : 'border-forest/15 bg-white/80 hover:border-forest'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-forestDeep w-16">
+                            {label}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            {[
+                              previewPalette.colors.primary,
+                              previewPalette.colors.secondary,
+                              previewPalette.colors.accent,
+                              previewPalette.colors.background,
+                              previewPalette.colors.text,
+                            ].map((hex, i) => (
+                              <span
+                                key={i}
+                                className="h-3.5 w-3.5 rounded-full border border-black/10"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </span>
+                        </div>
+                        {isBest ? (
+                          <span className="shrink-0 rounded-full bg-forest/10 px-2 py-0.5 text-[10px] font-semibold text-forest">
+                            Best pick
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  },
+                )}
+                <p className="text-[11px] text-forestDeep/75">
+                  {bestHarmonyPick.reason}
+                </p>
+              </div>
+            ) : null}
+
+            {matchIdeas ? (
+              <div className="space-y-2 rounded-xl border border-forest/15 bg-cream/60 p-2.5 text-xs">
+                <p className="text-forestDeep">{matchIdeas.active.reason}</p>
+                {matchIdeas.others.length > 0 ? (
+                  <div className="space-y-1.5">
+                    <span className="block font-medium text-forestDeep/80">
+                      Other ideas
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {matchIdeas.others.map((idea) => (
+                        <button
+                          key={`${idea.harmony}-${idea.scheme}`}
+                          type="button"
+                          onClick={() => {
+                            applySuggestedMatch(idea.harmony, idea.scheme);
+                            setMatchIdeas((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    active: {
+                                      harmony: idea.harmony,
+                                      scheme: idea.scheme,
+                                      reason: idea.reason,
+                                    },
+                                  }
+                                : null,
+                            );
+                          }}
+                          className={`flex flex-col gap-1 rounded-lg border p-1.5 text-left transition-colors cursor-pointer ${
+                            doc.colorSystem?.harmony === idea.harmony &&
+                            doc.colorSystem?.scheme === idea.scheme
+                              ? 'border-forest bg-white'
+                              : 'border-forest/15 bg-white/70 hover:bg-white'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1">
+                            {[
+                              idea.palette.bg,
+                              idea.palette.surface,
+                              idea.palette.primary,
+                              idea.palette.accent,
+                            ].map((hex, idx) => (
+                              <span
+                                key={idx}
+                                className="h-3 w-3 rounded-full border border-black/10"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </div>
+                          <span className="truncate text-[11px] font-medium capitalize text-forestDeep">
+                            {idea.harmony} {idea.scheme}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {(doc.colorSystem?.manual?.length ?? 0) > 0 ? (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-forest/15 bg-white px-2.5 py-2 text-xs">
+                <span className="text-forestDeep">
+                  {doc.colorSystem!.manual.length === 1
+                    ? '1 colour is set by hand. Reset it to follow Main colour.'
+                    : `${doc.colorSystem!.manual.length} colours are set by hand. Reset them to follow Main colour.`}
+                </span>
+                <Button
+                  variant="secondary"
+                  className="min-h-8! shrink-0 px-2! py-1! text-xs!"
+                  onClick={() => resetAllManualTokens()}
+                >
+                  Reset
+                </Button>
+              </div>
+            ) : null}
+
+            {primaryReadable ? (
+              <p className="flex items-center gap-1.5 text-xs text-forest">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Easy to read</span>
+              </p>
+            ) : (
+              <div className="space-y-1.5">
+                <p className="flex items-center gap-1.5 text-xs text-[#B8432F]">
+                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Button text may be hard to read</span>
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    className="min-h-9! px-2.5! py-1! text-xs!"
+                    onClick={() =>
+                      setSuggestedPrimary(
+                        suggestAccessiblePrimary(tokens.colors.primary),
+                      )
+                    }
+                  >
+                    Fix for me
+                  </Button>
+                  {suggestedPrimary ? (
+                    <Button
+                      variant="primary"
+                      className="min-h-9! px-2.5! py-1! text-xs!"
+                      onClick={() => {
+                        applyMainColour(suggestedPrimary);
+                        setSuggestedPrimary(null);
+                      }}
+                    >
+                      Use {suggestedPrimary}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 2. Fonts */}
+          <div data-tour="fonts" className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold">Fonts</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSuggestFontsOpen((v) => !v)}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-forest underline cursor-pointer"
+                >
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  Suggest fonts
+                </button>
+                <span className="text-forestDeep/80">
+                  {activeFontPair ? activeFontPair.name : 'Custom'}
+                </span>
+              </div>
+            </div>
+            {suggestFontsOpen ? (
+              <div className="space-y-1.5 rounded-xl border border-forest/15 bg-cream/60 p-2.5 text-xs">
+                {rankedFontPairs.map((pair, idx) => (
+                  <button
+                    key={pair.id}
+                    type="button"
+                    onMouseEnter={() =>
+                      previewTokensImperatively({
+                        ...tokens,
+                        typography: {
+                          ...tokens.typography,
+                          headingFont: pair.headingFont,
+                          bodyFont: pair.bodyFont,
+                        },
+                      })
+                    }
+                    onMouseLeave={restoreCanvasTokens}
+                    onFocus={() =>
+                      previewTokensImperatively({
+                        ...tokens,
+                        typography: {
+                          ...tokens.typography,
+                          headingFont: pair.headingFont,
+                          bodyFont: pair.bodyFont,
+                        },
+                      })
+                    }
+                    onBlur={restoreCanvasTokens}
+                    onClick={() => {
+                      applyFontPair(pair.id);
+                      setSuggestFontsOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-lg border border-forest/15 bg-white px-2.5 py-2 text-left hover:border-forest cursor-pointer"
+                  >
+                    <span>
+                      <span className="font-semibold text-forestDeep">{pair.name}</span>{' '}
+                      <span className="text-[11px] text-forestDeep/70">
+                        ({pair.subtitle})
+                      </span>
+                    </span>
+                    {idx === 0 ? (
+                      <span className="shrink-0 rounded-full bg-forest/10 px-2 py-0.5 text-[10px] font-semibold text-forest">
+                        Best pick
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <div className="grid grid-cols-2 gap-2">
+              {FONT_PAIRS.map((pair) => {
+                const isSelected = activeFontPair?.id === pair.id;
+                return (
+                  <button
+                    key={pair.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => applyFontPair(pair.id)}
+                    className={`min-h-11 rounded-xl border p-2.5 text-left font-sans cursor-pointer ${
+                      isSelected
+                        ? 'border-forest bg-forest text-cream'
+                        : 'border-forest/20 bg-white text-forestDeep hover:border-forest'
+                    }`}
+                  >
+                    <p className="text-xs font-semibold">{pair.name}</p>
+                    <p
+                      className={`text-[11px] ${
+                        isSelected ? 'text-cream/85' : 'text-forestDeep/70'
+                      }`}
+                    >
+                      {pair.subtitle}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+            {activeFontPair ? (
+              <div className="rounded-xl border border-forest/15 bg-white p-2.5">
+                <p
+                  style={{ fontFamily: STUDIO_FONT_STACKS[activeFontPair.headingFont] }}
+                  className="text-sm font-semibold text-forestDeep"
+                >
+                  Your headline looks like this
+                </p>
+                <p
+                  style={{ fontFamily: STUDIO_FONT_STACKS[activeFontPair.bodyFont] }}
+                  className="text-xs text-forestDeep/75"
+                >
+                  And your body copy reads like this.
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          {/* 3. Text size */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold">Text size</span>
+              <span className="text-forestDeep/80">
+                {activeTextSize ? activeTextSize.label : `${tokens.typography.baseSize}px`}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {TEXT_SIZE_PRESETS.map((sz) => {
+                const isSelected = tokens.typography.baseSize === sz.baseSize;
+                return (
+                  <button
+                    key={sz.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => applyTextSize(sz.id)}
+                    className={`min-h-11 rounded-xl border text-xs font-medium cursor-pointer ${
+                      isSelected
+                        ? 'border-forest bg-forest text-cream'
+                        : 'border-forest/20 bg-white text-forestDeep'
+                    }`}
+                  >
+                    {sz.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 4. Corners */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold">Corners</span>
+              <span className="text-forestDeep/80">
+                {activeCorners ? activeCorners.label : `${tokens.shape.radius}px`}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {CORNERS_PRESETS.map((c) => {
+                const isSelected = tokens.shape.radius === c.radius;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => applyCorners(c.id)}
+                    className={`min-h-11 rounded-xl border text-xs font-medium cursor-pointer ${
+                      isSelected
+                        ? 'border-forest bg-forest text-cream'
+                        : 'border-forest/20 bg-white text-forestDeep'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Quiet colour blend row */}
+        <section className="space-y-3 border-t border-forest/15 pt-4">
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <div>
+              <span className="block text-xs font-semibold text-forestDeep">
+                Add a colour blend
+              </span>
+              <span className="block text-[11px] text-forestDeep/70">
+                Applies across your opening area and main buttons
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={tokens.gradient.enabled}
+              aria-label="Add a colour blend"
+              onClick={() =>
+                applyBlend(tokens.gradient.enabled ? null : GRADIENT_PRESETS[0].id)
+              }
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                tokens.gradient.enabled
+                  ? 'border-forest bg-forest'
+                  : 'border-forest/30 bg-white'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 rounded-full transition-transform ${
+                  tokens.gradient.enabled
+                    ? 'translate-x-5.5 bg-cream'
+                    : 'translate-x-1 bg-forestDeep/45'
+                }`}
+              />
+            </button>
+          </div>
+
+          {tokens.gradient.enabled ? (
+            <div className="flex flex-wrap gap-2">
+              {GRADIENT_PRESETS.map((g) => {
+                const isActive =
+                  tokens.gradient.stops.length === g.stops.length &&
+                  tokens.gradient.stops[0]?.color === g.stops[0]?.color;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    aria-label={`Apply ${g.name} colour blend`}
+                    aria-pressed={isActive}
+                    onClick={() => applyBlend(g.id)}
+                    className={`h-9 w-14 rounded-xl border-2 cursor-pointer transition-transform ${
+                      isActive
+                        ? 'border-forestDeep scale-105 ring-2 ring-forest/30'
+                        : 'border-white shadow-sm hover:scale-105'
+                    }`}
+                    style={{
+                      backgroundImage: `linear-gradient(135deg, ${g.stops
+                        .map((s) => `${s.color} ${s.pos}%`)
+                        .join(', ')})`,
+                    }}
+                  />
+                );
+              })}
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            data-tour="advanced"
+            onClick={() => setAdvancedOpen(true)}
+            className="inline-flex min-h-10 items-center gap-1.5 text-xs font-medium text-forest underline underline-offset-4 hover:text-forestDeep cursor-pointer"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+            More options
+          </button>
+        </section>
+
+        <div className="flex justify-end pt-2">
+          <Button
+            variant="primary"
+            className="min-h-11! px-4! py-2! text-xs!"
+            onClick={() => setStep(2)}
+          >
+            {STEP_PRIMARY_LABELS[1]}
+          </Button>
+        </div>
+      </div>
+
+      {/* Right 60%: Read-only first page preview */}
+      <div data-tour="preview" className="min-h-0 overflow-y-auto bg-creamSoft/30 p-4">
+        <DeviceFrame device={device}>
+          <div className="transition-colors duration-200">
+            <CanvasRoot pageName={firstPage.name} editMode={false}>
+              {firstPage.blocks.map((block) => (
+                <BlockRenderer
+                  key={block.id}
+                  block={block}
+                  context={previewContext}
+                />
+              ))}
+            </CanvasRoot>
+          </div>
+        </DeviceFrame>
+      </div>
+    </div>
+  );
+}

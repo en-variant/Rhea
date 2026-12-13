@@ -13,8 +13,10 @@
     "ai:smoke": "tsx scripts/ai-smoke.ts",
     "e2e": "playwright test",
     "verify": "npm run lint && npm run typecheck && npm test && npm run eval",
+    "bundle:check": "tsx scripts/bundle-check.ts",
     "data:check": "tsx tests/data-check.ts",
-    "db:init": "tsx scripts/db-init.ts"
+    "db:init": "tsx scripts/db-init.ts",
+    "seed:demo": "node scripts/seed-demo.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

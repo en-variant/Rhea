@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Caveat, DM_Sans, Fraunces, JetBrains_Mono } from 'next/font/google';
+import { Caveat, DM_Sans, Fraunces, JetBrains_Mono, Kalam } from 'next/font/google';
 import { AuthProvider } from '@/components/auth/AuthProvider';
 import { InteractiveEffects } from '@/components/InteractiveEffects';
 import { TransitionProvider } from '@/components/TransitionProvider';
@@ -32,6 +32,14 @@ const caveat = Caveat({
   variable: '--font-caveat',
   display: 'swap',
   preload: true,
+});
+
+const kalam = Kalam({
+  weight: ['400', '700'],
+  subsets: ['latin'],
+  variable: '--font-kalam',
+  display: 'swap',
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -73,7 +81,7 @@ export default function RootLayout({
       lang="en"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={`${fraunces.variable} ${dmSans.variable} ${jetbrainsMono.variable} ${caveat.variable} h-full antialiased`}
+      className={`${fraunces.variable} ${dmSans.variable} ${jetbrainsMono.variable} ${caveat.variable} ${kalam.variable} h-full antialiased`}
     >
       <body className="paper-grain min-h-full flex flex-col text-forestDeep font-sans selection:bg-coral/25 selection:text-forestDeep">
         <AuthProvider>

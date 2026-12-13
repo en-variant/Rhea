@@ -58,5 +58,24 @@ The same UI findings recur across the respective screens, stage preview/explaini
 
 - Video files were duration-checked but have not yet been manually watched end-to-end.
 - Not every motion described in the earlier interaction requests is represented in these two golden paths; the recordings capture the page camera, option comparison/selection, stage interactions, and step changes that are present.
+
+## Rhea Studio verification (2026-12-12)
+
+| Date | Check | Measured | Budget | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| 2026-12-12 | Studio Vitest suite (`tests/studio/`) | 15 files, 45/45 tests passed | All pass | Pass |
+| 2026-12-12 | Code splitting (`tests/studio/splitting.test.ts`) | `StudioLoader` uses `next/dynamic(..., { ssr: false })`; main & Decide exclude Studio imports | No Studio code in main bundle | Pass |
+| 2026-12-12 | Render counts (`tests/studio/render-count.test.tsx`) | 0 block re-renders across 20 colour token updates | 0 re-renders on token changes | Pass |
+| 2026-12-12 | Commit pipeline (`tests/studio/commit.test.tsx`) | 60 slider `input` events + 1 `pointerUp` = 1 store action, 1 history entry | 1 action/history per drag | Pass |
+| 2026-12-12 | Accessibility (`tests/studio/a11y.test.tsx`, axe-core) | 0 serious or critical violations across Design, Page, and Block tabs | 0 serious/critical | Pass |
+| 2026-12-12 | `npm run lint` | 0 errors (2 pre-existing warnings in `InteractiveEffects.tsx`) | 0 errors | Pass |
+| 2026-12-12 | `npm run typecheck` | 0 errors | 0 errors | Pass |
+| 2026-12-12 | `npm run eval` | 56 requests, 182/182 matched, `wronglyConfirmed=0` | 100% match, 0 false confirmed | Pass |
+| 2026-12-12 | `npm run bundle:check` (`scripts/bundle-check.ts`) | Blocked in offline sandbox (`next/font/google` fetch requires network) | <= 120 KB gzip delta | Not yet measured |
+| 2026-12-12 | Playwright CDP perf (`tests/studio/perf.e2e.ts`) | Not run in offline sandbox (requires running Next.js build/server + browser) | <= 50 ms task, < 200 ms p98, >= 55 fps, < 20 MB heap, < 2.5 s 4x load | Not yet measured |
+
+### Notes on full `npm test` run (2026-12-12)
+- `tests/illustrations.test.ts` fails 2 cases for the newly added `userAccounts` topic (`data/option-illustrations.json` does not yet have illustration frames for `userAccounts`).
+- `components/InteractiveEffects.test.tsx` has 1 failing test (`does not override passive paper cards or neutral preview examples`).
 - 853 x 450 is emulated viewport sizing, not a measured real-browser 150% zoom session.
 - Chrome Performance-panel frame rate has not been measured.

@@ -1,6 +1,7 @@
 'use client';
 
-import { FileCheck2, HelpCircle, ListChecks, PenLine } from 'lucide-react';
+import Link from 'next/link';
+import { FileCheck2, HelpCircle, ListChecks, PenLine, Puzzle } from 'lucide-react';
 import type { WorkflowStep } from '@/lib/store';
 
 interface ProgressPathProps {
@@ -29,6 +30,31 @@ export function ProgressPath({
 
         return (
           <div key={step} className="flex items-center gap-1 sm:gap-2">
+            {step === 4 ? (
+              <>
+                {hasAnalysis ? (
+                  <Link
+                    href="/studio/gate"
+                    className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-forest/45 bg-white px-2.5 sm:px-3.5 py-1 text-[11px] sm:text-xs font-semibold text-forestDeep shadow-xs hover:border-forest hover:bg-forest hover:text-cream transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                  >
+                    <Puzzle className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-[#B8432F]" aria-hidden="true" />
+                    <span>Puzzle Board</span>
+                  </Link>
+                ) : (
+                  <span
+                    aria-disabled="true"
+                    className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-creamSoft/60 px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-medium text-forestDeep/55 cursor-not-allowed"
+                  >
+                    <Puzzle className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Puzzle Board</span>
+                  </span>
+                )}
+                <span
+                  aria-hidden="true"
+                  className="h-[2px] w-1.5 sm:w-5 rounded-full bg-forest/20"
+                />
+              </>
+            ) : null}
             <button
               type="button"
               disabled={!canNavigate}

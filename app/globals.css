@@ -15,6 +15,7 @@
   --font-sans: var(--font-dm-sans), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
   --font-hand: var(--font-caveat), cursive;
+  --font-note: var(--font-kalam), var(--font-caveat), cursive;
 }
 
 @layer base {
@@ -332,6 +333,8 @@ html.intro-exiting .intro-content {
   .canvas-device-shell { height: auto !important; width: 100% !important; overflow: visible !important; }
   .canvas-device-frame { width: 1280px !important; max-width: 1280px; transform: none !important; }
   .canvas-root { border: 0; background: white; }
+  .studio-canvas { border: 0; background: white; }
+  .visual-direction-section { box-shadow: none; background: white; break-inside: avoid; }
   .paper-card { box-shadow: none; background: white; }
   section, article { break-inside: avoid; }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { FileText } from 'lucide-react';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
@@ -18,6 +18,7 @@ import type { Item, Label } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
 import { aiRequestHash } from '@/lib/ai/requestHash';
 import { fetchAiQuestions } from '@/lib/ai/browser';
+import { fetchAiPlan } from '@/lib/studio/aiPlanClient';
 
 interface TextSegment {
   type: 'plain' | 'quote';
@@ -97,6 +98,7 @@ export function StepReview() {
   const aiEnabled = useRheaStore((s) => s.aiEnabled);
   const aiQuestions = useRheaStore((s) => s.aiQuestions);
   const aiRegeneratedHash = useRheaStore((s) => s.aiRegeneratedHash);
+  const answers = useRheaStore((s) => s.answers);
   const decisionSessionStarted = useRheaStore((s) => s.ui.sessionTopicIds.length > 0);
   const setAiConsent = useRheaStore((s) => s.setAiConsent);
   const startAiQuestions = useRheaStore((s) => s.startAiQuestions);
@@ -109,6 +111,12 @@ export function StepReview() {
     () => (analysis ? buildHighlightedSegments(analysis.text, analysis.items) : []),
     [analysis]
   );
+
+  useEffect(() => {
+    if (!analysis || !aiEnabled || aiConsent !== 'accepted') return;
+    const hash = aiRequestHash(analysis.text, analysis.projectType);
+    void fetchAiPlan(analysis, answers, analysis.text, hash);
+  }, [analysis, answers, aiEnabled, aiConsent]);
 
   if (!analysis) return null;
 
