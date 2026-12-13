@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { AuthShell, type AuthMode, type AuthValues } from '@/components/auth/AuthShell';
 import { Logo } from '@/components/Logo';
-import type { AuthUser } from '@/lib/auth';
+import type { AuthUser, UserRole } from '@/lib/auth';
 import { continueAsGuest, loginWithCredentials, registerAccount } from '@/lib/auth-client';
 import { ERROR_STATES } from '@/lib/copy';
 
@@ -13,12 +13,14 @@ interface AuthScreenProps {
   embedded?: boolean;
   entering?: boolean;
   accountsAvailable?: boolean;
+  role?: UserRole;
 }
 
 export function AuthScreen({
   onSuccess,
   embedded = false,
   entering = false,
+  role = 'client',
 }: AuthScreenProps) {
   const prefersReduced = useReducedMotion();
   const submissionStarted = useRef(false);
@@ -61,7 +63,7 @@ export function AuthScreen({
           email: values.email,
           password: values.password,
           confirmPassword: values.confirmPassword,
-          role: 'client',
+          role,
           acceptedTerms: true,
         }),
       );
@@ -79,7 +81,7 @@ export function AuthScreen({
   }
 
   function handleGuest() {
-    return runAuthAction(() => continueAsGuest('client'));
+    return runAuthAction(() => continueAsGuest(role));
   }
 
   return (

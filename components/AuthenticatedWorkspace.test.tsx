@@ -55,7 +55,7 @@ afterEach(() => {
 describe('authenticated AI questions consent flow', () => {
   it('starts the request after consent and displays fallback provenance', async () => {
     prepareReview();
-    const fetchMock = vi.fn().mockResolvedValue({
+    const questionFetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
         status: 'ok',
@@ -64,12 +64,20 @@ describe('authenticated AI questions consent flow', () => {
         questions: fallbackQuestions,
       }),
     });
+    const planFetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: 'disabled', commonRequirements: [] }) });
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/ai/questions') return questionFetch(url, init);
+      if (url === '/api/ai/plan') return planFetch(url, init);
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
     vi.stubGlobal('fetch', fetchMock);
     render(<AuthenticatedWorkspace user={user} onLogout={vi.fn().mockResolvedValue(undefined)} />);
 
+    expect(fetchMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Use AI to generate extra questions' }));
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    await waitFor(() => expect(questionFetch).toHaveBeenCalledOnce());
+    expect(planFetch).toHaveBeenCalledOnce();
     await waitFor(() => expect(useRheaStore.getState().aiQuestions.status).toBe('ready'), { timeout: 10_000 });
     expect(useRheaStore.getState()).toMatchObject({
       aiConsent: 'accepted',
@@ -80,7 +88,7 @@ describe('authenticated AI questions consent flow', () => {
     expect(await screen.findByText(/Offline suggestions based on missing or unclear details/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Regenerate once' }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(questionFetch).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(useRheaStore.getState().aiQuestions.status).toBe('ready'));
     expect(screen.queryByRole('button', { name: 'Regenerate once' })).not.toBeInTheDocument();
   }, 15_000);

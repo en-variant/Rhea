@@ -3,7 +3,7 @@
 Diagnosed by inspecting [lib/ai/client.ts](file:///home/en_variant/Desktop/2025/Rhea/lib/ai/client.ts), [lib/ai/pipeline.ts](file:///home/en_variant/Desktop/2025/Rhea/lib/ai/pipeline.ts), [lib/ai/validate.ts](file:///home/en_variant/Desktop/2025/Rhea/lib/ai/validate.ts), [app/api/ai/questions/route.ts](file:///home/en_variant/Desktop/2025/Rhea/app/api/ai/questions/route.ts), [app/debug/ai/panel.tsx](file:///home/en_variant/Desktop/2025/Rhea/app/debug/ai/panel.tsx), [components/steps/StepReview.tsx](file:///home/en_variant/Desktop/2025/Rhea/components/steps/StepReview.tsx), and [lib/store.ts](file:///home/en_variant/Desktop/2025/Rhea/lib/store.ts), plus live probe requests.
 
 ## Live Reproduction & Provider Check
-- **Exact request URL:** `https://api.ai.kodekloud.com/v1/chat/completions` (`${AI_BASE_URL}/chat/completions`)
+- **Request URL:** `${AI_BASE_URL}/chat/completions`
 - **Model name:** `claude-haiku-5-5`
 - **Authorization header sent:** Yes (`Authorization: Bearer <redacted>`)
 - **Direct provider HTTP status & body:** `200`, body length `608` bytes, valid JSON
@@ -13,7 +13,7 @@ Diagnosed by inspecting [lib/ai/client.ts](file:///home/en_variant/Desktop/2025/
   - Dropped by validator: `2` (`index 1` and `index 3` dropped at `stage: "validate"` for `reason: "unsafe_number"`)
 
 ## Spec 5 §B.2 Checklist (Tested & Observed Status)
-1. **Wrong base URL path / missing `/v1`:** Tested — `AI_BASE_URL` already includes `/v1` (`https://api.ai.kodekloud.com/v1/chat/completions` returns HTTP 200).
+1. **Wrong base URL path / missing `/v1`:** Tested — `AI_BASE_URL` already includes `/v1` (configured endpoint returns HTTP 200).
 2. **Wrong or unavailable model name:** Tested — `claude-haiku-5-5` is active and responds with HTTP 200.
 3. **Missing Authorization header:** Verified in [lib/ai/client.ts](file:///home/en_variant/Desktop/2025/Rhea/lib/ai/client.ts#L32) — sent as `Bearer ${apiKey}`.
 4. **JSON mode unsupported by provider:** Checked — `response_format` is only sent when `AI_JSON_MODE === 'true'`; default works cleanly without it.

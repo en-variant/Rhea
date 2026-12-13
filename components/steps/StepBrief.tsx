@@ -20,9 +20,10 @@ import { ChangeRequestPanel } from '@/components/ChangeRequestPanel';
 import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
 import { DeliveryCheck } from '@/components/DeliveryCheck';
 import { EMPTY_STATES, ERROR_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
-import { briefToMarkdown, buildBrief, getQuestion, hasDraftEstimates as hasDraftEstimatesForAnswers } from '@/lib/engine';
+import { briefToMarkdown, buildBrief, getQuestion, hasDraftEstimates as hasDraftEstimatesForAnswers, questionsToText } from '@/lib/engine';
 import type { Brief, BriefSection, Question } from '@/lib/schemas';
 import { encodeShareState } from '@/lib/share';
+import { createBriefArchive, createBriefDocument, type BriefPreviewImage } from '@/lib/brief-document';
 import { useRheaStore } from '@/lib/store';
 import { useDesignStore } from '@/lib/studio/store';
 import { VisualDirectionSection } from '@/components/studio/VisualDirectionSection';
@@ -45,6 +46,8 @@ export function StepBrief() {
   const changeRequests = useRheaStore((s) => s.changeRequests);
   const decisionLog = useRheaStore((s) => s.boardLog);
 
+  const [exportingWord, setExportingWord] = useState(false);
+  const wordPending = useRef(false);
   const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
@@ -120,9 +123,9 @@ export function StepBrief() {
     }
   }
 
-  async function handleCopyLink(): Promise<boolean> {
-    const basePayload = {
-      v: 3 as const,
+  function briefPayload() {
+    return {
+      v: 4 as const,
       projectType,
       text,
       answers: answers.filter((answer) => answer.origin !== 'ai'),
@@ -131,24 +134,84 @@ export function StepBrief() {
       changeRequests,
       decisionLog,
     };
+  }
 
+  async function handleCopyLink() {
+    const basePayload = briefPayload();
     let encoded = encodeShareState(
-      designDoc ? { ...basePayload, v: 4 as const, design: designDoc } : basePayload,
+      designDoc && !designSkipped ? { ...basePayload, design: designDoc } : basePayload,
     );
 
-    if (encoded.length > 6000 && designDoc) {
+    const omittedDesign = encoded.length > 6000 && !!designDoc && !designSkipped;
+    if (omittedDesign) {
       encoded = encodeShareState(basePayload);
     }
 
     if (encoded.length > 6000) {
-      showToastMessage('This brief is too long for a chat link—use Download .md.', true);
+      showToastMessage('This brief is too long for a chat link—download the Word or JSON brief.', true);
       return false;
     }
 
     const url = `${window.location.origin}/b#d=${encoded}`;
+    const msg = omittedDesign
+      ? 'The design is too large for a link. Download the Word or JSON brief to include it.'
+      : 'Share link copied—this URL contains the request text.';
     const success = await copyToClipboard(url);
-    if (success) showToastMessage('Share link copied to clipboard.');
+    if (success) showToastMessage(msg);
     return success;
+  }
+
+  function handleDownloadJson() {
+    let payload: string;
+    try {
+      const state = createBriefArchive({ ...briefPayload(), ...(designDoc && !designSkipped ? { design: designDoc } : {}) }).state;
+      payload = JSON.stringify(state);
+      if (new TextEncoder().encode(payload).byteLength > 500_000) throw new Error('The brief is too large to export.');
+    } catch (error) {
+      showToastMessage(error instanceof Error ? error.message : 'Could not export brief.', true);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `rhea-${projectType}-brief.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+    showToastMessage('JSON download started.');
+  }
+
+  async function handleDownloadDocx() {
+    if (!liveBrief || wordPending.current) return;
+    wordPending.current = true;
+    setExportingWord(true);
+    try {
+      const snapshot = createBriefArchive({ ...briefPayload(), ...(designDoc && !designSkipped ? { design: designDoc } : {}) }).state;
+      const markdown = briefToMarkdown(liveBrief, { hasDraftEstimates }) + '\n## Questions to clarify before work\n' + (openQuestions.length ? questionsToText(openQuestions,'list') : 'No open checklist questions.');
+      let previews: BriefPreviewImage[] = [];
+      let previewWarning = false;
+      if (snapshot.v === 4 && snapshot.design) {
+        try { previews = await (await import('@/components/studio/captureBriefDesign')).captureBriefDesign(snapshot.design); }
+        catch { previewWarning = true; }
+      }
+      let blob: Blob;
+      try { blob = await createBriefDocument(snapshot, markdown, previews); }
+      catch (error) {
+        if (!previews.length) throw error;
+        previewWarning = true;
+        blob = await createBriefDocument(snapshot, markdown);
+      }
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `rhea-${projectType}-brief.docx`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      showToastMessage(previewWarning ? 'Word brief saved without rendered images. The design specification and interactive Rhea data are included.' : 'Word brief download started.', previewWarning);
+    } catch (error) { showToastMessage(error instanceof Error ? error.message : 'Could not export Word brief.', true); } finally { wordPending.current = false; setExportingWord(false); }
   }
 
   async function handleCopyBrief(): Promise<boolean> {
@@ -237,6 +300,9 @@ export function StepBrief() {
         onCopyLink={handleCopyLink}
         onCopyBrief={handleCopyBrief}
         onDownloadMarkdown={handleDownloadMarkdown}
+        onDownloadDocx={handleDownloadDocx}
+        onDownloadJson={handleDownloadJson}
+        exportingWord={exportingWord}
       />
 
       <div className="mb-6">
@@ -401,7 +467,7 @@ export function StepBrief() {
 
       <YourSiteSoFar analysis={analysis} answers={answers} readOnly />
       {designDoc?.savedAt ? (
-        <VisualDirectionSection doc={designDoc} answers={answers} />
+        <VisualDirectionSection doc={designDoc} answers={answers} requestText={text} briefEdits={editedBriefValues} />
       ) : designSkipped ? (
         <section className="mt-6 rounded-2xl border border-forest/15 bg-creamSoft/50 p-5 space-y-3">
           <h2 className="font-display text-lg font-semibold text-forestDeep">
@@ -418,7 +484,7 @@ export function StepBrief() {
           </Link>
         </section>
       ) : designDoc ? (
-        <VisualDirectionSection doc={designDoc} answers={answers} />
+        <VisualDirectionSection doc={designDoc} answers={answers} requestText={text} briefEdits={editedBriefValues} />
       ) : null}
       {hasDraftEstimates && (
         <p className="mt-4 text-xs text-forestDeep/70">Some estimates are drafts.</p>

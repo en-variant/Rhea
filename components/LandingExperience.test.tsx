@@ -166,7 +166,7 @@ describe('LandingExperience', () => {
     const { container } = renderLanding();
     const sectionIds = Array.from(container.querySelectorAll('main > section'), (section) => section.id);
 
-    expect(sectionIds).toEqual(['choose-role', 'how-it-works', 'thread-end', 'questions']);
+    expect(sectionIds).toEqual(['choose-role', 'how-it-works', 'receipt-story', 'thread-end', 'questions']);
     expect(screen.getByRole('link', { name: 'Rhea Notebook — home' })).toHaveAttribute('href', '/');
     expect(screen.queryByRole('link', { name: 'Get started' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'How it works' })).toBeInTheDocument();
@@ -178,7 +178,9 @@ describe('LandingExperience', () => {
     expect(container.querySelector('[data-scroll-hint]')).toHaveTextContent('Scroll down');
     expect(container.querySelector('[data-thread-end]')).toHaveTextContent('See your path');
     const slider = container.querySelector('[data-rts]');
-    expect(slider).toHaveAttribute('id', 'how-it-works');
+    expect(slider).toHaveAttribute('id', 'receipt-story');
+    expect(container.querySelectorAll('#how-it-works')).toHaveLength(1);
+    expect(container.querySelectorAll('#receipt-story')).toHaveLength(1);
     expect(slider?.querySelectorAll('[data-rts-slide]')).toHaveLength(2);
     expect(slider?.querySelectorAll('[data-rts-window]')).toHaveLength(2);
     expect(slider?.querySelectorAll('[data-rts-window] [data-rts-window-inner]')).toHaveLength(2);
@@ -373,37 +375,26 @@ describe('LandingExperience', () => {
     expect(screen.getByRole('button', { name: 'Close client sign in' })).toBeInTheDocument();
   });
 
-  it('opens and closes the Freelancer notice in place', async () => {
+  it('opens and closes the Freelancer authentication dialog in place', async () => {
     renderLanding();
     const freelancer = screen.getByRole('button', { name: 'Choose Freelancer' });
-
     fireEvent.click(freelancer);
-
     expect(routerPushMock).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', {
-        name: 'Freelancer workspace is launching soon',
-      }),
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Close freelancer notice' }));
-
+    expect(screen.getByRole('dialog')).toHaveClass('max-w-5xl');
+    expect(screen.getByRole('heading', { name: 'Freelancer sign in' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Continue as guest/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close freelancer sign in' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(document.activeElement).toBe(freelancer);
   });
 
-  it('switches from the Freelancer notice to Client sign-in without leaving an overlay', async () => {
+  it('can reopen the client dialog after closing the freelancer dialog', async () => {
     renderLanding();
     fireEvent.click(screen.getByRole('button', { name: 'Choose Freelancer' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Continue as client' }));
-
-    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
-    expect(
-      screen.queryByRole('heading', {
-        name: 'Freelancer workspace is launching soon',
-      }),
-    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close freelancer sign in' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Client' }));
+    expect(screen.getByRole('heading', { name: 'Client sign in' })).toBeInTheDocument();
     expect(document.body.querySelectorAll('dialog')).toHaveLength(1);
   });
 

@@ -70,7 +70,7 @@ export function RheaThreadSlider() {
   return (
     <section
       ref={sliderRef}
-      id="how-it-works"
+      id="receipt-story"
       aria-label="The receipt and the story behind it"
       data-rts
       data-rts-manual

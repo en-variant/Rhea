@@ -160,3 +160,28 @@ describe('Spec 5 H-I, K: Brief requests, inbox, and chat security', () => {
     if (!afterBlock.ok) expect(afterBlock.status).toBe(403);
   });
 });
+
+it('shares a private snapshot with the actual recipient and not a stranger', async () => {
+  const { createBriefSnapshot, getBriefSnapshotById } = await import('@/lib/snapshots/repo');
+  const { receivedBriefArchive } = await import('@/lib/received-brief');
+  const original = process.env.MONGODB_URI;
+  delete process.env.MONGODB_URI;
+  try {
+    const snapshot = await createBriefSnapshot('handoff-client', {
+      briefKey:'handoff', title:'Cafe request', isPublic:false,
+      state:{projectType:'website',text:'Build a cafe website with a menu.',analysisItems:[],answers:[],editedBriefValues:{},design:null},
+    });
+    expect(snapshot.ok).toBe(true);
+    if (!snapshot.ok) throw new Error('snapshot not created');
+    const snapshotId = snapshot.snapshot.id;
+    expect((await getBriefSnapshotById(snapshotId,'handoff-freelancer')).ok).toBe(false);
+    const sent = await createConversationRequest({clientUserId:'handoff-client',clientName:'Client',freelancerUserId:'handoff-freelancer',freelancerName:'Freelancer',snapshotId,note:'Review please',isDemo:false});
+    expect(sent.ok).toBe(true);
+    const inbox = await listConversationsForUser('handoff-freelancer');
+    expect(inbox.conversations[0]?.snapshotId).toBe(snapshotId);
+    const received = await getBriefSnapshotById(snapshotId,'handoff-freelancer');
+    expect(received.ok).toBe(true);
+    if (received.ok) expect(receivedBriefArchive(received.snapshot.state).state.text).toBe(snapshot.snapshot.state.text);
+    expect((await getBriefSnapshotById(snapshotId,'handoff-stranger')).ok).toBe(false);
+  } finally { if (original !== undefined) process.env.MONGODB_URI = original; }
+});

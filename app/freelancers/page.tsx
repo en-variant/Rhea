@@ -15,15 +15,24 @@ import {
   FREELANCER_SERVICES,
   type PublicFreelancerProfile,
 } from '@/lib/freelancers/schema';
-import { useRheaStore } from '@/lib/store';
-import { useDesignStore } from '@/lib/studio/store';
+import { useAuth } from '@/components/auth/AuthProvider';
+import type { BriefSnapshotRecord } from '@/lib/snapshots/schema';
 
 function FreelancersDirectoryContent() {
   const searchParams = useSearchParams();
   const snapshotId = searchParams.get('snapshot');
-  const analysis = useRheaStore((s) => s.analysis);
-  const answers = useRheaStore((s) => s.answers);
-  const designDoc = useDesignStore((s) => s.doc);
+  const { loading: authLoading, user } = useAuth();
+  const [snapshot, setSnapshot] = useState<BriefSnapshotRecord | null>(null);
+  const [snapshotError, setSnapshotError] = useState("");
+  useEffect(() => {
+    if (authLoading || !snapshotId || !user || user.guest) return;
+    let cancelled = false;
+    fetch('/api/snapshots/' + encodeURIComponent(snapshotId), { cache: 'no-store' })
+      .then(async r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(data => { if (!cancelled) { setSnapshot(data.snapshot); setSnapshotError(""); } })
+      .catch(() => { if (!cancelled) setSnapshotError("Could not load the attached brief. Return to your project and reopen it before sending."); });
+    return () => { cancelled = true; };
+  }, [authLoading, snapshotId, user]);
 
   const [profiles, setProfiles] = useState<PublicFreelancerProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,15 +62,10 @@ function FreelancersDirectoryContent() {
     };
   }, []);
 
-  const confirmedCount = useMemo(
-    () =>
-      (analysis?.items.filter((i) => i.label === 'confirmed').length ?? 0) +
-      answers.filter((a) => a.status === 'confirmed').length,
-    [analysis, answers],
-  );
-  const pagesCount = designDoc?.pages.length ?? 0;
-  const sectionsCount =
-    designDoc?.pages.reduce((acc, p) => acc + p.blocks.length, 0) ?? 0;
+  const summary = snapshot?.id === snapshotId ? snapshot.summary : null;
+  const confirmedCount = summary?.confirmedCount ?? 0;
+  const pagesCount = summary?.pagesCount ?? 0;
+  const sectionsCount = summary?.sectionsCount ?? 0;
 
   const filtered = useMemo(() => {
     const list = profiles.filter((p) => {
@@ -134,6 +138,7 @@ function FreelancersDirectoryContent() {
           ) : null}
         </div>
 
+        {snapshotError && <p role="alert" className="text-sm text-coralInk">{snapshotError}</p>}
         {/* Filters */}
         <div className="grid gap-3 rounded-2xl border border-forest/15 bg-creamSoft/60 p-4 sm:grid-cols-2 lg:grid-cols-5 text-xs">
           <label className="space-y-1">
@@ -295,6 +300,7 @@ function FreelancersDirectoryContent() {
                     <Button
                       variant="primary"
                       className="min-h-9! flex-1 px-3! py-1.5! text-xs!"
+                      disabled={Boolean(snapshotId && user && !user.guest && !summary)}
                       onClick={() => setSendTarget(p)}
                     >
                       <Send className="h-3.5 w-3.5" aria-hidden="true" />

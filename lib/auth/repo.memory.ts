@@ -86,6 +86,7 @@ export class MemoryAuthRepo implements AuthRepo {
       updated.hourlyRate = { ...patch.hourlyRate };
     }
 
+    if (patch.freelancerProfile !== undefined && existing.role === 'freelancer') updated.freelancerProfile = structuredClone(patch.freelancerProfile);
     this.users.set(userId, updated);
     return { ...updated };
   }

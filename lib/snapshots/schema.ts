@@ -28,6 +28,8 @@ export const BriefSnapshotStateSchema = z
       .default([]),
     answers: z.array(z.record(z.string(), z.unknown())).default([]),
     editedBriefValues: z.record(z.string(), z.string()).default({}),
+    changeRequests: z.array(z.record(z.string(), z.unknown())).max(100).optional(),
+    decisionLog: z.array(z.record(z.string(), z.unknown())).max(500).optional(),
     design: z.record(z.string(), z.unknown()).nullable().default(null),
   })
   .strict();

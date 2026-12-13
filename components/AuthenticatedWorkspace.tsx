@@ -16,11 +16,15 @@ import { fetchAiQuestions } from '@/lib/ai/browser';
 interface AuthenticatedWorkspaceProps {
   user: AuthUser;
   onLogout: () => Promise<void>;
+  onNewProject?: () => void;
+  projectToolbar?: React.ReactNode;
 }
 
 export default function AuthenticatedWorkspace({
   user,
   onLogout,
+  onNewProject,
+  projectToolbar,
 }: AuthenticatedWorkspaceProps) {
   const currentStep = useRheaStore((state) => state.currentStep);
   const analysis = useRheaStore((state) => state.analysis);
@@ -45,7 +49,7 @@ export default function AuthenticatedWorkspace({
     if (!startAiQuestions(requestHash)) return;
     const controller = new AbortController();
     void fetchAiQuestions(analysis, requestHash, controller.signal).then((result) => {
-      completeAiQuestions(requestHash, result.status, result.questions, result.source, result.message);
+      if (!controller.signal.aborted) completeAiQuestions(requestHash, result.status, result.questions, result.source, result.message);
     });
     return () => {
       controller.abort();
@@ -75,18 +79,21 @@ export default function AuthenticatedWorkspace({
       {currentStep !== 3 && currentStep !== 4 && (
         <ThreeBackdrop step={currentStep} />
       )}
+      <div className="sticky top-0 z-30">
       <AppHeader
         user={user}
         currentStep={currentStep}
         hasAnalysis={analysis !== null}
         canReset={analysis !== null || text.length > 0 || projectType !== 'website'}
         onSelectStep={setCurrentStep}
-        onReset={resetFlow}
+        onReset={onNewProject ?? resetFlow}
         onLogout={onLogout}
         aiConsent={aiConsent}
         aiEnabled={aiEnabled}
         onSetAiEnabled={setAiEnabled}
       />
+      {projectToolbar}
+      </div>
       <main
         className={
           currentStep === 3

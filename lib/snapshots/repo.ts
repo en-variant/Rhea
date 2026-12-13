@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Collection, Db } from 'mongodb';
+import { isMemorySnapshotParticipant } from '@/lib/chat/repo';
 import { getMongoClient } from '@/lib/auth/repo.mongo';
 import {
   canonicalSnapshotHash,
@@ -174,8 +175,8 @@ export async function getBriefSnapshotById(
     return { ok: true, snapshot };
   }
 
-  if (viewerUserId && db) {
-    const allowed = await isConversationParticipant(db, id, viewerUserId);
+  if (viewerUserId) {
+    const allowed = db ? await isConversationParticipant(db, id, viewerUserId) : isMemorySnapshotParticipant(id, viewerUserId);
     if (allowed) {
       return { ok: true, snapshot };
     }

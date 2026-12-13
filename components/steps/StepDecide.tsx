@@ -27,8 +27,6 @@ import { OptionStage } from '@/components/stage/OptionStage';
 import { describeOption } from '@/lib/preview/describe';
 import { DecideWorkspace } from '@/components/layout/DecideWorkspace';
 import { aiRequestHash as createAiRequestHash } from '@/lib/ai/requestHash';
-import { BUSINESS_TYPE_PLANS } from '@/lib/studio/plan';
-import { understandRequest } from '@/lib/studio/understand';
 
 const FRIENDLY_AI_LINES = ['Finding useful follow-ups…', 'Checking what your brief may have missed…', 'Grounding each question in your words…'];
 
@@ -154,11 +152,17 @@ export function StepDecide() {
 
   useEffect(() => {
     if (!analysis || openItems.length === 0 || safeIndex < openItems.length - 1) return;
-    const u = understandRequest(analysis.text, analysis, answers);
-    const cat = BUSINESS_TYPE_PLANS[u.businessType.id]?.photos;
-    if (cat) {
-      void fetch(`/api/studio/photos?category=${encodeURIComponent(cat)}`).catch(() => {});
-    }
+    const controller = new AbortController();
+    void Promise.all([
+      import('@/lib/studio/plan'),
+      import('@/lib/studio/understand'),
+    ]).then(([{ BUSINESS_TYPE_PLANS }, { understandRequest }]) => {
+      if (controller.signal.aborted) return;
+      const u = understandRequest(analysis.text, analysis, answers);
+      const cat = BUSINESS_TYPE_PLANS[u.businessType.id]?.photos;
+      if (cat) return fetch(`/api/studio/photos?category=${encodeURIComponent(cat)}`, { signal: controller.signal });
+    }).catch(() => {});
+    return () => controller.abort();
   }, [analysis, answers, openItems.length, safeIndex]);
 
   useEffect(() => {

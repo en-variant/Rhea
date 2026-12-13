@@ -11,6 +11,7 @@ import { getSessionFromRequest } from '@/lib/auth/session';
 
 const MAX_BRIEF_STATE_BYTES = 200 * 1024;
 const MAX_BRIEFS_PER_USER = 50;
+const MAX_CLIENT_PROJECT_BYTES = 512 * 1024;
 
 export async function GET(request: NextRequest) {
   const user = await getSessionFromRequest(request);
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const parsedBody = await parseJsonBody(request, MAX_BRIEF_STATE_BYTES + 4096);
+  const parsedBody = await parseJsonBody(request, MAX_CLIENT_PROJECT_BYTES + 4096);
   if (!parsedBody.ok) return parsedBody.response;
 
   const parsed = SaveBriefSchema.safeParse(parsedBody.data);
@@ -58,15 +59,27 @@ export async function POST(request: NextRequest) {
     return authError(400, 'invalid_input', firstIssue);
   }
 
+  if (parsed.data.ownerId && parsed.data.ownerId !== user.id) {
+    return authError(403, 'unauthorized', 'This project belongs to another account.');
+  }
   const stateBytes = Buffer.byteLength(
     JSON.stringify(parsed.data.state ?? null),
     'utf8',
   );
-  if (stateBytes > MAX_BRIEF_STATE_BYTES) {
-    return authError(400, 'invalid_input', 'Brief state exceeds the 200 KB limit.');
+  const isClientProject = !!parsed.data.state && typeof parsed.data.state === 'object' &&
+    'kind' in parsed.data.state && parsed.data.state.kind === 'client-project-v1';
+  if (isClientProject && (user.role !== 'client' || parsed.data.ownerId !== user.id)) {
+    return authError(403, 'unauthorized', 'Only the owner can save a client project.');
+  }
+  const maxBytes = isClientProject ? MAX_CLIENT_PROJECT_BYTES : MAX_BRIEF_STATE_BYTES;
+  if (stateBytes > maxBytes) {
+    return authError(400, 'invalid_input', `Project state exceeds the ${maxBytes / 1024} KB limit.`);
   }
 
-  if (!parsed.data.id) {
+  const existing = parsed.data.id
+    ? (await repo.listBriefsByUserId(user.id)).some((brief) => brief._id === parsed.data.id)
+    : false;
+  if (!existing) {
     const count = await repo.countBriefsByUserId(user.id);
     if (count >= MAX_BRIEFS_PER_USER) {
       return authError(

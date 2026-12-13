@@ -33,9 +33,11 @@ export async function POST(request: NextRequest) {
     return authError(
       401,
       'unauthorized',
-      'Create an account to send your brief to a freelancer.',
+      'Sign in to send your brief to a freelancer.',
     );
   }
+
+  if (user.role !== 'client') return authError(403, 'unauthorized', 'Only a client account can send a brief.');
 
   const parsedBody = await parseJsonBody(request, 16 * 1024);
   if (!parsedBody.ok) return parsedBody.response;
@@ -49,6 +51,8 @@ export async function POST(request: NextRequest) {
   if (!snapRes.ok) {
     return authError(snapRes.status, 'invalid_input', snapRes.error);
   }
+
+  if (snapRes.snapshot.ownerUserId !== user.id) return authError(403, 'unauthorized', 'You can only send your own brief.');
 
   const freelancer = await getMyFreelancerProfile(parsed.data.freelancerUserId);
   if (!freelancer || !freelancer.showInDirectory) {

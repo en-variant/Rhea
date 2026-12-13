@@ -25,6 +25,7 @@ import {
   type Variants,
 } from "framer-motion";
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { evaluatePassword, MIN_PASSWORD_CHARS, MAX_PASSWORD_CHARS } from "@/lib/auth/password-policy";
 import { TermsCheckbox, TermsSheet } from "./TermsSheet";
 
 export type AuthMode = "signin" | "signup";
@@ -174,6 +175,22 @@ export function AuthShell({
     if (missingFields.length > 0) {
       fail(`Please complete the required fields: ${missingFields.join(", ")}.`);
       return;
+    }
+
+    if (mode === "signup") {
+      if (clean.name.length < 2 || clean.name.length > 60) {
+        fail("Your name must be 2–60 characters.");
+        return;
+      }
+      const policy = evaluatePassword(clean.password, clean.email);
+      if (!policy.valid) {
+        fail(policy.reason ?? "Password does not meet the requirements.");
+        return;
+      }
+      if (clean.password !== clean.confirmPassword) {
+        fail("Passwords do not match.");
+        return;
+      }
     }
 
     if (!form.checkValidity()) {
@@ -326,9 +343,15 @@ export function AuthShell({
                     onChange={set("password")}
                     autoComplete={mode === "signin" ? "current-password" : "new-password"}
                     required
-                    minLength={mode === "signin" ? 1 : 10}
-                    maxLength={64}
+                    minLength={mode === "signin" ? 1 : MIN_PASSWORD_CHARS}
+                    maxLength={MAX_PASSWORD_CHARS}
+                    describedBy={mode === "signup" ? `${uid}-password-hint` : undefined}
                   />
+                  {mode === "signup" && (
+                    <p id={`${uid}-password-hint`} className="mt-2 text-xs leading-relaxed" style={{ color: "#5C6B62", fontFamily: SANS }}>
+                      Use {MIN_PASSWORD_CHARS}–{MAX_PASSWORD_CHARS} characters. Avoid common passwords and your email username.
+                    </p>
+                  )}
                 </motion.div>
 
                 {mode === "signup" ? (
@@ -341,8 +364,8 @@ export function AuthShell({
                         onChange={set("confirmPassword")}
                         autoComplete="new-password"
                         required
-                        minLength={10}
-                        maxLength={64}
+                        minLength={MIN_PASSWORD_CHARS}
+                        maxLength={MAX_PASSWORD_CHARS}
                       />
                     </motion.div>
                     <motion.div variants={item} className="pt-4">
@@ -432,6 +455,7 @@ function AuthField({
   required = false,
   minLength,
   maxLength,
+  describedBy,
 }: {
   label: string;
   type?: string;
@@ -442,6 +466,7 @@ function AuthField({
   required?: boolean;
   minLength?: number;
   maxLength?: number;
+  describedBy?: string;
 }) {
   const id = useId();
   const [focused, setFocused] = useState(false);
@@ -472,6 +497,7 @@ function AuthField({
         required={required}
         minLength={minLength}
         maxLength={maxLength}
+        aria-describedby={describedBy}
         onChange={(e) => onChange(e.target.value)}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
@@ -500,6 +526,7 @@ function PasswordField({
   required,
   minLength,
   maxLength,
+  describedBy,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -507,6 +534,7 @@ function PasswordField({
   required: boolean;
   minLength: number;
   maxLength: number;
+  describedBy?: string;
 }) {
   const [visible, setVisible] = useState(false);
   return (
@@ -519,6 +547,7 @@ function PasswordField({
       required={required}
       minLength={minLength}
       maxLength={maxLength}
+      describedBy={describedBy}
       trailing={
         <button
           type="button"

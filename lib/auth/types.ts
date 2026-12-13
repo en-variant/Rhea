@@ -16,6 +16,25 @@ export interface HourlyRate {
   currency: Currency;
 }
 
+export interface PortfolioProject {
+  title: string;
+  description: string;
+  url: string;
+}
+
+export interface FreelancerProfile {
+  headline: string;
+  bio: string;
+  skills: string[];
+  experienceYears: number;
+  availability: 'available' | 'limited' | 'unavailable';
+  portfolioUrl: string;
+  avatar?: string;
+  completedProjects?: number;
+  portfolioProjects?: PortfolioProject[];
+  published?: boolean;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -24,6 +43,7 @@ export interface AuthUser {
   business?: string;
   focus?: FocusArea;
   hourlyRate?: HourlyRate;
+  freelancerProfile?: FreelancerProfile;
   guest?: boolean;
 }
 
@@ -36,6 +56,7 @@ export interface UserRecord {
   business?: string;
   focus?: FocusArea;
   hourlyRate?: HourlyRate;
+  freelancerProfile?: FreelancerProfile;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -81,5 +102,6 @@ export function toPublicUser(user: UserRecord): AuthUser {
     ...(user.business ? { business: user.business } : {}),
     ...(user.focus ? { focus: user.focus } : {}),
     ...(user.hourlyRate ? { hourlyRate: user.hourlyRate } : {}),
+    ...(user.role === 'freelancer' && user.freelancerProfile ? { freelancerProfile: user.freelancerProfile } : {}),
   };
 }

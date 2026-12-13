@@ -1,6 +1,7 @@
 import type {
   BriefRecord,
   FocusArea,
+  FreelancerProfile,
   HourlyRate,
   RateLimitRecord,
   SessionRecord,
@@ -24,6 +25,7 @@ export interface UpdateUserProfileInput {
   business?: string | null;
   focus?: FocusArea | null;
   hourlyRate?: HourlyRate | null;
+  freelancerProfile?: FreelancerProfile;
 }
 
 export interface CreateSessionInput {

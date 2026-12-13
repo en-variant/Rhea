@@ -201,7 +201,6 @@ describe('ChoosePage transition recovery', () => {
       });
 
     render(<ChoosePage />);
-
     await waitFor(() => {
       expect(routerMock.replace).toHaveBeenCalledWith('/workspace');
     });
@@ -212,5 +211,6 @@ describe('ChoosePage transition recovery', () => {
       name: 'Rhea User',
       role: 'freelancer',
     });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   });
 });

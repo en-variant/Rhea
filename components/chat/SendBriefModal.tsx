@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Send, X } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import type { PublicFreelancerProfile } from '@/lib/freelancers/schema';
-import { useRheaStore } from '@/lib/store';
+import { useAuth } from '@/components/auth/AuthProvider';
 
 interface SendBriefModalProps {
   freelancer: PublicFreelancerProfile;
@@ -20,12 +20,14 @@ export function SendBriefModal({
   onClose,
 }: SendBriefModalProps) {
   const router = useRouter();
-  const user = useRheaStore((s) => s.user);
+  const { user, loading, authFetch } = useAuth();
   const isGuest = !user || user.guest;
+  const returnPath = '/freelancers' + (snapshotId ? '?snapshot=' + encodeURIComponent(snapshotId) : '');
 
+  const draftKey = 'rhea-send-brief-draft:' + (snapshotId ?? 'none') + ':' + freelancer.userId;
   const [note, setNote] = useState(() => {
     if (typeof window === 'undefined') return '';
-    return window.sessionStorage.getItem('rhea-send-brief-draft') ?? '';
+    return window.sessionStorage.getItem(draftKey) ?? '';
   });
   const [consent, setConsent] = useState(false);
   const [sending, setSending] = useState(false);
@@ -33,11 +35,11 @@ export function SendBriefModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!consent || !snapshotId) return;
+    if (loading || isGuest || user?.role !== 'client' || user.id === freelancer.userId || !consent || !snapshotId || sending) return;
     setSending(true);
     setError(null);
     try {
-      const res = await fetch('/api/conversations', {
+      const res = await authFetch('/api/conversations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -51,13 +53,14 @@ export function SendBriefModal({
         ok?: boolean;
         conversation?: { id: string };
         error?: string;
+        message?: string;
       };
       if (!res.ok || !data.ok || !data.conversation) {
-        setError(data.error ?? 'Could not send brief.');
+        setError(data.message ?? data.error ?? 'Could not send brief.');
         return;
       }
       if (typeof window !== 'undefined') {
-        window.sessionStorage.removeItem('rhea-send-brief-draft');
+        window.sessionStorage.removeItem(draftKey);
       }
       router.push(`/inbox/${data.conversation.id}`);
     } catch {
@@ -99,7 +102,9 @@ export function SendBriefModal({
           </p>
         </div>
 
-        {isGuest ? (
+        {loading ? (
+          <p role="status">Checking your session…</p>
+        ) : isGuest ? (
           <div className="space-y-3">
             <p className="text-forestDeep/85">
               Create an account to send your brief and chat with freelancers. Your message draft is kept.
@@ -111,7 +116,7 @@ export function SendBriefModal({
               onChange={(e) => {
                 setNote(e.target.value);
                 if (typeof window !== 'undefined') {
-                  window.sessionStorage.setItem('rhea-send-brief-draft', e.target.value);
+                  window.sessionStorage.setItem(draftKey, e.target.value);
                 }
               }}
               placeholder="Optional note for the freelancer..."
@@ -119,11 +124,12 @@ export function SendBriefModal({
             />
             <div className="flex flex-wrap justify-end gap-2">
               <Link
-                href="/register"
+                href={`/register?next=${encodeURIComponent(returnPath)}`}
                 className="inline-flex min-h-9 items-center rounded-xl bg-forest px-4 py-1.5 text-xs font-semibold text-cream"
               >
                 Create an account
               </Link>
+              <Link href={`/login?next=${encodeURIComponent(returnPath)}`} className="inline-flex items-center underline">Sign in instead</Link>
               <Button
                 variant="secondary"
                 className="min-h-9! px-3! py-1.5! text-xs!"
@@ -133,6 +139,8 @@ export function SendBriefModal({
               </Button>
             </div>
           </div>
+        ) : user.role !== 'client' || user.id === freelancer.userId ? (
+          <p role="alert">Use a separate client account to send a brief to a freelancer.</p>
         ) : !snapshotId ? (
           <div className="space-y-3">
             <p className="text-[#B8432F]">
@@ -155,7 +163,10 @@ export function SendBriefModal({
                 rows={3}
                 maxLength={1000}
                 value={note}
-                onChange={(e) => setNote(e.target.value)}
+                onChange={(e) => {
+                  setNote(e.target.value);
+                  window.sessionStorage.setItem(draftKey, e.target.value);
+                }}
                 placeholder="Anything helpful to share alongside your brief..."
                 className="w-full rounded-xl border border-forest/20 bg-white p-2.5 text-xs"
               />
