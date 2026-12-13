@@ -105,13 +105,18 @@ export function StepPlan({
   if (!stored?.plan || !stored?.understanding) {
     return (
       <div className="mx-auto max-w-2xl p-6 space-y-4">
-        <h1 className="font-serif text-2xl text-forestDeep">
-          We prepared this from your request
-        </h1>
-        <p className="text-sm text-forestDeep/80">
-          Your starting layout is ready to style and edit.
-        </p>
-        <div className="flex flex-wrap gap-3">
+        <div
+          data-tour="plan-card"
+          className="space-y-2 rounded-2xl border border-forest/15 bg-creamSoft/60 p-5"
+        >
+          <h1 className="font-serif text-2xl text-forestDeep">
+            We prepared this from your request
+          </h1>
+          <p className="text-sm text-forestDeep/80">
+            Your starting layout is ready to style and edit.
+          </p>
+        </div>
+        <div data-tour="plan-buttons" className="flex flex-wrap gap-3">
           <Button variant="primary" onClick={() => setStep(1)}>
             Looks good, start
           </Button>

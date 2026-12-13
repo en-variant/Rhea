@@ -119,10 +119,13 @@ export function SectionCard({
       if (!target) return;
       if (cardRef.current?.contains(target)) return;
       if (target.closest?.('.sc-block-wrap')) return;
+      if (target.closest?.('[data-tour-ui="true"]')) return;
+      if (useDesignStore.getState().ui.tourOpen) return;
       onClose();
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (useDesignStore.getState().ui.tourOpen) return;
         e.stopImmediatePropagation();
         e.stopPropagation();
         onClose();

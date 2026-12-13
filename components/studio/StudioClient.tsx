@@ -345,12 +345,13 @@ export default function StudioClient() {
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'test') return;
+    if (!rheaHydrated || !doc) return;
     const level = getStudioLevel();
     if (level === 'expert') return;
     const mem = readTourMemory();
     if (mem?.done) return;
     setTourOpen(true);
-  }, [setTourOpen]);
+  }, [rheaHydrated, doc, setTourOpen]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

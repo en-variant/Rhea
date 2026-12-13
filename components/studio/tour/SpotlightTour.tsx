@@ -37,11 +37,29 @@ interface TargetRect {
   height: number;
 }
 
+const EDITABLE_TEXT_BLOCK_TYPES = new Set([
+  'header',
+  'hero',
+  'text',
+  'features',
+  'contactForm',
+  'loginForm',
+  'registerForm',
+  'newsletter',
+  'ctaBanner',
+  'gallery',
+  'blogList',
+  'shopGrid',
+  'footer',
+]);
+
 interface TourSnapshot {
   step: StudioStep;
   activePageId: string | null;
   selectedBlockId: string | null;
   openSectionId: string | null;
+  pickerOpen: boolean;
+  pickerAfterBlockId: string | null | undefined;
   advancedOpen: boolean;
   trying: boolean;
   doc: DesignDoc | null;
@@ -54,6 +72,8 @@ function captureSnapshot(): TourSnapshot {
     activePageId: s.doc?.activePageId ?? null,
     selectedBlockId: s.selectedBlockId,
     openSectionId: s.ui.openSectionId,
+    pickerOpen: s.ui.pickerOpen,
+    pickerAfterBlockId: s.ui.pickerAfterBlockId,
     advancedOpen: s.ui.advancedOpen,
     trying: s.ui.trying,
     doc: s.doc,
@@ -66,8 +86,51 @@ function restoreUiFromSnapshot(snap: TourSnapshot): void {
   if (snap.activePageId) s.setActivePage(snap.activePageId);
   s.selectBlock(snap.selectedBlockId);
   s.setOpenSectionId(snap.openSectionId);
+  s.setPickerOpen(snap.pickerOpen, snap.pickerAfterBlockId);
   s.setAdvancedOpen(snap.advancedOpen);
   s.setTrying(snap.trying);
+}
+
+function syncPagesUiForTourStep(stepId: string): void {
+  const s = useDesignStore.getState();
+  const activePage =
+    s.doc?.pages.find((page) => page.id === s.doc?.activePageId) ?? s.doc?.pages[0];
+
+  if (stepId === 'picker-search') {
+    if (s.ui.trying) s.setTrying(false);
+    if (s.ui.openSectionId !== null) s.setOpenSectionId(null);
+    if (!s.ui.pickerOpen) s.setPickerOpen(true, undefined);
+    return;
+  }
+
+  if (stepId === 'section-toolbar' || stepId === 'edit-text') {
+    if (s.ui.trying) s.setTrying(false);
+    if (s.ui.pickerOpen) s.setPickerOpen(false);
+    if (activePage && activePage.blocks.length > 0) {
+      const targetBlock =
+        stepId === 'edit-text'
+          ? activePage.blocks.find(
+              (block) =>
+                block.id === s.selectedBlockId &&
+                EDITABLE_TEXT_BLOCK_TYPES.has(block.type),
+            ) ??
+            activePage.blocks.find((block) => block.type === 'hero') ??
+            activePage.blocks.find((block) => EDITABLE_TEXT_BLOCK_TYPES.has(block.type)) ??
+            activePage.blocks[1] ??
+            activePage.blocks[0]
+          : activePage.blocks.find((block) => block.id === s.selectedBlockId) ??
+            activePage.blocks[1] ??
+            activePage.blocks[0];
+      if (targetBlock) {
+        if (s.selectedBlockId !== targetBlock.id) s.selectBlock(targetBlock.id);
+        if (s.ui.openSectionId !== targetBlock.id) s.setOpenSectionId(targetBlock.id);
+      }
+    }
+    return;
+  }
+
+  if (s.ui.pickerOpen) s.setPickerOpen(false);
+  if (s.ui.openSectionId !== null) s.setOpenSectionId(null);
 }
 
 function computeCardPosition(
@@ -138,11 +201,39 @@ export function SpotlightTour({
   const snapshotRef = useRef<TourSnapshot | null>(null);
   const zoomedElRef = useRef<HTMLElement | null>(null);
   const closedRef = useRef(false);
+  const navDirectionRef = useRef<'forward' | 'back'>('forward');
+
+  const hasPlan = useDesignStore((s) => {
+    const wrap = s.doc?.plan as
+      | { understanding?: unknown; plan?: unknown }
+      | null
+      | undefined;
+    return Boolean(wrap?.plan && wrap?.understanding);
+  });
+
+  const hasPlanNotes = useDesignStore((s) => {
+    const wrap = s.doc?.plan as
+      | { plan?: { notes?: unknown[] } }
+      | null
+      | undefined;
+    return Boolean(wrap?.plan?.notes && wrap.plan.notes.length > 0);
+  });
 
   const steps = useMemo<TourStepDef[]>(() => {
     const base = jumpToStepId ? [...TOUR_STEPS_25] : getTourStepsForLevel(level);
-    return photosEnabled ? base : base.filter((s) => s.id !== 'photos');
-  }, [level, jumpToStepId, photosEnabled]);
+    return base.filter((step) => {
+      if (step.id === 'photos' && !photosEnabled) return false;
+      if (!jumpToStepId) {
+        if ((step.id === 'plan-sections' || step.id === 'plan-leftout') && !hasPlan) {
+          return false;
+        }
+        if (step.id === 'plan-leftout' && !hasPlanNotes) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [level, jumpToStepId, photosEnabled, hasPlan, hasPlanNotes]);
 
   const initialIdx = useMemo(() => {
     if (jumpToStepId) {
@@ -189,7 +280,8 @@ export function SpotlightTour({
     };
   }, [open]);
 
-  const currentStep = steps[stepIdx] ?? null;
+  const safeStepIdx = Math.min(stepIdx, Math.max(0, steps.length - 1));
+  const currentStep = steps[safeStepIdx] ?? null;
 
   const resetView = useCallback(() => {
     if (zoomedElRef.current) {
@@ -205,10 +297,18 @@ export function SpotlightTour({
     }
 
     onSelectStudioStep(currentStep.preferredStep);
+    syncPagesUiForTourStep(currentStep.id);
 
     let rafId = 0;
     let cancelled = false;
     let attempts = 0;
+    const isLazyModalStep =
+      currentStep.id === 'section-toolbar' ||
+      currentStep.id === 'picker-search' ||
+      currentStep.id === 'edit-text';
+    const startAt =
+      typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const maxWaitMs = isLazyModalStep ? 1200 : 250;
 
     const cleanupZoom = () => {
       if (zoomedElRef.current) {
@@ -235,13 +335,23 @@ export function SpotlightTour({
       );
       if (!el) {
         attempts += 1;
-        if (attempts < 12) {
+        const now =
+          typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const timedOut =
+          attempts >= 12 && (!isLazyModalStep || now - startAt >= maxWaitMs);
+        if (!timedOut) {
           rafId = requestAnimationFrame(measureAndZoom);
           return;
         }
-        // Skip missing target automatically (G.5)
-        if (stepIdx < steps.length - 1) {
-          setStepIdx((i) => i + 1);
+        // Skip missing target automatically in the active navigation direction (G.5)
+        if (navDirectionRef.current === 'back') {
+          if (safeStepIdx > 0) {
+            setStepIdx((i) => Math.max(0, i - 1));
+          } else {
+            setTargetRect(null);
+          }
+        } else if (safeStepIdx < steps.length - 1) {
+          setStepIdx((i) => Math.min(steps.length - 1, i + 1));
         } else {
           setTargetRect(null);
         }
@@ -320,7 +430,7 @@ export function SpotlightTour({
   }, [
     open,
     currentStep,
-    stepIdx,
+    safeStepIdx,
     steps.length,
     resumeOffer,
     keepPromptPending,
@@ -364,30 +474,32 @@ export function SpotlightTour({
   );
 
   const handleSkip = useCallback(() => {
-    writeTourMemory({ level, lastStep: stepIdx, done: false });
+    writeTourMemory({ level, lastStep: safeStepIdx, done: false });
     requestClose(true);
-  }, [level, stepIdx, requestClose]);
+  }, [level, safeStepIdx, requestClose]);
 
   const handleNext = useCallback(() => {
+    navDirectionRef.current = 'forward';
     setShowMeActive(false);
-    if (stepIdx >= steps.length - 1) {
+    if (safeStepIdx >= steps.length - 1) {
       writeTourMemory({ level, lastStep: steps.length - 1, done: true });
       requestClose(false);
     } else {
-      const next = stepIdx + 1;
+      const next = safeStepIdx + 1;
       setStepIdx(next);
       writeTourMemory({ level, lastStep: next, done: false });
     }
-  }, [stepIdx, steps.length, level, requestClose]);
+  }, [safeStepIdx, steps.length, level, requestClose]);
 
   const handleBack = useCallback(() => {
+    navDirectionRef.current = 'back';
     setShowMeActive(false);
-    if (stepIdx > 0) {
-      const prev = stepIdx - 1;
+    if (safeStepIdx > 0) {
+      const prev = safeStepIdx - 1;
       setStepIdx(prev);
       writeTourMemory({ level, lastStep: prev, done: false });
     }
-  }, [stepIdx, level]);
+  }, [safeStepIdx, level]);
 
   useEffect(() => {
     if (!open) return;
@@ -442,7 +554,8 @@ export function SpotlightTour({
         role="dialog"
         aria-modal="true"
         aria-label="Keep tour changes"
-        className="fixed inset-0 z-50 flex items-center justify-center bg-forestDeep/55 p-4"
+        data-tour-ui="true"
+        className="fixed inset-0 z-[60] flex items-center justify-center bg-forestDeep/55 p-4"
       >
         <div
           ref={cardRef}
@@ -482,7 +595,8 @@ export function SpotlightTour({
         role="dialog"
         aria-modal="true"
         aria-label="Resume tour"
-        className="fixed inset-0 z-50 flex items-center justify-center bg-forestDeep/55 p-4"
+        data-tour-ui="true"
+        className="fixed inset-0 z-[60] flex items-center justify-center bg-forestDeep/55 p-4"
       >
         <div
           ref={cardRef}
@@ -531,12 +645,12 @@ export function SpotlightTour({
 
   if (!currentStep) return null;
 
-  const progressPct = Math.round(((stepIdx + 1) / steps.length) * 100);
-  const isLast = stepIdx === steps.length - 1;
+  const progressPct = Math.round(((safeStepIdx + 1) / steps.length) * 100);
+  const isLast = safeStepIdx === steps.length - 1;
   const desktopCardStyle = computeCardPosition(targetRect, viewport.w, viewport.h);
 
   return (
-    <div className="fixed inset-0 z-50 pointer-events-auto">
+    <div data-tour-ui="true" className="fixed inset-0 z-[60] pointer-events-auto">
       {targetRect ? (
         <div
           aria-hidden="true"
@@ -562,16 +676,17 @@ export function SpotlightTour({
         aria-label={currentStep.title}
         tabIndex={-1}
         style={desktopCardStyle}
-        className="fixed z-52 w-full max-w-[320px] rounded-2xl border border-forest/25 bg-cream p-5 text-forestDeep shadow-2xl outline-none max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto! max-sm:left-3! max-sm:right-3! max-sm:w-auto max-sm:max-w-none max-sm:max-h-[45vh] max-sm:overflow-y-auto"
+        data-tour-ui="true"
+        className="fixed z-[62] w-full max-w-[320px] rounded-2xl border border-forest/25 bg-cream p-5 text-forestDeep shadow-2xl outline-none max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto! max-sm:left-3! max-sm:right-3! max-sm:w-auto max-sm:max-w-none max-sm:max-h-[45vh] max-sm:overflow-y-auto"
       >
         <div className="sr-only" aria-live="polite">
-          Step {stepIdx + 1} of {steps.length}. {currentStep.title}.{' '}
+          Step {safeStepIdx + 1} of {steps.length}. {currentStep.title}.{' '}
           {currentStep.text}
         </div>
 
         <div className="flex items-center justify-between gap-2">
           <span className="font-mono text-[11px] text-forestDeep/70">
-            Step {stepIdx + 1} of {steps.length}
+            Step {safeStepIdx + 1} of {steps.length}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -595,7 +710,7 @@ export function SpotlightTour({
         <div
           role="progressbar"
           aria-label="Tour progress"
-          aria-valuenow={stepIdx + 1}
+          aria-valuenow={safeStepIdx + 1}
           aria-valuemin={1}
           aria-valuemax={steps.length}
           className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-forest/15"
@@ -647,7 +762,7 @@ export function SpotlightTour({
         <div className="mt-4 flex items-center justify-between gap-2">
           <Button
             variant="secondary"
-            disabled={stepIdx === 0}
+            disabled={safeStepIdx === 0}
             className="min-h-10! px-3! py-1.5! text-xs!"
             onClick={handleBack}
           >

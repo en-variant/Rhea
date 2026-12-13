@@ -42,6 +42,7 @@ export function SectionPicker({
     searchRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (useDesignStore.getState().ui.tourOpen) return;
         e.stopPropagation();
         if (linkedPrompt) {
           setLinkedPrompt(null);

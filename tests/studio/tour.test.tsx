@@ -4,6 +4,7 @@ import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeCamera } from '@/components/studio/camera';
 import { SpotlightTour } from '@/components/studio/tour/SpotlightTour';
+import { StepPlan } from '@/components/studio/StepPlan';
 import { seedFromAnswers } from '@/lib/studio/seed';
 import { useDesignStore } from '@/lib/studio/store';
 import {
@@ -27,6 +28,36 @@ describe('Spec 4 G: SpotlightTour', () => {
     expect(getTourStepsForLevel('new')).toHaveLength(25);
     expect(getTourStepsForLevel('basic')).toHaveLength(9);
     expect(getTourStepsForLevel('expert')).toHaveLength(0);
+  });
+
+  it('advances fallback plan Next to What we understood and Back returns to the sketch space', () => {
+    const doc = { ...seedFromAnswers(null, []), plan: null };
+    useDesignStore.setState({ doc, history: [], future: [] });
+
+    render(
+      <div>
+        <div data-tour="studio-overview">Overview</div>
+        <StepPlan
+          requestText="Build a small business website"
+          analysis={null}
+          answers={[]}
+          siteName="Test business"
+        />
+        <SpotlightTour
+          open
+          level="new"
+          onSelectStudioStep={() => {}}
+          onClose={() => {}}
+        />
+      </div>,
+    );
+
+    expect(screen.getByText('Your sketch space')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('What we understood')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('Your sketch space')).toBeTruthy();
   });
 
   it('skips missing targets, runs Show me sandbox without mutating DesignDoc, and Esc skips with memory', () => {

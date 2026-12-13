@@ -1212,9 +1212,14 @@ export const useDesignStore = create<DesignStoreState>()(
           const hasEditedBlocks = Boolean(
             current?.pages.some((p) => p.blocks.some((b) => b.touched)),
           );
+          const needsRequestPlan = Boolean(
+            options?.requestText?.trim() && !current?.plan,
+          );
           if (
             !current ||
-            (!current.savedAt && !hasEditedBlocks && current.seed.hash !== nextHash)
+            (!current.savedAt &&
+              !hasEditedBlocks &&
+              (current.seed.hash !== nextHash || needsRequestPlan))
           ) {
             const seeded = seedFromAnswers(analysis, answers, options);
             set((s) => ({
