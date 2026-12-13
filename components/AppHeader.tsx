@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, LogIn, LogOut, Menu, RotateCcw, SlidersHorizontal, Sparkles, UserCircle2, UserPlus } from 'lucide-react';
+import { ChevronRight, LogIn, LogOut, Menu, MessageSquare, RotateCcw, SlidersHorizontal, Sparkles, UserCircle2, UserPlus, Users } from 'lucide-react';
 import { Logo, LogoIcon } from '@/components/Logo';
 import { HeaderRow } from '@/components/HeaderRow';
 import { ProgressPath } from '@/components/steps/ProgressPath';
@@ -133,6 +133,7 @@ export function AppHeader({
             aiConsent={aiConsent}
             aiEnabled={aiEnabled}
             onSetAiEnabled={onSetAiEnabled}
+            unreadCount={unreadCount}
           />
         }
       />
@@ -204,6 +205,7 @@ interface HeaderActionsMenuProps {
   aiConsent: 'unset' | 'accepted' | 'declined';
   aiEnabled: boolean;
   onSetAiEnabled: (enabled: boolean) => void;
+  unreadCount: number;
 }
 
 function HeaderActionsMenu({
@@ -214,6 +216,7 @@ function HeaderActionsMenu({
   aiConsent,
   aiEnabled,
   onSetAiEnabled,
+  unreadCount,
 }: HeaderActionsMenuProps) {
   const [open, setOpen] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
@@ -304,6 +307,20 @@ function HeaderActionsMenu({
               </span>
             </Link>
           )}
+
+          <Link href="/freelancers" role="menuitem" onClick={closeMenu} className={rowClass}>
+            <Users className="h-4 w-4 shrink-0 text-[#1F4D3A]" aria-hidden="true" />
+            <span>Find freelancers</span>
+          </Link>
+          <Link href="/inbox" role="menuitem" onClick={closeMenu} className={rowClass}>
+            <MessageSquare className="h-4 w-4 shrink-0 text-[#1F4D3A]" aria-hidden="true" />
+            <span className="flex-1">Inbox &amp; chat</span>
+            {unreadCount > 0 ? (
+              <span className="rounded-full bg-[#B8432F] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                {unreadCount}
+              </span>
+            ) : null}
+          </Link>
 
           {user.guest && (
             <>

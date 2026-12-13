@@ -55,24 +55,6 @@ export function PhotoSlot({
             display: 'block',
           }}
         />
-        <div className="sc-photo-credit">
-          <span>Photo by </span>
-          <a
-            href={photo.credit.profileUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {photo.credit.name}
-          </a>
-          <span> on </span>
-          <a
-            href={photo.credit.photoUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Unsplash
-          </a>
-        </div>
         {canPick ? (
           <button
             type="button"

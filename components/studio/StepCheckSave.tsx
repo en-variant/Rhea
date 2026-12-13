@@ -239,6 +239,81 @@ export function StepCheckSave({
   return (
     <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(360px,42%)_minmax(0,58%)]">
       <div className="min-h-0 overflow-y-auto border-r border-forest/15 bg-cream p-5 space-y-6">
+        {/* Top quick actions: Save, Find a freelancer, Download */}
+        <section className="space-y-3 rounded-2xl border border-forest/15 bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button
+              variant="primary"
+              data-tour-target="save"
+              className="min-h-10! px-4! py-1.5! text-xs!"
+              onClick={onSaveDesign}
+            >
+              {STEP_PRIMARY_LABELS[3]}
+            </Button>
+            <a
+              href="/freelancers"
+              className="inline-flex min-h-10 items-center rounded-xl border border-forest/20 bg-cream px-3.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft"
+            >
+              Find a freelancer
+            </a>
+          </div>
+          <section ref={downloadRef} className="space-y-2 border-t border-forest/10 pt-2">
+            <Button
+              variant="secondary"
+              aria-expanded={downloadOpen}
+              className="min-h-9! px-3! py-1! text-xs!"
+              onClick={() => setDownloadOpen((v) => !v)}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Download
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+            {downloadOpen ? (
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button
+                  variant="ghost"
+                  className="min-h-9! px-2.5! py-1! text-xs!"
+                  onClick={() =>
+                    triggerDownload(
+                      'design.json',
+                      generateDesignJson(doc),
+                      'application/json',
+                    )
+                  }
+                >
+                  design.json
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="min-h-9! px-2.5! py-1! text-xs!"
+                  onClick={() =>
+                    triggerDownload(
+                      'tokens.css',
+                      generateTokensCss(doc.tokens),
+                      'text/css',
+                    )
+                  }
+                >
+                  tokens.css
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="min-h-9! px-2.5! py-1! text-xs!"
+                  onClick={() =>
+                    triggerDownload(
+                      'design-summary.md',
+                      generateDesignSummaryMd(doc, answers),
+                      'text/markdown',
+                    )
+                  }
+                >
+                  design-summary.md
+                </Button>
+              </div>
+            ) : null}
+          </section>
+        </section>
+
         <section>
           <h2 className="font-display text-lg font-semibold text-forestDeep">
             Your design in plain words
@@ -381,73 +456,6 @@ export function StepCheckSave({
             </ul>
           )}
         </section>
-
-        <section ref={downloadRef} className="space-y-2 border-t border-forest/15 pt-4">
-          <Button
-            variant="secondary"
-            aria-expanded={downloadOpen}
-            className="min-h-10! px-3! py-1.5! text-xs!"
-            onClick={() => setDownloadOpen((v) => !v)}
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            Download
-            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
-          {downloadOpen ? (
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Button
-                variant="ghost"
-                className="min-h-9! px-2.5! py-1! text-xs!"
-                onClick={() =>
-                  triggerDownload(
-                    'design.json',
-                    generateDesignJson(doc),
-                    'application/json',
-                  )
-                }
-              >
-                design.json
-              </Button>
-              <Button
-                variant="ghost"
-                className="min-h-9! px-2.5! py-1! text-xs!"
-                onClick={() =>
-                  triggerDownload(
-                    'tokens.css',
-                    generateTokensCss(doc.tokens),
-                    'text/css',
-                  )
-                }
-              >
-                tokens.css
-              </Button>
-              <Button
-                variant="ghost"
-                className="min-h-9! px-2.5! py-1! text-xs!"
-                onClick={() =>
-                  triggerDownload(
-                    'design-summary.md',
-                    generateDesignSummaryMd(doc, answers),
-                    'text/markdown',
-                  )
-                }
-              >
-                design-summary.md
-              </Button>
-            </div>
-          ) : null}
-        </section>
-
-        <div className="flex justify-end pt-2">
-          <Button
-            variant="primary"
-            data-tour-target="save"
-            className="min-h-11! px-4! py-2! text-xs!"
-            onClick={onSaveDesign}
-          >
-            {STEP_PRIMARY_LABELS[3]}
-          </Button>
-        </div>
       </div>
 
       {/* Right: full-page preview with page tabs */}

@@ -27,6 +27,8 @@ import { OptionStage } from '@/components/stage/OptionStage';
 import { describeOption } from '@/lib/preview/describe';
 import { DecideWorkspace } from '@/components/layout/DecideWorkspace';
 import { aiRequestHash as createAiRequestHash } from '@/lib/ai/requestHash';
+import { BUSINESS_TYPE_PLANS } from '@/lib/studio/plan';
+import { understandRequest } from '@/lib/studio/understand';
 
 const FRIENDLY_AI_LINES = ['Finding useful follow-ups…', 'Checking what your brief may have missed…', 'Grounding each question in your words…'];
 
@@ -151,6 +153,15 @@ export function StepDecide() {
   }, [aiQuestions, currentItem, markAiQuestionOpened]);
 
   useEffect(() => {
+    if (!analysis || openItems.length === 0 || safeIndex < openItems.length - 1) return;
+    const u = understandRequest(analysis.text, analysis, answers);
+    const cat = BUSINESS_TYPE_PLANS[u.businessType.id]?.photos;
+    if (cat) {
+      void fetch(`/api/studio/photos?category=${encodeURIComponent(cat)}`).catch(() => {});
+    }
+  }, [analysis, answers, openItems.length, safeIndex]);
+
+  useEffect(() => {
     const wasLoading = previousAiStatus.current === 'loading';
     previousAiStatus.current = aiQuestionState.status;
     if (currentStep !== 3 || !wasLoading || aiQuestionState.status !== 'ready' || !aiQuestions.length) return;
@@ -253,14 +264,27 @@ export function StepDecide() {
           <h2 className="font-display text-3xl font-semibold text-forestDeep mb-3">
             {EMPTY_STATES[2]}
           </h2>
-          <button
-            type="button"
-            onClick={() => setCurrentStep(4)}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep cursor-pointer"
-          >
-            <span>Open brief &amp; checklist</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                const skipped = useRheaStore.getState().designSkipped;
+                if (!skipped) router.push('/studio/gate');
+                else setCurrentStep(4);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep cursor-pointer"
+            >
+              <span>Continue to design studio</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrentStep(4)}
+              className="inline-flex items-center gap-2 rounded-xl border border-forest/20 bg-cream px-4 py-3 text-sm font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
+            >
+              <span>Open brief &amp; checklist</span>
+            </button>
+          </div>
         </div>
       </section>
     );
@@ -287,7 +311,7 @@ export function StepDecide() {
         hasSavedDesign = false;
       }
       const skipped = useRheaStore.getState().designSkipped;
-      if (!hasSavedDesign && !skipped) {
+      if (!skipped || hasSavedDesign) {
         router.push('/studio/gate');
       } else {
         setCurrentStep(4);
@@ -699,6 +723,17 @@ export function StepDecide() {
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Back</span>
             </button>
+
+            {safeIndex >= openItems.length - 1 ? (
+              <button
+                type="button"
+                onClick={goNextOrFinish}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-forestDeep cursor-pointer"
+              >
+                <span>Design studio</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
 
             <button
               type="button"

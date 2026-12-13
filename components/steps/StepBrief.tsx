@@ -239,6 +239,10 @@ export function StepBrief() {
         onDownloadMarkdown={handleDownloadMarkdown}
       />
 
+      <div className="mb-6">
+        <BriefPackCard />
+      </div>
+
       {/* Main Layout: Editable Brief Sections + Deliverables Checklist */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-4">
@@ -419,10 +423,6 @@ export function StepBrief() {
       {hasDraftEstimates && (
         <p className="mt-4 text-xs text-forestDeep/70">Some estimates are drafts.</p>
       )}
-
-      <div className="mt-6">
-        <BriefPackCard />
-      </div>
 
       <div className="mt-6">
         <ChangeRequestPanel />

@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
@@ -35,7 +35,7 @@ import { useDesignStore } from '@/lib/studio/store';
 import { readTourMemory } from '@/lib/studio/tourSteps';
 import { CoachLine } from './CoachLine';
 import type { DeviceMode } from './DeviceFrame';
-import { PhotoPickerModal } from './PhotoPickerModal';
+import { autoFillPhotos, PhotoPickerModal } from './PhotoPickerModal';
 import { StepCheckSave } from './StepCheckSave';
 import { StepLook } from './StepLook';
 import { StepPages } from './StepPages';
@@ -121,6 +121,11 @@ export default function StudioClient() {
   const [toastPaused, setToastPaused] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [photosEnabled, setPhotosEnabled] = useState(false);
+  const [rheaHydrated, setRheaHydrated] = useState(() =>
+    typeof window === 'undefined' || process.env.NODE_ENV === 'test'
+      ? true
+      : (useRheaStore.persist?.hasHydrated?.() ?? true),
+  );
   const [tourLevelOverride, setTourLevelOverride] =
     useState<StudioKnowledgeLevel | null>(null);
   const [tourJumpStepId, setTourJumpStepId] = useState<string | null>(null);
@@ -130,6 +135,7 @@ export default function StudioClient() {
   const [aiCommonReqs, setAiCommonReqs] = useState<AiCommonRequirement[]>([]);
   const [aiRegenCount, setAiRegenCount] = useState(0);
   const [pendingAiPlan, setPendingAiPlan] = useState<LayoutPlan | null>(null);
+  const lastPhotoCatRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'test') return;
@@ -170,11 +176,54 @@ export default function StudioClient() {
   }, []);
 
   useEffect(() => {
+    if (rheaHydrated) return;
+    if (useRheaStore.persist?.hasHydrated?.()) {
+      const id = window.setTimeout(() => setRheaHydrated(true), 0);
+      return () => window.clearTimeout(id);
+    }
+    const unsub = useRheaStore.persist?.onFinishHydration?.(() => {
+      setRheaHydrated(true);
+    });
+    const fallbackTimer = window.setTimeout(() => {
+      setRheaHydrated(true);
+    }, 120);
+    return () => {
+      unsub?.();
+      window.clearTimeout(fallbackTimer);
+    };
+  }, [rheaHydrated]);
+
+  useEffect(() => {
+    if (!rheaHydrated) return;
     ensureSeeded(sampleParam ? null : analysis, answers, {
       siteName: user?.business,
       requestText: requestText.trim() ? requestText : undefined,
     });
-  }, [ensureSeeded, sampleParam, analysis, answers, user?.business, requestText]);
+  }, [rheaHydrated, ensureSeeded, sampleParam, analysis, answers, user?.business, requestText]);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'test' || !photosEnabled || !doc) {
+      return;
+    }
+    const photoCategory =
+      (doc.plan as { plan?: { photoCategory?: string | null } } | null | undefined)
+        ?.plan?.photoCategory ?? null;
+    if (!photoCategory) {
+      lastPhotoCatRef.current = null;
+      return;
+    }
+    const catChanged =
+      lastPhotoCatRef.current !== null && lastPhotoCatRef.current !== photoCategory;
+    if (catChanged || (doc.photos?.length ?? 0) === 0) {
+      lastPhotoCatRef.current = photoCategory;
+      if (catChanged && (doc.photos?.length ?? 0) > 0) {
+        useDesignStore.getState().setSlotPhotos([]);
+      }
+      void autoFillPhotos(photoCategory);
+    } else if (lastPhotoCatRef.current === null) {
+      lastPhotoCatRef.current = photoCategory;
+    }
+  }, [photosEnabled, doc]);
 
   useEffect(() => {
     if (

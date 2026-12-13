@@ -1209,7 +1209,13 @@ export const useDesignStore = create<DesignStoreState>()(
         ensureSeeded: (analysis, answers, options) => {
           const current = get().doc;
           const nextHash = computeSeedHash(analysis, answers);
-          if (!current) {
+          const hasEditedBlocks = Boolean(
+            current?.pages.some((p) => p.blocks.some((b) => b.touched)),
+          );
+          if (
+            !current ||
+            (!current.savedAt && !hasEditedBlocks && current.seed.hash !== nextHash)
+          ) {
             const seeded = seedFromAnswers(analysis, answers, options);
             set((s) => ({
               doc: seeded,
