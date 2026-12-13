@@ -13,6 +13,10 @@ declare const RM: {
     text: string,
     options?: { cps?: number },
   ): Promise<void>;
+  backspaceOut(
+    element: HTMLInputElement | HTMLTextAreaElement,
+    options?: { durationMs?: number },
+  ): Promise<void>;
   morph(
     trigger: HTMLElement,
     card: HTMLElement,

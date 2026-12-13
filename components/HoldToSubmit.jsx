@@ -127,7 +127,10 @@ export default function HoldToSubmit({
       onPointerDown={onPointerDown}
       onPointerUp={endPointer}
       onPointerCancel={endPointer}
-      onPointerLeave={endPointer}
+      onPointerLeave={(event) => {
+        if (event.currentTarget.hasPointerCapture?.(event.pointerId)) return;
+        endPointer(event);
+      }}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
       onBlur={cancel}
