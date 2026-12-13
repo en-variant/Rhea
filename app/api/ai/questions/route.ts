@@ -8,6 +8,8 @@ import { AiClassifyRequestSchema, AiClassifyResultSchema, AiRequestSchema } from
 import { aiConfigured, chatJson } from '@/lib/ai/client';
 import { generateAiQuestions } from '@/lib/ai/pipeline';
 import { createOfflineAiQuestions } from '@/lib/ai/fallback';
+import { stripCodeFences } from '@/lib/ai/validate';
+import { BUSINESS_TYPE_IDS, MOOD_IDS } from '@/lib/studio/understand';
 
 const WINDOW_MS = 60_000;
 const MAX_CALLS = 5;
@@ -116,7 +118,7 @@ export async function POST(request: NextRequest) {
       const classifyParsed = AiClassifyRequestSchema.safeParse(body);
       if (!classifyParsed.success) {
         refund(ip);
-        return failedResponse();
+        return failureResponse(400, 'The classification request was invalid.', 'invalid_request');
       }
       if (!aiConfigured()) {
         refund(ip);
@@ -214,4 +216,8 @@ function failureResponse(status: number, message: string, reason: string) {
     meta: { model: null, ms: 0, critic: 'skipped' },
     message,
   }, { status, headers: { 'Cache-Control': 'no-store' } });
+}
+
+function isDebugAllowed(): boolean {
+  return process.env.AI_DEBUG?.trim().toLowerCase() === 'true';
 }

@@ -53,8 +53,8 @@ export async function generateAiQuestions(input: {
     meta: { model, ms: Date.now() - startedAt, critic: 'skipped' },
     debug,
   });
-  if (!supportedLanguage(input.request)) return empty('unsupported_language');
-  if (!aiConfigured()) return empty('disabled');
+  if (!supportedLanguage(input.request)) return empty('unsupported_language', 'unsupported_language');
+  if (!aiConfigured()) return empty('disabled', 'disabled');
 
   const user = questionUserPrompt(input);
   let questions: AiQuestion[] = [];
@@ -120,7 +120,7 @@ export async function generateAiQuestions(input: {
             ? `provider_http_${error.statusCode}`
             : 'provider_http_500';
       const reason = error instanceof AiClientError ? error.code : 'provider_error';
-      return { ...empty('failed'), dropped: [{ index: -1, stage: 'generate', reason: error instanceof Error ? `${reason}: ${error.message}` : reason }] };
+      return { ...empty('failed', stageReason), dropped: [{ index: -1, stage: 'generate', reason: error instanceof Error ? `${reason}: ${error.message}` : reason }] };
     }
   }
 
@@ -131,18 +131,6 @@ export async function generateAiQuestions(input: {
       dropped.length ? dropped : [{ index: -1, stage: 'validate', reason: 'fewer_than_three_valid_questions' }],
     );
   }
-5 conflicting files
-route.ts
-app/api/ai/questions/route.ts
-AppHeader.tsx
-components/AppHeader.tsx
-StepBrief.tsx
-components/steps/StepBrief.tsx
-StepReview.tsx
-components/steps/StepReview.tsx
-pipeline.ts
-lib/ai/pipeline.ts
-components/steps/StepReview.tsx
 
   let critic: 'passed' | 'skipped' = 'skipped';
   try {

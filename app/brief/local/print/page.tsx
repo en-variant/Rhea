@@ -46,7 +46,7 @@ export default function LocalBriefPrintPage() {
         editedBriefValues,
         design: (designDoc as unknown as Record<string, unknown>) ?? null,
       },
-      createdAt: new Date().toISOString(),
+      createdAt: designDoc?.savedAt ?? '1970-01-01T00:00:00.000Z',
     };
   }, [analysis, text, projectType, answers, editedBriefValues, designDoc]);
 

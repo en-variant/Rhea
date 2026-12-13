@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
   CheckCircle2,
+  Puzzle,
   Sparkles,
   TriangleAlert,
 } from 'lucide-react';
@@ -120,8 +121,8 @@ export function StepBrief() {
   }
 
   async function handleCopyLink(): Promise<boolean> {
-    const encoded = encodeShareState({
-      v: 3,
+    const basePayload = {
+      v: 3 as const,
       projectType,
       text,
       answers: answers.filter((answer) => answer.origin !== 'ai'),
@@ -132,13 +133,11 @@ export function StepBrief() {
     };
 
     let encoded = encodeShareState(
-      designDoc ? { ...basePayload, design: designDoc } : basePayload,
+      designDoc ? { ...basePayload, v: 4 as const, design: designDoc } : basePayload,
     );
-    let omittedDesign = false;
 
     if (encoded.length > 6000 && designDoc) {
       encoded = encodeShareState(basePayload);
-      omittedDesign = true;
     }
 
     if (encoded.length > 6000) {

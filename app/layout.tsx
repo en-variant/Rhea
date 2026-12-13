@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Suspense } from 'react';
 import { Caveat, DM_Sans, Fraunces, JetBrains_Mono, Kalam } from 'next/font/google';
 import { AuthProvider } from '@/components/auth/AuthProvider';
 import { InteractiveEffects } from '@/components/InteractiveEffects';
@@ -85,10 +86,12 @@ export default function RootLayout({
     >
       <body className="paper-grain min-h-full flex flex-col text-forestDeep font-sans selection:bg-coral/25 selection:text-forestDeep">
         <AuthProvider>
-          <TransitionProvider>
-            <div className="relative flex flex-1 flex-col">{children}</div>
-            <InteractiveEffects />
-          </TransitionProvider>
+          <Suspense fallback={null}>
+            <TransitionProvider>
+              <div className="relative flex flex-1 flex-col">{children}</div>
+              <InteractiveEffects />
+            </TransitionProvider>
+          </Suspense>
         </AuthProvider>
       </body>
     </html>
