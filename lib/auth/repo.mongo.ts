@@ -166,6 +166,7 @@ class MongoAuthRepo implements AuthRepo {
     if (patch.hourlyRate === null) unsetFields.hourlyRate = '';
     else if (patch.hourlyRate !== undefined) setFields.hourlyRate = patch.hourlyRate;
 
+    if (patch.freelancerProfile !== undefined) setFields.freelancerProfile = patch.freelancerProfile;
     const updateDoc: Record<string, unknown> = { $set: setFields };
     if (Object.keys(unsetFields).length > 0) {
       updateDoc.$unset = unsetFields;

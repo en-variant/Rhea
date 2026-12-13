@@ -993,5 +993,48 @@
         "Refine direction as agreed"
       ]
     }
+  ],
+  "userAccounts|No, visitors just browse": [
+    {
+      "label": "Visitor journey",
+      "graphic": "flow",
+      "heading": "Browse without an account",
+      "items": [
+        "Open website",
+        "Explore public pages",
+        "Contact the business"
+      ]
+    },
+    {
+      "label": "Scope",
+      "graphic": "document",
+      "heading": "Public access",
+      "items": [
+        "No sign-up or login",
+        "No password reset or account dashboard"
+      ]
+    }
+  ],
+  "userAccounts|Yes, visitors create accounts": [
+    {
+      "label": "Visitor journey",
+      "graphic": "flow",
+      "heading": "Sign up and return",
+      "items": [
+        "Create account",
+        "Sign in",
+        "Access account area"
+      ]
+    },
+    {
+      "label": "Scope",
+      "graphic": "document",
+      "heading": "Account features",
+      "items": [
+        "Sign-up and login",
+        "Password reset",
+        "Session handling and protected pages"
+      ]
+    }
   ]
 }

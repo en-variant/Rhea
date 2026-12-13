@@ -42,9 +42,9 @@ export function ReadOnlyStudio({ doc, answers }: ReadOnlyStudioProps) {
 
   useEffect(() => {
     if (rootRef.current) {
-      applyTokensToElement(rootRef.current, doc.tokens);
+      applyTokensToElement(rootRef.current, doc.tokens, doc.colorSystem);
     }
-  }, [doc.tokens]);
+  }, [doc.tokens, doc.colorSystem, activePageId]);
 
   const activePage = useMemo(
     () => doc.pages.find((p) => p.id === activePageId) ?? doc.pages[0],

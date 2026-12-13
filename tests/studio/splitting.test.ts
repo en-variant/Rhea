@@ -30,7 +30,8 @@ describe('Studio code splitting', () => {
     expect(homeSrc).not.toContain('components/studio');
     expect(homeSrc).not.toContain('lib/studio');
     expect(decideSrc).not.toContain('components/studio');
-    expect(decideSrc).not.toContain('lib/studio');
+    // Lazy imports are permitted; static imports would pull Studio into the entry bundle.
+    expect(decideSrc).not.toMatch(/(?:import|export)\s+[^;]*?\sfrom\s*['"][^'"]*lib\/studio\//);
     expect(decideSrc).not.toContain('Customise through puzzle');
   });
 

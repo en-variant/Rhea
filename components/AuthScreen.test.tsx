@@ -93,6 +93,16 @@ describe('AuthScreen workspace availability', () => {
     expect(await screen.findByRole('button', { name: 'Create account' })).toBeInTheDocument();
   });
 
+  it('starts a freelancer guest session when the freelancer role is selected', async () => {
+    const freelancer = { ...user, role: 'freelancer' as const, guest: true };
+    vi.mocked(continueAsGuest).mockResolvedValue(freelancer);
+    const onSuccess = vi.fn();
+    render(<AuthScreen onSuccess={onSuccess} role="freelancer" />);
+    fireEvent.click(screen.getByRole('button', { name: /Continue as guest/ }));
+    await waitFor(() => expect(continueAsGuest).toHaveBeenCalledExactlyOnceWith('freelancer'));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledExactlyOnceWith(freelancer));
+  });
+
   it('keeps auth controls enabled without the unavailable banner when accounts are down', async () => {
     vi.mocked(loginWithCredentials).mockRejectedValue(
       new Error('Accounts are unavailable right now. You can continue as a guest.'),
@@ -132,6 +142,24 @@ describe('AuthScreen workspace availability', () => {
       'Please complete the required fields: email address, password.',
     );
     expect(loginWithCredentials).not.toHaveBeenCalled();
+  });
+
+  it('explains password length before submit and rejects short or mismatched passwords specifically', async () => {
+    render(<AuthScreen onSuccess={() => undefined} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Create account' }));
+    fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Rhea User' } });
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: user.email } });
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(/Use 10–64 characters/);
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'short123' } });
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'short123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'workspace terms of use' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Rhea Notebook Terms of Use' })).getByRole('button', { name: 'I Agree' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Password must be at least 10 characters.');
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'StrongPass1!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Passwords do not match.');
+    expect(registerAccount).not.toHaveBeenCalled();
   });
 
   it('validates required registration fields inline before calling the real handler', async () => {
@@ -218,5 +246,33 @@ describe('sign-in acknowledgement', () => {
       acceptedTerms: true,
     }));
     expect(onSuccess).toHaveBeenCalledExactlyOnceWith(user);
+  });
+
+  it('freelancer: preserves registration confirmation and terms before creating an account', async () => {
+    vi.mocked(registerAccount).mockResolvedValue({ ...user, role: "freelancer" });
+    const onSuccess = vi.fn();
+    render(<AuthScreen onSuccess={onSuccess} role="freelancer" />);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Create account' }));
+    fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Rhea User' } });
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: user.email } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'StrongPass1!' } });
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'StrongPass1!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'workspace terms of use' }));
+    const termsDialog = await screen.findByRole('dialog', { name: 'Rhea Notebook Terms of Use' });
+    expect(termsDialog).toHaveTextContent('Your content');
+    fireEvent.click(within(termsDialog).getByRole('button', { name: 'I Agree' }));
+    expect(screen.getByRole('checkbox')).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+    await waitFor(() => expect(registerAccount).toHaveBeenCalledExactlyOnceWith({
+      name: 'Rhea User',
+      email: user.email,
+      password: 'StrongPass1!',
+      confirmPassword: 'StrongPass1!',
+      role: 'freelancer',
+      acceptedTerms: true,
+    }));
+    expect(onSuccess).toHaveBeenCalledExactlyOnceWith({ ...user, role: "freelancer" });
   });
 });

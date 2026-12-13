@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Db } from 'mongodb';
+import type { AttachmentMeta, AttachmentData } from './attachments';
 import { getMongoClient } from '@/lib/auth/repo.mongo';
 import type {
   ConversationRecord,
@@ -76,6 +77,7 @@ async function getChatDb(): Promise<Db | null> {
       db.collection('conversations').createIndex({ clientUserId: 1, updatedAt: -1 }),
       db.collection('conversations').createIndex({ freelancerUserId: 1, updatedAt: -1 }),
       db.collection('messages').createIndex({ conversationId: 1, createdAt: 1 }),
+      db.collection('messages').createIndex({ id: 1 }, { unique: true }),
       db.collection('reports').createIndex({ conversationId: 1 }),
       db
         .collection('scheduledReplies')
@@ -246,6 +248,11 @@ export async function createConversationRequest(input: {
     createdAt: now,
   });
   return { ok: true, conversation: conv };
+}
+
+export function isMemorySnapshotParticipant(snapshotId: string, userId: string): boolean {
+  return Array.from(getMem().conversations.values()).some(c =>
+    c.snapshotId === snapshotId && (c.clientUserId === userId || c.freelancerUserId === userId));
 }
 
 export async function listConversationsForUser(
@@ -497,10 +504,11 @@ export async function listMessagesForParticipant(
   } else {
     all = await db
       .collection<MessageRecord>('messages')
-      .find({ conversationId }, { projection: { _id: 0 } })
-      .sort({ createdAt: 1 })
+      .find({ conversationId }, { projection: { _id: 0, attachmentData: 0 } })
+      .sort({ createdAt: -1, id: -1 })
       .limit(200)
       .toArray();
+    all.reverse();
     const field =
       found.conversation.clientUserId === userId
         ? { clientUnread: 0 }
@@ -515,13 +523,14 @@ export async function listMessagesForParticipant(
     const idx = all.findIndex((m) => m.id === afterId);
     if (idx >= 0) result = all.slice(idx + 1);
   }
-  return { ok: true, conversation: found.conversation, messages: result };
+  return { ok: true, conversation: found.conversation, messages: result.map(({attachmentData: _data, ...message}) => message) };
 }
 
 export async function sendMessageInConversation(
   conversationId: string,
   senderUserId: string,
   body: string,
+  attachment?: { meta: AttachmentMeta; data: AttachmentData },
 ): Promise<
   | { ok: true; message: MessageRecord }
   | { ok: false; status: number; error: string; retryAfterSeconds?: number }
@@ -538,6 +547,15 @@ export async function sendMessageInConversation(
     };
   }
 
+  if (attachment && (conv.status !== 'accepted' || (attachment.meta.kind !== 'file' && conv.freelancerUserId !== senderUserId))) {
+    return { ok:false,status:403,error:'Accept the request first. Only its freelancer can send a proposal.' };
+  }
+  const db = await getChatDb();
+  const attachmentId = attachment ? 'msg_' + createHash('sha256').update(JSON.stringify([conversationId,senderUserId,attachment])).digest('hex').slice(0,32) : null;
+  if (attachmentId) {
+    const previous = db ? await db.collection<MessageRecord>('messages').findOne({id:attachmentId},{projection:{_id:0,attachmentData:0}}) : getMem().messages.find(m=>m.id===attachmentId);
+    if (previous) { const {attachmentData: _data,...message} = previous; return {ok:true,message}; }
+  }
   const rate = checkChatRateLimit(senderUserId);
   if (!rate.allowed) {
     return {
@@ -550,16 +568,16 @@ export async function sendMessageInConversation(
 
   const now = new Date().toISOString();
   const msg: MessageRecord = {
-    id: `msg_${randomUUID().slice(0, 12)}`,
+    id: attachmentId ?? `msg_${randomUUID().slice(0, 12)}`,
     conversationId,
     senderUserId,
-    kind: 'text',
+    kind: attachment ? (attachment.meta.kind === 'file' ? 'attachment' : 'proposal') : 'text',
     body,
+    ...(attachment ? {attachment:attachment.meta, attachmentData:attachment.data} : {}),
     createdAt: now,
   };
 
   const isClient = conv.clientUserId === senderUserId;
-  const db = await getChatDb();
   if (!db) {
     getMem().messages.push(msg);
     getMem().conversations.set(conversationId, {
@@ -569,7 +587,11 @@ export async function sendMessageInConversation(
       updatedAt: now,
     });
   } else {
-    await db.collection<MessageRecord>('messages').insertOne(msg);
+    if (attachmentId) {
+      // Atomic deduplication on retries (the proposal remains immutable).
+      const result = await db.collection<MessageRecord>('messages').updateOne({id:attachmentId},{$setOnInsert:msg},{upsert:true});
+      if (!result.upsertedCount) { const {attachmentData: _data,...message} = msg; return {ok:true,message}; }
+    } else await db.collection<MessageRecord>('messages').insertOne(msg);
     await db.collection<ConversationRecord>('conversations').updateOne(
       { id: conversationId },
       {
@@ -579,5 +601,16 @@ export async function sendMessageInConversation(
     );
   }
 
-  return { ok: true, message: msg };
+  const {attachmentData: _data,...message} = msg;
+  return { ok: true, message };
+}
+
+export async function getMessageAttachment(conversationId: string, userId: string, messageId: string) {
+  const found = await getConversationForParticipant(conversationId,userId);
+  if (!found.ok) return found;
+  const db = await getChatDb();
+  const message = db ? await db.collection<MessageRecord>('messages').findOne({conversationId,id:messageId},{projection:{_id:0}})
+    : getMem().messages.find(m=>m.conversationId===conversationId && m.id===messageId);
+  if (!message?.attachment || !message.attachmentData) return {ok:false as const,status:404,error:'Attachment not found.'};
+  return {ok:true as const,attachment:message.attachment,data:message.attachmentData,createdAt:message.createdAt,snapshotId:found.conversation.snapshotId};
 }

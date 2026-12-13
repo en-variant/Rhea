@@ -336,6 +336,26 @@ export function analyze(text: string, projectType: ProjectType, options: Analyze
       }
     }
 
+    // Preserve explicit monetary ranges, rather than taking the first amount.
+    const range = topic.id === 'budget' ? /(?:[£$€₹]|\b(?:INR|USD|EUR|Rs\.?))\s*\d+(?:,\d{3})*(?:\.\d+)?\s*(?:to|[–—-])\s*(?:[£$€₹]|(?:INR|USD|EUR|Rs\.?)\s*)?\s*\d+(?:,\d{3})*(?:\.\d+)?(?:\s*(?:rupees|dollars))?/i.exec(safeText) : null;
+    if (range) {
+      const quote = quoteFromSpan(safeText, range.index, range.index + range[0].length);
+      items.push({id: topic.id + '-' + quote.start, topicId: topic.id, topic: topic.topic, label: 'confirmed', quote, value: quote.text, reason: 'The client stated a budget range.', priority: topic.priority, blocksWork});
+      continue;
+    }
+
+    // A feature mentioned as optional, undecided or merely a possibility is
+    // not a confirmed requirement. Preserve the entire supporting sentence.
+    const tentative = sentences.find(sentence =>
+      findFirstMatch(sentence.text, [...topic.patterns, ...topic.negations]) &&
+      /\b(?:not (?:yet )?(?:decided|sure)|undecided|might|maybe|possibly|whether|haven['’]t decided|may want|still deciding)\b/i.test(sentence.text)
+    );
+    if (tentative && topic.id !== 'budget') {
+      const quote = quoteFromSpan(safeText, tentative.start, tentative.end);
+      items.push({id: topic.id + '-' + quote.start, topicId: topic.id, topic: topic.topic, label: 'unclear', quote, reason: 'The client mentioned this but has not made a final decision.', priority: topic.priority, blocksWork});
+      continue;
+    }
+
     // 1. Negation match -> confirmed ("You said you do not want this.")
     const negationQuote = findFirstMatch(safeText, topic.negations);
     if (negationQuote) {
@@ -356,7 +376,25 @@ export function analyze(text: string, projectType: ProjectType, options: Analyze
     const vagueMatch = findVagueMatchForTopic(safeText, topic.id, projectType);
 
     // 3. Pattern match -> confirmed (unless a vague term for the same topic is present)
-    const patternQuote = findFirstMatch(safeText, topic.patterns);
+    let patternQuote = findFirstMatch(safeText, topic.patterns);
+    if (!patternQuote && projectType === 'website') {
+      const explicit = topic.id === 'contact_form' ? ['\\b(?:a |the )?reservation form\\b'] :
+        topic.id === 'integrations' ? ['\\b(?:address|location) and (?:a |the )?map\\b'] :
+        topic.id === 'mobile_responsive' ? ['\\bresponsive layout\\b'] : [];
+      // Only affirmative feature evidence; a new phrase must not bypass an
+      // explicit exclusion, a conditional request or a hypothetical.
+      const candidate = findFirstMatch(safeText, explicit);
+      const sentence = candidate && findSentenceForOffset(sentences, candidate.start);
+      if (candidate && sentence && !/\b(?:no|not|without|might|maybe|possibly|whether|if|may|could|consider|optional)\b/i.test(sentence.text)) patternQuote = candidate;
+    }
+    if (projectType === 'website' && topic.id === 'menu' && patternQuote && /^(?:(?:a|the) )?menu$/i.test(patternQuote.text.trim())) {
+      // A restaurant menu is content; it does not specify the navigation.
+      const following = safeText.slice(patternQuote.end, patternQuote.end + 35);
+      const preceding = safeText.slice(Math.max(0, patternQuote.start - 25), patternQuote.start);
+      if (/^\s+(?:page|text|items?|organis|organiz)/i.test(following) || /\b(?:our|café|cafe|restaurant|browse)\s*$/i.test(preceding)) {
+        patternQuote = findFirstMatch(safeText, ['\\b(?:navigation(?: bar)?|navbar|header links|navigation menu|nav menu)\\b']);
+      }
+    }
 
     const quantityMatch = findQuantityTopicMatch(safeText, topic.id);
 
@@ -372,6 +410,21 @@ export function analyze(text: string, projectType: ProjectType, options: Analyze
         priority: topic.priority,
         blocksWork,
       });
+      continue;
+    }
+
+    // Capture explicit page names and existing assets without pretending that
+    // the total page count or the delivery responsibility has been agreed.
+    const partial = projectType === 'website' && topic.id === 'pages'
+      ? /(?:^|\n)[ \t]*(?:a |the )?(?:home\s?page|menu page|contact page)\b[^\n.?!]*(?:[.!?]?\n[ \t]*(?:a |the )?(?:home\s?page|menu page|contact page)\b[^\n.?!]*)*/im.exec(safeText)
+      : projectType === 'website' && topic.id === 'media_provider'
+      ? /\b(?:we|I) (?:already )?have (?:a |our |my )?(?:logo|photographs?|photos?|images?)\b(?: and (?:photographs?|photos?|images?|(?:a )?logo)\b)?/i.exec(safeText)
+      : null;
+    if (partial && !patternQuote) {
+      const original = partial[0].trim();
+      const start = partial.index + partial[0].indexOf(original);
+      const quote = quoteFromSpan(safeText, start, start + original.length);
+      items.push({id: topic.id + '-' + start, topicId: topic.id, topic: topic.topic, label: 'unclear', quote, reason: topic.id === 'pages' ? 'Named pages are requested, but the final page count needs confirmation.' : 'The client owns assets; confirm delivery and any additional assets needed.', priority: topic.priority, blocksWork});
       continue;
     }
 

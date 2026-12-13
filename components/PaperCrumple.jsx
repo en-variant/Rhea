@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import './PaperCrumple.css';
 const PATH_CACHE = new Map();
@@ -296,6 +296,7 @@ const PaperCrumple = ({
     onStateChange,
     onError
   });
+  useLayoutEffect(() => {
   options.current = {
     releaseBehavior,
     crumpleAmount,
@@ -310,12 +311,16 @@ const PaperCrumple = ({
     onStateChange,
     onError
   };
+  }, [releaseBehavior, crumpleAmount, crumpleDuration, releaseDuration, creaseStrength, draggable, dragRotation, dragRadius, returnToOrigin, disabled, onStateChange, onError]);
   useEffect(() => {
     const root = rootRef.current,
       canvas = canvasRef.current,
       hit = hitRef.current;
     if (!root || !canvas || !hit) return;
-    setStatus('loading');
+    // Renderer lifecycle is external to React; publish its status asynchronously.
+    let statusActive = true;
+    const publishStatus = (next) => queueMicrotask(() => { if (statusActive) setStatus(next); });
+    publishStatus('loading');
     hit.disabled = true;
     hit.dataset.held = 'false';
     hit.setAttribute('aria-pressed', 'false');
@@ -333,9 +338,9 @@ const PaperCrumple = ({
     try {
       renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
     } catch (error) {
-      setStatus('error');
+      publishStatus('error');
       options.current.onError?.(error instanceof Error ? error : new Error('WebGL is unavailable.'));
-      return;
+      return () => { statusActive = false; };
     }
     const paperWidth = Math.max(1, finite(width, 320));
     const paperHeight = Math.max(1, finite(height, 400));
@@ -1030,10 +1035,11 @@ const PaperCrumple = ({
           options.current.onError?.(error);
         });
     } else {
-      setStatus('error');
+      publishStatus('error');
       options.current.onError?.(new Error('PaperCrumple requires an image src.'));
     }
     return () => {
+      statusActive = false;
       disposed = true;
       cancelAnimationFrame(frame);
       if (pointerId !== null && hit.hasPointerCapture(pointerId)) hit.releasePointerCapture(pointerId);

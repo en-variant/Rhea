@@ -1,5 +1,6 @@
 'use client';
 
+import { designScopeWarnings } from '@/lib/studio/scope-warnings';
 import type { Answer } from '@/lib/schemas';
 import { BLOCK_CATALOG_MAP } from '@/lib/studio/blocks';
 import { compareDesignToAnswers } from '@/lib/studio/compare';
@@ -10,6 +11,8 @@ import type { DesignDoc } from '@/lib/studio/schema';
 interface VisualDirectionSectionProps {
   doc: DesignDoc;
   answers: Answer[];
+  requestText?: string;
+  briefEdits?: Record<string,string>;
 }
 
 const TOUCHED_LABELS: Record<keyof DesignDoc['touched'], string> = {
@@ -24,8 +27,9 @@ const TOUCHED_LABELS: Record<keyof DesignDoc['touched'], string> = {
 
 export function VisualDirectionSection({
   doc,
-  answers,
+  answers, requestText, briefEdits,
 }: VisualDirectionSectionProps) {
+  const warnings = requestText === undefined ? [] : designScopeWarnings(doc, requestText, answers, briefEdits);
   const { tokens } = doc;
   const scale = deriveTypeScale(tokens.typography);
   const headingLabel = FONT_MAP[tokens.typography.headingFont].label;
@@ -58,6 +62,10 @@ export function VisualDirectionSection({
         Design reference made by the client. Your freelancer builds the final site.
       </p>
 
+      {warnings.length > 0 && <div className="mt-3 rounded-lg bg-gold/15 border border-gold/40 p-3 text-sm">
+        <p className="font-semibold">Prototype differences — not agreed scope</p>
+        <ul className="mt-1 list-disc pl-5">{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
+      </div>}
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <div>
           <h3 className="font-mono text-[11px] uppercase text-forestDeep/70">

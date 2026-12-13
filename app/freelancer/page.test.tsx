@@ -11,11 +11,11 @@ vi.mock("next/navigation", () => ({
 import FreelancerPage from "./page";
 
 describe("FreelancerPage", () => {
-  it("returns to the original in-page Freelancer notice", () => {
+  it("opens the authenticated workspace", () => {
     FreelancerPage();
 
     expect(redirectMock).toHaveBeenCalledWith(
-      "/choose?freelancer=launching-soon",
+      "/workspace",
     );
   });
 });

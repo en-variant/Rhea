@@ -80,7 +80,7 @@ function renderBrief() {
 }
 
 describe('Brief feedback', () => {
-  it('shows only the three retained action buttons in a uniform toolbar', () => {
+  it('shows the five handoff actions without obsolete question formats', () => {
     renderBrief();
 
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
@@ -90,10 +90,11 @@ describe('Brief feedback', () => {
     expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'List' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Copy questions' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Download .json' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download .json' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download .docx' })).toBeInTheDocument();
     expect(screen.queryByText(/Copy open questions:/)).not.toBeInTheDocument();
 
-    for (const name of ['Copy link', 'Copy brief', 'Download .md']) {
+    for (const name of ['Copy link', 'Copy brief', 'Download .md', 'Download .docx', 'Download .json']) {
       const button = screen.getByRole('button', { name });
       expect(button).toHaveClass('h-10', 'shrink-0', 'whitespace-nowrap', 'rounded-xl');
       expect(button).toHaveClass('focus-visible:ring-2');
@@ -125,7 +126,7 @@ describe('Brief feedback', () => {
     await waitFor(() => expect(button.querySelector('.lucide-check')).toBeInTheDocument());
     expect(button).toHaveAccessibleName('Link copied!');
     expect(await screen.findByText('Ready to paste')).toBeInTheDocument();
-    expect(await screen.findByText('Share link copied to clipboard.')).toBeInTheDocument();
+    expect(await screen.findByText('Share link copied—this URL contains the request text.')).toBeInTheDocument();
   });
 
   it('shows a warning rather than a success check when copying fails', async () => {

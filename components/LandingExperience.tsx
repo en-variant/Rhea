@@ -3,11 +3,9 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent,
-  type RefObject,
 } from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
 import { Logo } from '@/components/Logo';
@@ -58,9 +56,6 @@ export function LandingExperience({
 }: LandingExperienceProps) {
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const authModalRef = useRef<AuthModalHandle>(null);
-  const [freelancerNoticeOpen, setFreelancerNoticeOpen] = useState(false);
-  const freelancerTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const continueToClientRef = useRef(false);
   const introScrollTargetRef = useRef<string | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const reducedMotion = prefersReducedMotion ?? false;
@@ -73,19 +68,13 @@ export function LandingExperience({
     restDelta: 0.001,
   });
 
-  useLayoutEffect(() => {
-    if (freelancerNoticeOpen || !continueToClientRef.current) return;
-    continueToClientRef.current = false;
-    authModalRef.current?.open(freelancerTriggerRef.current);
-  }, [freelancerNoticeOpen]);
-
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('freelancer') !== 'launching-soon') return;
 
     const frame = window.requestAnimationFrame(() => {
       setSelectedRole('freelancer');
-      setFreelancerNoticeOpen(true);
+      authModalRef.current?.open(null, "freelancer");
       window.history.replaceState(window.history.state, '', '/choose');
     });
 
@@ -172,7 +161,7 @@ export function LandingExperience({
       window.history.replaceState(window.history.state, '', '#how-it-works');
       window.dispatchEvent(new Event('rhea:skip-role-reveal'));
       document
-        .getElementById('how-it-works')
+        .getElementById('receipt-story')
         ?.dispatchEvent(new Event('rhea:rts-skip-navigation'));
 
       const start = window.scrollY;
@@ -291,25 +280,13 @@ export function LandingExperience({
   }, [reducedMotion]);
 
   function chooseRole(role: Role, trigger: HTMLButtonElement) {
-    if (role === 'freelancer') {
-      freelancerTriggerRef.current = trigger;
-      setSelectedRole('freelancer');
-      setFreelancerNoticeOpen(true);
-      return;
-    }
-
-    setSelectedRole('client');
-    authModalRef.current?.open(trigger);
+    setSelectedRole(role);
+    authModalRef.current?.open(trigger, role);
   }
 
   function openSignIn(trigger: HTMLButtonElement) {
-    authModalRef.current?.open(trigger);
-  }
-
-  function continueToClient() {
-    continueToClientRef.current = true;
     setSelectedRole('client');
-    setFreelancerNoticeOpen(false);
+    authModalRef.current?.open(trigger, 'client');
   }
 
   const roleContent = selectedRole ? ROLE_QUESTIONS[selectedRole] : null;
@@ -581,150 +558,6 @@ export function LandingExperience({
 
     </main>
     <AuthModal ref={authModalRef} onSuccess={onSuccess} entering={entering} />
-    {freelancerNoticeOpen && (
-      <FreelancerNotice
-        triggerRef={freelancerTriggerRef}
-        onClose={() => setFreelancerNoticeOpen(false)}
-        onContinueAsClient={continueToClient}
-        reducedMotion={reducedMotion}
-      />
-    )}
     </>
-  );
-}
-
-function FreelancerNotice({
-  triggerRef,
-  onClose,
-  onContinueAsClient,
-  reducedMotion,
-}: {
-  triggerRef: RefObject<HTMLButtonElement | null>;
-  onClose: () => void;
-  onContinueAsClient: () => void;
-  reducedMotion: boolean;
-}) {
-  type Phase = 'opening' | 'open' | 'closing';
-  type CloseAction = 'close' | 'continue';
-
-  const [phase, setPhase] = useState<Phase>('opening');
-  const phaseRef = useRef<Phase>('opening');
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const restoreFocusRef = useRef(true);
-  const closeActionRef = useRef<CloseAction>('close');
-  const transition = reducedMotion
-    ? { duration: 0 }
-    : { type: 'tween' as const, duration: 0.34, ease: 'easeOut' as const };
-
-  function beginClose(action: CloseAction) {
-    if (phaseRef.current === 'closing') return;
-    closeActionRef.current = action;
-    phaseRef.current = 'closing';
-    setPhase('closing');
-  }
-
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    const trigger = triggerRef.current;
-    if (!dialog) return;
-
-    if (!dialog.open) dialog.showModal();
-    closeButtonRef.current?.focus();
-
-    return () => {
-      if (dialog.open) dialog.close();
-      if (restoreFocusRef.current && trigger?.isConnected) {
-        trigger.focus({ preventScroll: true });
-      }
-    };
-  }, [triggerRef]);
-
-  return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby="freelancer-notice-title"
-      className="landing-dialog z-50 inset-0 m-auto h-fit max-h-[92dvh] w-[calc(100%-1rem)] max-w-xl overflow-hidden rounded-3xl border-0 bg-transparent p-0 text-forestDeep"
-      onCancel={(event) => {
-        event.preventDefault();
-        beginClose('close');
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          beginClose('close');
-        }
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) beginClose('close');
-      }}
-    >
-      <motion.div
-        initial="closed"
-        animate={phase === 'closing' ? 'closed' : 'open'}
-        variants={{
-          open: { opacity: 1, scale: 1, y: 0, rotateX: 0 },
-          closed: { opacity: 0, scale: 0.88, y: 18, rotateX: -8 },
-        }}
-        transition={transition}
-        onAnimationComplete={(definition) => {
-          if (definition === 'open' && phaseRef.current === 'opening') {
-            phaseRef.current = 'open';
-            setPhase('open');
-          } else if (definition === 'closed' && phaseRef.current === 'closing') {
-            phaseRef.current = 'open';
-            if (closeActionRef.current === 'continue') {
-              restoreFocusRef.current = false;
-              onContinueAsClient();
-            } else {
-              onClose();
-            }
-          }
-        }}
-        style={{
-          transformPerspective: 1200,
-          transformOrigin: '50% 18%',
-          willChange: 'transform, opacity',
-          pointerEvents: phase === 'closing' ? 'none' : 'auto',
-        }}
-        className="landing-dialog__window relative flex max-h-[92dvh] flex-col overflow-hidden rounded-3xl bg-cream shadow-2xl"
-      >
-        <div className="landing-dialog__chrome z-20 flex shrink-0 items-center justify-between gap-4 border-b border-forest/15 bg-cream/95 px-5 py-3">
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/70">
-            Rhea / Freelancer workspace
-          </span>
-          <button
-            ref={closeButtonRef}
-            type="button"
-            aria-label="Close freelancer notice"
-            onClick={() => beginClose('close')}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-forest/20 bg-cream text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-          >
-            <span aria-hidden="true">×</span>
-          </button>
-        </div>
-        <div className="flex flex-col items-center gap-3 px-5 py-8 text-center sm:px-8">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-coralInk">
-            Freelancer workspace
-          </p>
-          <h2
-            id="freelancer-notice-title"
-            className="max-w-md font-display text-2xl font-semibold leading-tight text-forestDeep sm:text-3xl"
-          >
-            Freelancer workspace is launching soon
-          </h2>
-          <p className="max-w-lg text-sm leading-relaxed text-forestDeep/75">
-            The freelancer experience is on its way. Continue as a client to explore the workspace.
-          </p>
-          <button
-            type="button"
-            onClick={() => beginClose('continue')}
-            className="mt-2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-cream transition-colors hover:bg-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-          >
-            Continue as client
-          </button>
-        </div>
-      </motion.div>
-    </dialog>
   );
 }

@@ -66,9 +66,20 @@ export function decodeShareState(encoded: string): DecodedShareState {
   if (!encoded || encoded.length > 6000) {
     throw new Error('This share link is too long or incomplete.');
   }
+  return decodeBriefArchive(encoded);
+}
+
+export const MAX_BRIEF_ARCHIVE_LENGTH = 120_000;
+
+export function decodeBriefArchive(encoded: string): DecodedShareState {
+  if (!encoded || encoded.length > MAX_BRIEF_ARCHIVE_LENGTH) throw new Error('Brief archive is too large or incomplete.');
   const decoded = decompressFromEncodedURIComponent(encoded);
-  if (!decoded) throw new Error('This share link could not be read.');
-  const parsed = shareSchema.parse(JSON.parse(decoded));
+  if (!decoded || decoded.length > 500_000) throw new Error('Brief archive could not be read.');
+  return parseBriefSnapshot(JSON.parse(decoded));
+}
+
+export function parseBriefSnapshot(value: unknown): DecodedShareState {
+  const parsed = shareSchema.parse(value);
   if (parsed.v === 1) return { ...parsed, v: 3, aiAnswers: [], decisionLog: [] };
   if (parsed.v === 2) {
     return {

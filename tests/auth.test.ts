@@ -5,6 +5,7 @@ import { POST as registerPost } from '@/app/api/auth/register/route';
 import { POST as loginPost } from '@/app/api/auth/login/route';
 import { POST as refreshPost } from '@/app/api/auth/refresh/route';
 import { POST as guestPost } from '@/app/api/auth/guest/route';
+import { GET as publicProfileGet } from '@/app/api/freelancers/[id]/route';
 import { PATCH as profilePatch } from '@/app/api/auth/profile/route';
 import { GET as briefsGet, POST as briefsPost } from '@/app/api/briefs/route';
 import { getAccessCookieName, getRefreshCookieName } from '@/lib/auth/cookies';
@@ -301,5 +302,72 @@ describe('Auth routes & security invariants', () => {
     );
     expect(guestRes.status).toBe(200);
     vi.unstubAllEnvs();
+  });
+});
+
+describe('professional freelancer profile', () => {
+  const profile = { headline: 'Frontend developer', bio: 'I build websites.', skills: ['React', 'react', 'Next.js'], experienceYears: 3, availability: 'available', portfolioUrl: 'https://example.com/portfolio' };
+  async function profileRequest(role: 'client' | 'freelancer', patch: unknown) {
+    const account = await repo.createUser({email: role + '@example.com', name:'Example User', passwordHash:'unused', role});
+    const token = await signAccessToken({sub: account._id, role});
+    const response = await profilePatch(jsonRequest('http://localhost:3000/api/auth/profile','PATCH',patch,{Cookie: `${getAccessCookieName()}=${token}`}));
+    return {account,response};
+  }
+  it('persists freelancer settings and returns safe profile fields', async () => {
+    const {account,response}=await profileRequest('freelancer',{freelancerProfile:profile, hourlyRate:{amount:800,currency:'INR'}});
+    expect(response.status).toBe(200);
+    const body=await response.json();
+    expect(body.user.freelancerProfile).toMatchObject({...profile, skills:['react','Next.js']});
+    expect(body.user.hourlyRate).toEqual({amount:800,currency:'INR'});
+    expect(body.user.passwordHash).toBeUndefined();
+    expect((await repo.findUserById(account._id))?.freelancerProfile).toEqual(body.user.freelancerProfile);
+  });
+  it('rejects client profile changes and invalid portfolio URLs', async () => {
+    expect((await profileRequest('client',{freelancerProfile:profile})).response.status).toBe(403);
+    expect((await profileRequest('freelancer',{freelancerProfile:{...profile,portfolioUrl:'javascript:alert(1)'}})).response.status).toBe(400);
+  });
+});
+
+describe('client-facing freelancer profiles', () => {
+  it('publishes only opted-in professional details, then hides an unpublished profile', async () => {
+    const freelancer = await repo.createUser({email:'freelancer@example.com',name:'Freelancer',passwordHash:'secret',role:'freelancer'});
+    const client = await repo.createUser({email:'client@example.com',name:'Client',passwordHash:'secret',role:'client'});
+    const getHeaders=async (id:string,role:'client'|'freelancer') => ({Cookie: `${getAccessCookieName()}=${await signAccessToken({sub:id,role})}`});
+    const read=async (headers?:Record<string,string>)=>publicProfileGet(jsonRequest('http://localhost:3000/api/freelancers/'+freelancer._id,'GET',undefined,headers),{params:Promise.resolve({id:freelancer._id})});
+    const clientHeaders=await getHeaders(client._id,'client');
+    const freelancerHeaders=await getHeaders(freelancer._id,'freelancer');
+    const profile={headline:'Frontend developer', bio:'Accessible websites', skills:['React'], experienceYears:3, availability:'available', portfolioUrl:'', completedProjects:10, portfolioProjects:[{title:'Cafe project',description:'Landing page',url:'https://example.com'}], published:true};
+    const update=(freelancerProfile:unknown)=>profilePatch(jsonRequest('http://localhost:3000/api/auth/profile','PATCH',{name:'Public Name',hourlyRate:{amount:800,currency:'INR'},freelancerProfile},freelancerHeaders));
+    expect((await read(clientHeaders)).status).toBe(404);
+    expect((await update({...profile,bio:''})).status).toBe(400);
+    expect((await update(profile)).status).toBe(200);
+    await repo.saveBrief({userId:freelancer._id,title:'Private project title',state:{kind:'freelancer-import-v1',status:'completed'}});
+    const res=await read(clientHeaders);
+    expect(res.status).toBe(200);
+    const body=await res.json();
+    expect(body.profile).toMatchObject({name:'Public Name',completedProjects:10,rheaCompleted:1,skills:['React'],hourlyRate:{amount:800,currency:'INR'}});
+    expect(JSON.stringify(body)).not.toMatch(/freelancer@example.com|passwordHash|Private project title|published/);
+    expect((await read()).status).toBe(401);
+    expect((await update({...profile,published:false})).status).toBe(200);
+    expect((await read(clientHeaders)).status).toBe(404);
+  });
+});
+
+describe('client project storage', () => {
+  it('updates a single stable project and rejects a queued save from a different account', async () => {
+    const a = await repo.createUser({ name: 'Client A', email: 'a@test.example', passwordHash: 'hash', role: 'client' });
+    const b = await repo.createUser({ name: 'Client B', email: 'b@test.example', passwordHash: 'hash', role: 'client' });
+    const cookie = async (id: string) => ({ Cookie: `${getAccessCookieName()}=${await signAccessToken({ sub: id, role: 'client' })}` });
+    const headerA = await cookie(a._id);
+    const headerB = await cookie(b._id);
+    const payload = { id: 'client-project-1', ownerId: a._id, title: 'Project A', state: { kind: 'client-project-v1', draft: { text: 'First' } } };
+    const save = (body: unknown, headers: Record<string, string>) => briefsPost(jsonRequest('http://localhost:3000/api/briefs', 'POST', body, headers));
+    expect((await save(payload, headerA)).status).toBe(200);
+    expect((await save({ ...payload, title: 'Updated' }, headerA)).status).toBe(200);
+    expect((await save(payload, headerB)).status).toBe(403);
+    const mine = await briefsGet(jsonRequest('http://localhost:3000/api/briefs', 'GET', undefined, headerA));
+    const theirs = await briefsGet(jsonRequest('http://localhost:3000/api/briefs', 'GET', undefined, headerB));
+    expect((await mine.json()).briefs).toMatchObject([{ _id: payload.id, title: 'Updated' }]);
+    expect((await theirs.json()).briefs).toEqual([]);
   });
 });

@@ -274,7 +274,7 @@ export const useRheaStore = create<RheaState>()(persist((set, get) => ({
       aiQuestions: { status: 'loading', questions: [], requestHash, source: null, message: null },
       openedAiQuestionIds: sameHash ? state.openedAiQuestionIds : [],
       aiTryCount: nextTries,
-      ...(manual && nextTries >= 3 ? { aiRegeneratedHash: requestHash } : {}),
+      ...(manual ? { aiRegeneratedHash: requestHash } : {}),
     });
     return true;
   },

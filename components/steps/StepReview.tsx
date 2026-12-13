@@ -98,6 +98,7 @@ export function StepReview() {
   const aiEnabled = useRheaStore((s) => s.aiEnabled);
   const aiQuestions = useRheaStore((s) => s.aiQuestions);
   const aiRegeneratedHash = useRheaStore((s) => s.aiRegeneratedHash);
+  const aiTryCount = useRheaStore((s) => s.aiTryCount ?? 0);
   const answers = useRheaStore((s) => s.answers);
   const decisionSessionStarted = useRheaStore((s) => s.ui.sessionTopicIds.length > 0);
   const setAiConsent = useRheaStore((s) => s.setAiConsent);
@@ -172,7 +173,7 @@ export function StepReview() {
           questions={aiQuestions.questions}
           source={aiQuestions.source ?? null}
           message={aiQuestions.message ?? null}
-          canRegenerate={aiRegeneratedHash !== currentAiHash && (
+          canRegenerate={aiTryCount < 3 && aiRegeneratedHash !== currentAiHash && (
             !decisionSessionStarted || aiQuestions.status === 'failed' || aiQuestions.status === 'disabled'
           )}
           onAccept={() => setAiConsent('accepted')}

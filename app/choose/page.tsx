@@ -55,13 +55,6 @@ export default function ChoosePage() {
       if (typeof data.accountsAvailable === 'boolean') {
         setAccountsAvailable(data.accountsAvailable);
       }
-      if (data.user?.role === 'freelancer') {
-        setUser(data.user);
-        setAuthChecked(true);
-        setSessionReady(true);
-        router.replace('/workspace');
-        return;
-      }
       setUser(data.user ?? null);
       setAuthChecked(true);
       setSessionReady(true);

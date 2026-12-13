@@ -10,6 +10,7 @@ import {
   type AuthErrorItem,
 } from '@/components/auth/AuthField';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { activeClientProject, leaveClientProject, closeClientProject, clearClientProjectCache } from '@/lib/client-projects';
 import { FreelancerProfileEditor } from '@/components/freelancers/FreelancerProfileEditor';
 import { Button, Card } from '@/components/ui/AuthPrimitives';
 import {
@@ -246,11 +247,16 @@ export function AccountView({ initialUser }: { initialUser: AuthUser }) {
   }
 
   async function handleLogout(allDevices: boolean) {
+    if (activeClientProject(accountUser.id) && !(await leaveClientProject())) {
+      setProfileStatus('Could not save your project. Return to your workspace and retry before signing out.');
+      return;
+    }
     await fetch(allDevices ? '/api/auth/logout-all' : '/api/auth/logout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
     });
+    if (accountUser.role === 'client') closeClientProject();
     setUser(null);
     router.push('/login');
     router.refresh();
@@ -276,6 +282,7 @@ export function AccountView({ initialUser }: { initialUser: AuthUser }) {
         return;
       }
       setDeleteDialogOpen(false);
+      if (accountUser.role === 'client') { closeClientProject(); clearClientProjectCache(accountUser.id); }
       setUser(null);
       router.push('/login');
       router.refresh();

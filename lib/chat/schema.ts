@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AttachmentMeta, AttachmentData } from './attachments';
 
 export const CONVERSATION_STATUSES = [
   'requested',
@@ -10,7 +11,7 @@ export const CONVERSATION_STATUSES = [
 
 export type ConversationStatus = (typeof CONVERSATION_STATUSES)[number];
 
-export const MESSAGE_KINDS = ['text', 'system', 'brief', 'proposal'] as const;
+export const MESSAGE_KINDS = ['text', 'system', 'brief', 'proposal', 'attachment'] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
 export const DECLINE_REASONS = [
@@ -74,6 +75,8 @@ export interface MessageRecord {
   kind: MessageKind;
   body: string;
   label?: string;
+  attachment?: AttachmentMeta;
+  attachmentData?: AttachmentData;
   createdAt: string;
 }
 

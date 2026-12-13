@@ -1,11 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
   Check,
   ExternalLink,
+  Paperclip,
+  FileText,
   Flag,
   Send,
   ShieldBan,
@@ -18,14 +20,14 @@ import {
   type ConversationRecord,
   type MessageRecord,
 } from '@/lib/chat/schema';
-import { useRheaStore } from '@/lib/store';
+import { useAuth } from '@/components/auth/AuthProvider';
 
 interface InboxViewProps {
   initialConversationId?: string | null;
 }
 
 export function InboxView({ initialConversationId = null }: InboxViewProps) {
-  const user = useRheaStore((s) => s.user);
+  const { user, authFetch } = useAuth();
   const [conversations, setConversations] = useState<ConversationRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(
     initialConversationId,
@@ -33,17 +35,20 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
   const [messages, setMessages] = useState<MessageRecord[]>([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [file, setFile] = useState<File|null>(null);
   const [failedBody, setFailedBody] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [declineOpen, setDeclineOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const activeIdRef = useRef(selectedId);
+  useLayoutEffect(() => { activeIdRef.current = selectedId; }, [selectedId]);
   const errorBackoffRef = useRef(false);
   const lastMsgId = messages.length > 0 ? messages[messages.length - 1].id : null;
 
   const fetchInbox = useCallback(async () => {
     try {
-      const res = await fetch('/api/conversations');
+      const res = await authFetch('/api/conversations');
       if (!res.ok) return;
       const data = (await res.json()) as {
         ok?: boolean;
@@ -58,13 +63,13 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [authFetch]);
 
   const fetchMessages = useCallback(
     async (convId: string, after?: string | null) => {
       try {
         const sp = after ? `?afterId=${encodeURIComponent(after)}` : '';
-        const res = await fetch(`/api/conversations/${convId}/messages${sp}`);
+        const res = await authFetch(`/api/conversations/${convId}/messages${sp}`);
         if (!res.ok) {
           errorBackoffRef.current = true;
           return;
@@ -74,6 +79,7 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
           conversation?: ConversationRecord;
           messages?: MessageRecord[];
         };
+        if (activeIdRef.current !== convId) return;
         if (data.ok && Array.isArray(data.messages)) {
           errorBackoffRef.current = false;
           if (after) {
@@ -99,7 +105,7 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
         errorBackoffRef.current = true;
       }
     },
-    [],
+    [authFetch],
   );
 
   // Initial load & 15s inbox polling (paused when hidden)
@@ -130,7 +136,9 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
     });
 
     let timerId = 0;
+    let stopped = false;
     const scheduleNext = () => {
+      if (stopped) return;
       const delay = errorBackoffRef.current ? 30_000 : 3_000;
       timerId = window.setTimeout(() => {
         if (typeof document === 'undefined' || !document.hidden) {
@@ -147,6 +155,7 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
     };
     document.addEventListener('visibilitychange', onVis);
     return () => {
+      stopped = true;
       window.clearTimeout(timerId);
       document.removeEventListener('visibilitychange', onVis);
     };
@@ -160,13 +169,14 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
   const groupedByDay = useMemo(() => {
     const groups: Array<{ day: string; items: MessageRecord[] }> = [];
     for (const m of messages) {
+      if (m.conversationId !== selectedId) continue;
       const day = new Date(m.createdAt).toLocaleDateString();
       const last = groups[groups.length - 1];
       if (last && last.day === day) last.items.push(m);
       else groups.push({ day, items: [m] });
     }
     return groups;
-  }, [messages]);
+  }, [messages, selectedId]);
 
   const sendText = async (text: string) => {
     if (!selectedId || !text.trim()) return;
@@ -174,7 +184,7 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
     setErrorMsg(null);
     setFailedBody(null);
     try {
-      const res = await fetch(`/api/conversations/${selectedId}/messages`, {
+      const res = await authFetch(`/api/conversations/${selectedId}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ body: text.trim() }),
@@ -190,7 +200,7 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
         return;
       }
       setDraft('');
-      setMessages((prev) => [...prev, data.message!]);
+      setMessages((prev) => prev.some(m => m.id === data.message!.id) ? prev : [...prev, data.message!]);
       void fetchMessages(selectedId, data.message.id);
     } catch {
       setFailedBody(text);
@@ -200,12 +210,34 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
     }
   };
 
+  const sendFile = async () => {
+    if (!selectedId || !file || sending || activeConv?.status !== 'accepted' || activeConv.blockedBy) return;
+    const convId = selectedId;
+    setSending(true); setErrorMsg(null);
+    try {
+      if (file.size > 2 * 1024 * 1024 || !file.size) throw new Error('Choose a file up to 2 MB.');
+      const reader = new FileReader();
+      const base64 = await new Promise<string>((resolve,reject)=>{
+        reader.onload = ()=>resolve(String(reader.result).split(',')[1] || '');
+        reader.onerror = ()=>reject(new Error('Could not read file.'));
+        reader.readAsDataURL(file);
+      });
+      const res = await authFetch(`/api/conversations/${convId}/attachments`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'file',name:file.name,base64})});
+      const data = await res.json();
+      if (!res.ok || !data.message || !data.ok) throw new Error(data.message || 'Could not send file.');
+      setMessages(prev=>prev.some(m=>m.id===data.message.id)?prev:[...prev,data.message]);
+      setFile(null);
+      void fetchMessages(convId,data.message.id);
+    } catch(e) {setErrorMsg(e instanceof Error?e.message:'Could not send file.');}
+    finally {setSending(false);}
+  };
+
   const runAction = async (
     action: 'accept' | 'decline' | 'withdraw' | 'block' | 'report' | 'hide',
     reason?: string,
   ) => {
     if (!selectedId) return;
-    const res = await fetch(`/api/conversations/${selectedId}`, {
+    const res = await authFetch(`/api/conversations/${selectedId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, reason }),
@@ -268,7 +300,7 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
                   <button
                     key={c.id}
                     type="button"
-                    onClick={() => setSelectedId(c.id)}
+                    onClick={() => { if(sending) return; setSelectedId(c.id); setFile(null); setMessages([]); setErrorMsg(null); }}
                     className={`w-full rounded-xl border p-3 text-left text-xs transition-colors cursor-pointer ${
                       selectedId === c.id
                         ? 'border-forest bg-white shadow-sm'
@@ -312,7 +344,7 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setSelectedId(null)}
+                      onClick={() => {if (!sending) {setSelectedId(null);setFile(null);}}}
                       className="rounded-lg border border-forest/20 px-2 py-1 md:hidden cursor-pointer"
                     >
                       Back
@@ -336,6 +368,11 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
                       Open brief
                     </Link>
+                    {user?.id === activeConv.freelancerUserId && (
+                      <Link href={`/workspace#received=${encodeURIComponent(activeConv.snapshotId)}`} className="inline-flex items-center rounded-lg bg-forest px-2.5 py-1 text-cream">
+                        Open in estimator
+                      </Link>
+                    )}
                     <button
                       type="button"
                       onClick={() => void runAction('block')}
@@ -449,7 +486,11 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
                                   : 'bg-creamSoft text-forestDeep'
                               }`}
                             >
-                              {m.body}
+                              {m.attachment ? <div className="min-w-0 space-y-2">
+                                <div className="flex items-center gap-2"><FileText size={18}/><strong className="break-all">{m.attachment.title}</strong></div>
+                                <p className="text-[11px] opacity-80">{m.attachment.detail}</p>
+                                <a className="block rounded-lg border border-current px-3 py-1.5 text-center font-medium" href={m.attachment.kind === 'file' ? `/api/conversations/${m.conversationId}/attachments/${m.id}` : `/inbox/${m.conversationId}/proposal/${m.id}`}>{m.attachment.kind === 'file' ? 'Download file' : m.attachment.kind === 'estimate' ? 'View full estimate' : 'View design proposal'}</a>
+                              </div> : m.body}
                             </div>
                             {m.label ? (
                               <span className="mt-0.5 text-[10px] text-forestDeep/70">
@@ -514,6 +555,12 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
                       </Button>
                     </form>
                   )}
+                  {!isReadOnly && activeConv.status === 'accepted' && <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-forest/20 px-3 py-2 text-xs"><Paperclip size={14}/> Attach file
+                      <input type="file" aria-label="Attach file" className="sr-only" accept=".pdf,.docx,.png,.jpg,.jpeg" disabled={sending} onChange={e=>{const selected=e.target.files?.[0]; e.target.value=''; if(selected){setFile(selected);setErrorMsg(null);}}}/>
+                    </label>
+                    {file ? <><span className="max-w-[200px] truncate text-xs">{file.name}</span><Button type="button" disabled={sending} onClick={()=>void sendFile()}>Send file</Button><button type="button" disabled={sending} onClick={()=>setFile(null)} className="text-xs underline">Remove</button></> : <span className="text-xs text-forestDeep/70">PDF, Word or image · up to 2 MB</span>}
+                  </div>}
                 </div>
               </>
             )}

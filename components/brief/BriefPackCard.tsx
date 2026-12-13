@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Copy, ExternalLink, FileCheck2, Printer, RefreshCw, Send } from 'lucide-react';
 import type { BriefSnapshotRecord, BriefSnapshotState } from '@/lib/snapshots/schema';
 import { useRheaStore } from '@/lib/store';
+import { activeClientProject } from '@/lib/client-projects';
 import { useDesignStore } from '@/lib/studio/store';
 
 export function BriefPackCard() {
@@ -14,6 +15,9 @@ export function BriefPackCard() {
   const projectType = useRheaStore((s) => s.projectType);
   const answers = useRheaStore((s) => s.answers);
   const editedBriefValues = useRheaStore((s) => s.editedBriefValues);
+  const designSkipped = useRheaStore((s) => s.designSkipped);
+  const changeRequests = useRheaStore((s) => s.changeRequests);
+  const decisionLog = useRheaStore((s) => s.boardLog);
   const designDoc = useDesignStore((s) => s.doc);
 
   const [snapshot, setSnapshot] = useState<BriefSnapshotRecord | null>(null);
@@ -23,7 +27,7 @@ export function BriefPackCard() {
   const [copied, setCopied] = useState(false);
 
   const isGuest = !user || user.guest;
-  const briefKey = `${projectType}:${(analysis?.text || text || 'brief').slice(0, 24)}`;
+  const briefKey = (user && activeClientProject(user.id)?._id) || `${projectType}:${(analysis?.text || text || 'brief').slice(0, 24)}`;
 
   const buildCurrentState = (): BriefSnapshotState => ({
     projectType,
@@ -36,7 +40,9 @@ export function BriefPackCard() {
     })),
     answers: answers as unknown as Array<Record<string, unknown>>,
     editedBriefValues,
-    design: (designDoc as unknown as Record<string, unknown>) ?? null,
+    changeRequests: changeRequests as unknown as Array<Record<string, unknown>>,
+    decisionLog: decisionLog as unknown as Array<Record<string, unknown>>,
+    design: designSkipped ? null : (designDoc as unknown as Record<string, unknown>) ?? null,
   });
 
   const createOrUpdateSnapshot = async (): Promise<BriefSnapshotRecord | null> => {
@@ -61,9 +67,10 @@ export function BriefPackCard() {
         ok?: boolean;
         snapshot?: BriefSnapshotRecord;
         error?: string;
+        message?: string;
       };
       if (!res.ok || !data.ok || !data.snapshot) {
-        setStatusMsg(data.error ?? 'Could not save snapshot.');
+        setStatusMsg(data.message ?? data.error ?? 'Could not save snapshot.');
         return null;
       }
       if (snapshot) {
@@ -85,11 +92,9 @@ export function BriefPackCard() {
       window.location.assign('/freelancers');
       return;
     }
-    const snap = snapshot ?? (await createOrUpdateSnapshot());
+    const snap = snapshot && JSON.stringify(snapshot.state) === JSON.stringify(buildCurrentState()) ? snapshot : await createOrUpdateSnapshot();
     if (snap) {
       window.location.assign(`/freelancers?snapshot=${encodeURIComponent(snap.id)}`);
-    } else {
-      window.location.assign('/freelancers');
     }
   };
 

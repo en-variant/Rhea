@@ -58,6 +58,24 @@ function StarterHome({ openMenu }: { openMenu: () => void }) {
   </div>;
 }
 
+function RefinedHome({ openMenu }: { openMenu: () => void }) {
+  return <div className="bg-[#f5efe4]">
+    <div className="grid items-center gap-4 p-4" style={split}>
+      <div className="min-w-0">
+        <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[#81542e]">Neighbourhood café</p>
+        <p className="mt-2 font-serif text-[clamp(1.5rem,3vw,2.25rem)] font-semibold leading-tight text-[#263f32]">Good coffee.<br/>Fresh pastries.</p>
+        <p className="mt-2 text-xs leading-relaxed text-[#38483b]">A friendly place to enjoy your daily cup.</p>
+        <button type="button" onClick={openMenu} className={`mt-4 rounded-full bg-[#315b43] text-white ${action}`}>Explore the menu →</button>
+      </div>
+      <Photo image="interior" className="aspect-[4/3] rounded-tl-[2rem] rounded-br-[2rem] rounded-md shadow-md" />
+    </div>
+    <div className="grid items-center gap-3 border-t border-[#d5c5af] px-4 py-4" style={split}>
+      <Photo image="detail" className="aspect-[16/9] rounded-lg" />
+      <div><p className="font-serif text-lg font-semibold">Visit us</p><p className="mt-1 text-xs text-[#4b5149]">Coffee, pastries and a comfortable place to sit.</p><p className="mt-1 text-xs text-[#4b5149]">Contact the café for opening hours.</p></div>
+    </div>
+  </div>;
+}
+
 function CustomHome({ openMenu }: { openMenu: () => void }) {
   return <div className="space-y-0 bg-[#f7f1e5]">
     <div className="relative isolate overflow-hidden bg-[#253b32] text-[#fff7e9]">
@@ -84,7 +102,7 @@ function CustomHome({ openMenu }: { openMenu: () => void }) {
   </div>;
 }
 
-function MenuPage({ custom }: { custom: boolean }) {
+function MenuPage({ custom, refined = false }: { custom: boolean; refined?: boolean }) {
   return custom ? <div className="bg-[#f7f1e5] text-[#263f32]">
     <div className="relative isolate overflow-hidden bg-[#233e31] px-4 py-6 text-[#fff7e9]">
       <div aria-hidden="true" className="absolute -right-8 -top-12 -z-10 size-44 rounded-full border-[1px] border-[#e9cba0]/40" />
@@ -103,10 +121,10 @@ function MenuPage({ custom }: { custom: boolean }) {
       </ul>
     </div>
   </div> : <div className="space-y-3 p-3 text-[#263f32]">
-    <p className="text-xl font-semibold">Our menu</p>
+    <p className={refined ? "font-serif text-2xl font-semibold tracking-tight" : "text-xl font-semibold"}>Our menu</p>
     <p className="text-xs text-[#4b5149]">Something delicious for every visit.</p>
-    <Photo image="detail" className="aspect-[16/7] rounded-md" />
-    <ul className="divide-y divide-[#ddd8cc] rounded-md border border-[#ddd8cc] bg-white px-3">
+    <Photo image="detail" className={refined ? "aspect-[16/7] rounded-tl-[2rem] rounded-br-[2rem] shadow-md" : "aspect-[16/7] rounded-md"} />
+    <ul className={refined ? "divide-y divide-[#d5c5af] rounded-xl border border-[#d5c5af] bg-[#f7f1e5] px-4" : "divide-y divide-[#ddd8cc] rounded-md border border-[#ddd8cc] bg-white px-3"}>
       {menu.map(item => <li key={item.name} className="py-2">
         <p className="text-sm font-semibold">{item.name}</p>
         <p className="mt-0.5 text-xs text-[#4b5149]">{item.description}</p>
@@ -115,20 +133,20 @@ function MenuPage({ custom }: { custom: boolean }) {
   </div>;
 }
 
-export function BudgetIllustration({ frame, custom }: { frame: IllustrationFrame; custom: boolean }) {
+export function BudgetIllustration({ frame, custom, refined = false }: { frame: IllustrationFrame; custom: boolean; refined?: boolean }) {
   const [page, setPage] = useState<Page>('home');
   const openMenu = () => setPage('menu');
   return <div className="space-y-3">
     <p className="text-xs leading-relaxed text-neutral-600">
       {custom ? 'Custom design example: a photographic hero, editorial typography, tailored layouts and polished details.'
-        : 'Starter design example: standard layouts, essential content and simple navigation.'}
+        : refined ? 'Refined design example: coordinated typography, enhanced imagery and more considered spacing.' : 'Starter design example: standard layouts, essential content and simple navigation.'}
     </p>
     <div className="min-w-0 overflow-hidden rounded-lg border border-neutral-300 shadow-sm">
       <BrowserBar />
       <div className={custom ? 'bg-[#f7f1e5] text-[#263f32]' : 'bg-[#fcfaf6] text-[#263f32]'}>
         <div className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 ${custom ? 'border-[#d5c5af] bg-[#233e31] text-[#fff7e9]' : 'border-[#ddd8cc]'}`}>
           <div className="min-w-0">
-            <p className={custom ? 'font-serif text-lg font-semibold leading-none' : 'text-sm font-semibold'}>Example Café</p>
+            <p className={custom || refined ? 'font-serif text-lg font-semibold leading-none' : 'text-sm font-semibold'}>Example Café</p>
             {custom && <p className="mt-1 text-[9px] uppercase tracking-[0.16em] text-[#f1c891]">Coffee &amp; pastries</p>}
           </div>
           <div role="group" aria-label="Example website pages" className="flex flex-wrap gap-1">
@@ -142,7 +160,7 @@ export function BudgetIllustration({ frame, custom }: { frame: IllustrationFrame
           </div>
         </div>
         <section aria-label={page === 'home' ? 'Example home page' : 'Example menu page'}>
-          {page === 'menu' ? <MenuPage custom={custom} /> : custom ? <CustomHome openMenu={openMenu} /> : <StarterHome openMenu={openMenu} />}
+          {page === 'menu' ? <MenuPage custom={custom} refined={refined} /> : custom ? <CustomHome openMenu={openMenu} /> : refined ? <RefinedHome openMenu={openMenu} /> : <StarterHome openMenu={openMenu} />}
         </section>
       </div>
     </div>

@@ -16,6 +16,9 @@ interface BriefActionBarProps {
   onCopyLink: () => Promise<boolean>;
   onCopyBrief: () => Promise<boolean>;
   onDownloadMarkdown: () => void;
+  onDownloadDocx?: () => Promise<void>;
+  onDownloadJson?: () => void;
+  exportingWord?: boolean;
 }
 
 const FOCUS_STYLES =
@@ -25,6 +28,9 @@ export function BriefActionBar({
   onCopyLink,
   onCopyBrief,
   onDownloadMarkdown,
+  onDownloadDocx,
+  onDownloadJson,
+  exportingWord,
 }: BriefActionBarProps) {
   const reduceMotion = useReducedMotion();
   const [activeAction, setActiveAction] = useState<ActionKey | null>(null);
@@ -142,6 +148,18 @@ export function BriefActionBar({
             <span>{briefCopied ? 'Brief copied' : 'Copy brief'}</span>
           </span>
         </motion.button>
+        {onDownloadDocx && (
+          <button type="button" disabled={exportingWord} onClick={() => void onDownloadDocx()} className={`inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-forest/20 bg-cream px-4 text-sm font-medium text-forestDeep hover:bg-creamSoft disabled:opacity-50 ${FOCUS_STYLES}`}>
+            <Download className="h-4 w-4" aria-hidden="true" />
+            {exportingWord ? 'Preparing Word brief…' : 'Download .docx'}
+          </button>
+        )}
+        {onDownloadJson && (
+          <button type="button" onClick={onDownloadJson} className={`inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-forest/20 bg-cream px-4 text-sm font-medium text-forestDeep hover:bg-creamSoft ${FOCUS_STYLES}`}>
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Download .json
+          </button>
+        )}
         <DownloadButton
           action="markdown"
           active={markdownSaved}

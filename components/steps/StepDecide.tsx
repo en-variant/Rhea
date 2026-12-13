@@ -327,6 +327,21 @@ export function StepDecide() {
   }, [aiQuestions, currentItem, markAiQuestionOpened]);
 
   useEffect(() => {
+    if (!analysis || openItems.length === 0 || safeIndex < openItems.length - 1) return;
+    const controller = new AbortController();
+    void Promise.all([
+      import('@/lib/studio/plan'),
+      import('@/lib/studio/understand'),
+    ]).then(([{ BUSINESS_TYPE_PLANS }, { understandRequest }]) => {
+      if (controller.signal.aborted) return;
+      const u = understandRequest(analysis.text, analysis, answers);
+      const cat = BUSINESS_TYPE_PLANS[u.businessType.id]?.photos;
+      if (cat) return fetch(`/api/studio/photos?category=${encodeURIComponent(cat)}`, { signal: controller.signal });
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [analysis, answers, openItems.length, safeIndex]);
+
+  useEffect(() => {
     const wasLoading = previousAiStatus.current === 'loading';
     previousAiStatus.current = aiQuestionState.status;
     if (currentStep !== 3 || !wasLoading || aiQuestionState.status !== 'ready' || !aiQuestions.length) return;

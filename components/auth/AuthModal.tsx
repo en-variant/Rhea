@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
 import { AuthScreen } from "@/components/AuthScreen";
-import type { AuthUser } from "@/lib/auth";
+import type { AuthUser, UserRole } from "@/lib/auth";
 
 type ModalPhase = "closed" | "opening" | "open" | "closing";
 
@@ -22,7 +22,7 @@ const modalPanelVariants = {
 };
 
 export interface AuthModalHandle {
-  open: (trigger?: HTMLElement | null) => void;
+  open: (trigger?: HTMLElement | null, role?: UserRole) => void;
   close: () => void;
 }
 
@@ -33,6 +33,8 @@ interface AuthModalProps {
 
 export const AuthModal = forwardRef<AuthModalHandle, AuthModalProps>(
   function AuthModal({ onSuccess, entering = false }, ref) {
+    const [role, setRole] = useState<UserRole>("client");
+    const roleLabel = role === "freelancer" ? "Freelancer" : "Client";
     const [phase, setPhase] = useState<ModalPhase>("closed");
     const phaseRef = useRef<ModalPhase>("closed");
     const dialogRef = useRef<HTMLDialogElement>(null);
@@ -62,9 +64,10 @@ export const AuthModal = forwardRef<AuthModalHandle, AuthModalProps>(
     useImperativeHandle(
       ref,
       () => ({
-        open(trigger) {
+        open(trigger, nextRole = "client") {
           const currentPhase = phaseRef.current;
           if (currentPhase === "closed") {
+            setRole(nextRole);
             triggerRef.current =
               trigger ??
               (document.activeElement instanceof HTMLElement
@@ -72,6 +75,7 @@ export const AuthModal = forwardRef<AuthModalHandle, AuthModalProps>(
                 : null);
             setModalPhase("opening");
           } else if (currentPhase === "closing") {
+            setRole(nextRole);
             setModalPhase("opening");
           }
         },
@@ -141,7 +145,7 @@ export const AuthModal = forwardRef<AuthModalHandle, AuthModalProps>(
           className="landing-dialog__window relative flex max-h-[92dvh] flex-col overflow-hidden rounded-3xl bg-cream shadow-2xl"
         >
           <h2 id="auth-modal-title" className="sr-only">
-            Client sign in
+            {roleLabel} sign in
           </h2>
           <div className="landing-dialog__chrome z-20 flex shrink-0 items-center justify-between gap-4 border-b border-forest/15 bg-cream/95 px-5 py-3">
             <span className="flex items-center gap-2.5">
@@ -151,13 +155,13 @@ export const AuthModal = forwardRef<AuthModalHandle, AuthModalProps>(
                 <span className="h-2.5 w-2.5 rounded-full bg-forest" />
               </span>
               <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-forestDeep/70">
-                Rhea / Client workspace
+                Rhea / {roleLabel} workspace
               </span>
             </span>
             <button
               ref={closeButtonRef}
               type="button"
-              aria-label="Close client sign in"
+              aria-label={`Close ${role} sign in`}
               onClick={closeModal}
               className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-forest/20 bg-cream text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
             >
@@ -166,6 +170,8 @@ export const AuthModal = forwardRef<AuthModalHandle, AuthModalProps>(
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <AuthScreen
+              key={role}
+              role={role}
               embedded
               entering={entering}
               onSuccess={(user) => {
