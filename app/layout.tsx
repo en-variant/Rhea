@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
 import { Caveat, DM_Sans, Fraunces, JetBrains_Mono, Kalam } from 'next/font/google';
 import { AuthProvider } from '@/components/auth/AuthProvider';
+import { DevClearStorageButton } from '@/components/DevClearStorageButton';
 import { InteractiveEffects } from '@/components/InteractiveEffects';
 import { TransitionProvider } from '@/components/TransitionProvider';
 import './globals.css';
@@ -90,6 +91,7 @@ export default function RootLayout({
             <TransitionProvider>
               <div className="relative flex flex-1 flex-col">{children}</div>
               <InteractiveEffects />
+              <DevClearStorageButton />
             </TransitionProvider>
           </Suspense>
         </AuthProvider>
