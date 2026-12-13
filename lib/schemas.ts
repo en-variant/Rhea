@@ -137,7 +137,8 @@ export interface Question {
   options: ChecklistOption[];
   recommended?: OptionId;
   origin?: 'checklist' | 'ai';
-  basis?: { quote: string };
+  source?: 'fallback';
+  basis?: { quote: string; kind?: 'missing-topic' };
 }
 
 export interface Answer {

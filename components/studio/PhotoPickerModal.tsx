@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/AuthPrimitives';
 import {
   buildUnsplashImageUrl,
   candidateToPhotoRef,
+  RELATED_PHOTO_CATEGORIES,
   type UnsplashPhotoCandidate,
 } from '@/lib/studio/photos';
 import { useDesignStore } from '@/lib/studio/store';
@@ -94,17 +95,28 @@ export function PhotoPickerModal({
 }: PhotoPickerModalProps) {
   const setSlotPhoto = useDesignStore((s) => s.setSlotPhoto);
   const [query, setQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState<string | null>(
+    category ?? null,
+  );
   const [results, setResults] = useState<UnsplashPhotoCandidate[]>([]);
   const [loading, setLoading] = useState(false);
+  const [rateLimitedNote, setRateLimitedNote] = useState<string | null>(null);
 
-  const loadPhotos = async (searchText?: string) => {
+  const relatedCategories =
+    category && RELATED_PHOTO_CATEGORIES[category]
+      ? RELATED_PHOTO_CATEGORIES[category].slice(0, 4)
+      : ['cafe', 'office', 'portfolio', 'retail'];
+
+  const loadPhotos = async (searchText?: string, overrideCat?: string | null) => {
     setLoading(true);
+    setRateLimitedNote(null);
     try {
+      const catToUse = overrideCat !== undefined ? overrideCat : activeCategory;
       const sp = new URLSearchParams();
       if (searchText && searchText.trim()) {
         sp.set('q', searchText.trim());
-      } else if (category) {
-        sp.set('category', category);
+      } else if (catToUse) {
+        sp.set('category', catToUse);
       } else {
         sp.set('q', 'modern workspace');
       }
@@ -112,8 +124,13 @@ export function PhotoPickerModal({
       if (!res.ok) return;
       const data = (await res.json()) as {
         enabled?: boolean;
+        rateLimited?: boolean;
+        note?: string;
         photos?: UnsplashPhotoCandidate[];
       };
+      if (data.rateLimited && data.note) {
+        setRateLimitedNote(data.note);
+      }
       if (data.enabled && Array.isArray(data.photos)) {
         setResults(data.photos.slice(0, 12));
       } else {
@@ -123,6 +140,15 @@ export function PhotoPickerModal({
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!slotId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [slotId, onClose]);
 
   useEffect(() => {
     if (!slotId) return;
@@ -158,6 +184,9 @@ export function PhotoPickerModal({
       role="dialog"
       aria-modal="true"
       aria-label="Choose a photo"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-forestDeep/45 p-4"
     >
       <div className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-2xl border border-forest/20 bg-cream text-forestDeep shadow-2xl">
@@ -220,6 +249,34 @@ export function PhotoPickerModal({
             Use a grey box instead
           </Button>
         </form>
+
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-forest/10 px-5 py-2">
+          <span className="text-[11px] text-forestDeep/70 mr-1">Related:</span>
+          {relatedCategories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => {
+                setActiveCategory(cat);
+                setQuery('');
+                void loadPhotos('', cat);
+              }}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
+                activeCategory === cat
+                  ? 'bg-forest text-cream'
+                  : 'bg-creamSoft text-forestDeep hover:bg-forest/10'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        {rateLimitedNote ? (
+          <p className="mx-5 mt-3 rounded-xl border border-forest/20 bg-white px-3 py-2 text-xs text-forestDeep/85">
+            {rateLimitedNote}
+          </p>
+        ) : null}
 
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
           {loading ? (

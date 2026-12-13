@@ -5,7 +5,14 @@ import { generateAiQuestions } from './pipeline';
 
 const endpoint = 'https://ai.example.test/v1/chat/completions';
 const server = setupServer();
-const oldEnv = { base: process.env.AI_BASE_URL, key: process.env.AI_API_KEY, model: process.env.AI_MODEL, timeout: process.env.AI_TIMEOUT_MS };
+const oldEnv = {
+  base: process.env.AI_BASE_URL,
+  key: process.env.AI_API_KEY,
+  anthropicKey: process.env.ANTHROPIC_API_KEY,
+  model: process.env.AI_MODEL,
+  anthropicModel: process.env.ANTHROPIC_MODEL,
+  timeout: process.env.AI_TIMEOUT_MS,
+};
 const requestText = 'My bakery makes celebration cakes and customers choose pickup or delivery. I want customers to order online.';
 const candidates = { questions: [
   { id: 'ai-pickup-method', topic: 'Cake collection method', question: 'How should customers collect cake orders?', whyItMatters: 'This changes how orders are prepared and handed over.', priority: 2, basis: { quote: 'choose pickup or delivery' }, options: [
@@ -23,6 +30,18 @@ const candidates = { questions: [
 ] };
 const pass = candidates.questions.map(({ id }) => ({ id, verdict: 'pass', reasons: [], note: 'Grounded and distinct.' }));
 function provider(content: string) { return HttpResponse.json({ choices: [{ message: { content } }] }); }
+function anthropicProvider(content: string) {
+  return HttpResponse.json({
+    id: 'msg_test',
+    type: 'message',
+    role: 'assistant',
+    model: 'claude-haiku-5-5',
+    content: [{ type: 'text', text: content }],
+    stop_reason: 'end_turn',
+    stop_sequence: null,
+    usage: { input_tokens: 1, output_tokens: 1 },
+  });
+}
 function configure() {
   process.env.AI_BASE_URL = 'https://ai.example.test/v1'; process.env.AI_API_KEY = 'test-key'; process.env.AI_MODEL = 'test-model'; process.env.AI_TIMEOUT_MS = '15000';
 }
@@ -37,7 +56,9 @@ afterEach(() => {
   server.resetHandlers();
   if (oldEnv.base === undefined) delete process.env.AI_BASE_URL; else process.env.AI_BASE_URL = oldEnv.base;
   if (oldEnv.key === undefined) delete process.env.AI_API_KEY; else process.env.AI_API_KEY = oldEnv.key;
+  if (oldEnv.anthropicKey === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = oldEnv.anthropicKey;
   if (oldEnv.model === undefined) delete process.env.AI_MODEL; else process.env.AI_MODEL = oldEnv.model;
+  if (oldEnv.anthropicModel === undefined) delete process.env.ANTHROPIC_MODEL; else process.env.ANTHROPIC_MODEL = oldEnv.anthropicModel;
   if (oldEnv.timeout === undefined) delete process.env.AI_TIMEOUT_MS; else process.env.AI_TIMEOUT_MS = oldEnv.timeout;
 });
 afterAll(() => server.close());
@@ -60,9 +81,35 @@ describe('AI question generation pipeline', () => {
     expect((await generateAiQuestions(input)).status).toBe('failed');
   });
 
-  it('returns disabled when any required environment value is missing', async () => {
-    configure(); delete process.env.AI_API_KEY;
+  it('returns disabled when no API key is configured', async () => {
+    configure(); delete process.env.AI_API_KEY; delete process.env.ANTHROPIC_API_KEY;
     expect((await generateAiQuestions(input)).status).toBe('disabled');
+  });
+
+  it('uses the Anthropic key and SDK default URL when the configured base URL is empty', async () => {
+    delete process.env.AI_API_KEY;
+    delete process.env.AI_MODEL;
+    process.env.ANTHROPIC_API_KEY = 'anthropic-test-key';
+    process.env.ANTHROPIC_MODEL = 'anthropic-test-model';
+    process.env.AI_BASE_URL = '';
+    server.use(http.post('https://api.anthropic.com/v1/messages', async ({ request }) => {
+      const body = await request.json() as { system: string; model: string };
+      expect(request.headers.get('authorization')).toBe('Bearer anthropic-test-key');
+      expect(body.model).toBe('anthropic-test-model');
+      return anthropicProvider(body.system.includes('Review candidate') ? JSON.stringify(pass) : JSON.stringify(candidates));
+    }));
+
+    const result = await generateAiQuestions(input);
+    expect(result.status).toBe('ok');
+    expect(result.questions).toHaveLength(3);
+  });
+
+  it('fails cleanly when AI_BASE_URL is nonempty but invalid', async () => {
+    configure();
+    process.env.AI_BASE_URL = 'not a URL';
+    const result = await generateAiQuestions(input);
+    expect(result.status).toBe('failed');
+    expect(result.dropped[0].reason).toContain('configuration');
   });
 
   it('keeps validator-approved questions if the critic is unavailable', async () => {
@@ -124,6 +171,6 @@ describe('AI question generation pipeline', () => {
     configure(); process.env.AI_TIMEOUT_MS = '1000';
     server.use(http.post(endpoint, async () => { await delay(1200); return provider(JSON.stringify(candidates)); }));
     const result = await generateAiQuestions(input);
-    expect(result.status).toBe('failed'); expect(result.dropped[0].reason).toBe('timeout');
+    expect(result.status).toBe('failed'); expect(result.dropped[0].reason).toContain('timeout');
   }, 5000);
 });

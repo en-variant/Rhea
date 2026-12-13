@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/AuthPrimitives';
+import { HandUnderline } from '@/components/HandUnderline';
 import { useRheaStore } from '@/lib/store';
 import {
   getStudioLevel,
@@ -96,7 +97,7 @@ export function DesignGate() {
       <div className="w-full max-w-2xl rounded-2xl border border-forest/15 bg-creamSoft/60 p-6 sm:p-8 shadow-sm space-y-6">
         <div className="space-y-2">
           <h1 className="font-serif text-2xl sm:text-3xl text-forestDeep">
-            Questions done. Want to sketch how your site could look?
+            Questions done. Want to <HandUnderline>sketch</HandUnderline> how your site could look?
           </h1>
           <p className="text-sm text-forestDeep/80">
             This is optional. It helps your designer see what you imagine.

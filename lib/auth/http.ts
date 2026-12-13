@@ -56,8 +56,22 @@ export function validateOriginAndContentType(
     ?.trim();
   const hostHeader = request.headers.get('host')?.trim();
   const expectedHost = forwardedHost || hostHeader || request.nextUrl.host;
+  const configuredHosts = [
+    expectedHost,
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.APP_URL,
+  ]
+    .filter((v): v is string => Boolean(v))
+    .map((v) => {
+      try {
+        return v.includes('://') ? new URL(v).host.toLowerCase() : v.toLowerCase();
+      } catch {
+        return '';
+      }
+    })
+    .filter(Boolean);
 
-  if (!expectedHost || originUrl.host.toLowerCase() !== expectedHost.toLowerCase()) {
+  if (!configuredHosts.includes(originUrl.host.toLowerCase())) {
     return authError(403, 'unauthorized', 'Cross-origin requests are not allowed.');
   }
 

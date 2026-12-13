@@ -34,7 +34,7 @@ function parseHours(edit: Edit): Hours | null | undefined {
   return [low, high];
 }
 
-export function EstimateStudio({ view, snapshot, saved, defaultRate, onSave, disabled, section }: {
+export function EstimateStudio({ view, snapshot, saved, defaultRate, onSave, disabled: saving, section, delivery }: {
   section: "estimate" | "design";
   view: ReturnType<typeof inspectBrief>;
   snapshot: EncodableShareState;
@@ -42,6 +42,7 @@ export function EstimateStudio({ view, snapshot, saved, defaultRate, onSave, dis
   defaultRate?: HourlyRate | null;
   onSave: (estimate: Estimate) => Promise<void>;
   disabled: boolean;
+  delivery?: {clientName:string;conversationId:string;send:(kind:"estimate"|"design")=>Promise<void>};
 }) {
   const initial = saved ?? estimateDefaults(defaultRate);
   const [rate, setRate] = useState(initial.rate ? String(initial.rate.amount) : "");
@@ -49,6 +50,9 @@ export function EstimateStudio({ view, snapshot, saved, defaultRate, onSave, dis
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [feedback, setFeedback] = useState("");
   const [copyFeedback, setCopyFeedback] = useState("");
+  const [sending, setSending] = useState(false);
+  const disabled = saving || sending;
+  const [deliveryFeedback, setDeliveryFeedback] = useState("");
   const [dirty, setDirty] = useState(false);
   const [designLevel, setDesignLevel] = useState<DesignLevel>(initial.designLevel ?? (view.requirements.find(item => item.topicId === "budget")?.option?.id === "B" ? 2 : 0));
   const context = designContext(view);
@@ -89,6 +93,20 @@ export function EstimateStudio({ view, snapshot, saved, defaultRate, onSave, dis
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Could not save estimate. Try again.");
     }
+  }
+
+  async function deliver() {
+    if (!delivery || disabled || sending || rateInvalid || invalidHours || (section === "estimate" && !total.priced)) return;
+    const parsed = estimateSchema.safeParse(current);
+    if (!parsed.success) return;
+    setSending(true); setDeliveryFeedback("");
+    try {
+      await onSave(parsed.data);
+      setEdits({}); setDirty(false);
+      await delivery.send(section);
+      setDeliveryFeedback("Sent to " + delivery.clientName + ". Open the conversation to view the shared version.");
+    } catch (error) { setDeliveryFeedback(error instanceof Error ? error.message : "Could not send. Try again."); }
+    finally { setSending(false); }
   }
 
   function renderRow(row: EstimateRow) {
@@ -169,6 +187,17 @@ export function EstimateStudio({ view, snapshot, saved, defaultRate, onSave, dis
           {feedback && <p role="status" className="mt-2 text-sm">{feedback}</p>}
         </div>
       </div>
+      <section aria-label="Send proposal to client" className="rounded-xl border border-forest/20 bg-white/60 p-4">
+        <h3 className="font-semibold">Send {section === "estimate" ? "estimate" : "design proposal"} to client</h3>
+        {delivery ? <>
+          <p className="mt-1 text-sm text-forestDeep/75">Send a read-only version to {delivery.clientName}. Your current changes will save first. Previous shared versions stay in the chat.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-cream disabled:opacity-50" disabled={disabled || sending || rateInvalid || invalidHours || (section === "estimate" && !total.priced)} onClick={() => void deliver()}>{sending ? "Sending…" : section === "estimate" ? "Send estimate to client" : "Send design proposal to client"}</button>
+            <a href={`/inbox/${delivery.conversationId}`} className="rounded-xl border border-forest/25 px-4 py-2 text-sm font-medium">Open conversation</a>
+          </div>
+          {deliveryFeedback && <p role="status" className="mt-2 text-sm">{deliveryFeedback}</p>}
+        </> : <p className="mt-1 text-sm text-forestDeep/75">For in-app delivery, accept the client’s request in Inbox and open it from Incoming client requests. For external clients, use the export or copy options.</p>}
+      </section>
       {section === "estimate" && <ShareEstimate
         reference={total.priced && !invalidHours && !rateInvalid ? buildEstimateReference(snapshot.projectType, view, rows, current.rate, currency) : null}
         disabled={disabled || invalidHours || rateInvalid}

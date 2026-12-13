@@ -136,7 +136,7 @@ export default function SharedBriefPage() {
       ) : null}
 
       <p className="mt-4 text-xs text-forestDeep/60 print:hidden">This link contains the request text. Do not share it publicly.</p>
-      <textarea className="sr-only" readOnly value={briefToMarkdown(brief, { hasDraftEstimates: includesDraftEstimates })} aria-label="Markdown brief" />
+      <textarea className="sr-only" readOnly spellCheck={false} data-gramm="false" data-enable-grammarly="false" value={briefToMarkdown(brief, { hasDraftEstimates: includesDraftEstimates })} aria-label="Markdown brief" />
     </main>
   );
 }

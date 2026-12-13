@@ -2,6 +2,8 @@ import { notFound } from 'next/navigation';
 import { AiDebugClient } from './panel';
 
 export default function AiDebugPage() {
-  if (process.env.NODE_ENV === 'production') notFound();
+  const allowed =
+    process.env.NODE_ENV !== 'production' || process.env.VERCEL_ENV === 'preview';
+  if (!allowed) notFound();
   return <AiDebugClient />;
 }

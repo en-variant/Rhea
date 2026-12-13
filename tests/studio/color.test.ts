@@ -178,13 +178,13 @@ describe('Spec 4 colour system', () => {
 
     expect(activeToasts()).toHaveLength(1);
 
-    // Still present at 7.5s
+    // Still present at 5.5s
     await act(async () => {
-      vi.advanceTimersByTime(7500);
+      vi.advanceTimersByTime(5500);
     });
     expect(activeToasts()).toHaveLength(1);
 
-    // Auto-dismissed at 8s
+    // Auto-dismissed at 6s
     await act(async () => {
       vi.advanceTimersByTime(600);
     });

@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
-import { Sparkles } from 'lucide-react';
+import { RotateCcw, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import type { StudioStep } from '@/lib/studio/copy';
 import type { StudioKnowledgeLevel } from '@/lib/studio/level';
+import type { DesignDoc } from '@/lib/studio/schema';
+import { useDesignStore } from '@/lib/studio/store';
 import {
   getTourStepsForLevel,
   readTourMemory,
@@ -13,11 +15,17 @@ import {
   writeTourMemory,
   type TourStepDef,
 } from '@/lib/studio/tourSteps';
+import {
+  applyCameraTransform,
+  computeCamera,
+  resetCameraTransform,
+} from '../camera';
 
 interface SpotlightTourProps {
   open: boolean;
   level: StudioKnowledgeLevel;
   jumpToStepId?: string | null;
+  photosEnabled?: boolean;
   onSelectStudioStep: (step: StudioStep) => void;
   onClose: (skipped: boolean) => void;
 }
@@ -29,51 +37,91 @@ interface TargetRect {
   height: number;
 }
 
+interface TourSnapshot {
+  step: StudioStep;
+  activePageId: string | null;
+  selectedBlockId: string | null;
+  openSectionId: string | null;
+  advancedOpen: boolean;
+  trying: boolean;
+  doc: DesignDoc | null;
+}
+
+function captureSnapshot(): TourSnapshot {
+  const s = useDesignStore.getState();
+  return {
+    step: s.ui.step,
+    activePageId: s.doc?.activePageId ?? null,
+    selectedBlockId: s.selectedBlockId,
+    openSectionId: s.ui.openSectionId,
+    advancedOpen: s.ui.advancedOpen,
+    trying: s.ui.trying,
+    doc: s.doc,
+  };
+}
+
+function restoreUiFromSnapshot(snap: TourSnapshot): void {
+  const s = useDesignStore.getState();
+  s.setStep(snap.step);
+  if (snap.activePageId) s.setActivePage(snap.activePageId);
+  s.selectBlock(snap.selectedBlockId);
+  s.setOpenSectionId(snap.openSectionId);
+  s.setAdvancedOpen(snap.advancedOpen);
+  s.setTrying(snap.trying);
+}
+
 function computeCardPosition(
   rect: TargetRect | null,
   vwW: number,
   vwH: number,
 ): React.CSSProperties {
-  if (!rect || vwW < 640) {
+  if (vwW < 640) {
     return {};
   }
-  const cardW = 340;
-  const cardH = 260;
+  if (!rect) {
+    return {
+      top: '50%',
+      left: '50%',
+      transform: 'translate(-50%, -50%)',
+    };
+  }
+  const cardW = 320;
+  const cardH = 280;
   const gap = 14;
   const margin = 16;
 
-  // 1. Below target
+  // 1. Right of target
+  if (rect.left + rect.width + gap + cardW <= vwW - margin) {
+    return {
+      top: Math.min(Math.max(margin, rect.top), Math.max(margin, vwH - cardH - margin)),
+      left: rect.left + rect.width + gap,
+    };
+  }
+  // 2. Left of target
+  if (rect.left - gap - cardW >= margin) {
+    return {
+      top: Math.min(Math.max(margin, rect.top), Math.max(margin, vwH - cardH - margin)),
+      left: rect.left - gap - cardW,
+    };
+  }
+  // 3. Below target
   if (rect.top + rect.height + gap + cardH <= vwH - margin) {
     return {
       top: rect.top + rect.height + gap,
       left: Math.min(Math.max(margin, rect.left), vwW - cardW - margin),
     };
   }
-  // 2. Above target
+  // 4. Above target
   if (rect.top - gap - cardH >= margin) {
     return {
       top: rect.top - gap - cardH,
       left: Math.min(Math.max(margin, rect.left), vwW - cardW - margin),
     };
   }
-  // 3. Right of target
-  if (rect.left + rect.width + gap + cardW <= vwW - margin) {
-    return {
-      top: Math.min(Math.max(margin, rect.top), vwH - cardH - margin),
-      left: rect.left + rect.width + gap,
-    };
-  }
-  // 4. Left of target
-  if (rect.left - gap - cardW >= margin) {
-    return {
-      top: Math.min(Math.max(margin, rect.top), vwH - cardH - margin),
-      left: rect.left - gap - cardW,
-    };
-  }
-  // 5. Safe bottom-right floating corner for large panels
+  // 5. Safe bottom-right floating corner for full-screen views
   return {
-    bottom: 24,
-    right: 24,
+    bottom: 20,
+    right: 20,
   };
 }
 
@@ -81,16 +129,20 @@ export function SpotlightTour({
   open,
   level,
   jumpToStepId,
+  photosEnabled = false,
   onSelectStudioStep,
   onClose,
 }: SpotlightTourProps) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = useReducedMotion() ?? false;
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const snapshotRef = useRef<TourSnapshot | null>(null);
+  const zoomedElRef = useRef<HTMLElement | null>(null);
+  const closedRef = useRef(false);
 
   const steps = useMemo<TourStepDef[]>(() => {
-    if (jumpToStepId) return [...TOUR_STEPS_25];
-    return getTourStepsForLevel(level);
-  }, [level, jumpToStepId]);
+    const base = jumpToStepId ? [...TOUR_STEPS_25] : getTourStepsForLevel(level);
+    return photosEnabled ? base : base.filter((s) => s.id !== 'photos');
+  }, [level, jumpToStepId, photosEnabled]);
 
   const initialIdx = useMemo(() => {
     if (jumpToStepId) {
@@ -107,6 +159,9 @@ export function SpotlightTour({
     h: typeof window !== 'undefined' ? window.innerHeight : 800,
   });
   const [showMeActive, setShowMeActive] = useState(false);
+  const [keepPromptPending, setKeepPromptPending] = useState<{
+    skipped: boolean;
+  } | null>(null);
   const [resumeOffer, setResumeOffer] = useState<number | null>(() => {
     if (jumpToStepId) return null;
     const mem = readTourMemory();
@@ -116,39 +171,65 @@ export function SpotlightTour({
     return null;
   });
 
+  // Capture snapshot when tour opens; restore UI state if unmounted unexpectedly
+  useEffect(() => {
+    if (!open) return;
+    if (!snapshotRef.current) {
+      snapshotRef.current = captureSnapshot();
+    }
+    return () => {
+      if (zoomedElRef.current) {
+        resetCameraTransform(zoomedElRef.current);
+        zoomedElRef.current = null;
+      }
+      if (snapshotRef.current) {
+        restoreUiFromSnapshot(snapshotRef.current);
+        snapshotRef.current = null;
+      }
+    };
+  }, [open]);
+
   const currentStep = steps[stepIdx] ?? null;
 
+  const resetView = useCallback(() => {
+    if (zoomedElRef.current) {
+      resetCameraTransform(zoomedElRef.current);
+      zoomedElRef.current = null;
+    }
+    setTargetRect(null);
+  }, []);
+
   useEffect(() => {
-    if (!open || !currentStep || resumeOffer !== null) return;
+    if (!open || closedRef.current || !currentStep || resumeOffer !== null || keepPromptPending !== null) {
+      return;
+    }
 
     onSelectStudioStep(currentStep.preferredStep);
 
-    let zoomedEl: HTMLElement | null = null;
-    let prevStyles: {
-      transform: string;
-      transition: string;
-      transformOrigin: string;
-      position: string;
-      zIndex: string;
-    } | null = null;
     let rafId = 0;
     let cancelled = false;
     let attempts = 0;
 
     const cleanupZoom = () => {
-      if (zoomedEl && prevStyles) {
-        zoomedEl.style.transform = prevStyles.transform;
-        zoomedEl.style.transition = prevStyles.transition;
-        zoomedEl.style.transformOrigin = prevStyles.transformOrigin;
-        zoomedEl.style.position = prevStyles.position;
-        zoomedEl.style.zIndex = prevStyles.zIndex;
+      if (zoomedElRef.current) {
+        resetCameraTransform(zoomedElRef.current);
+        zoomedElRef.current = null;
       }
-      zoomedEl = null;
-      prevStyles = null;
     };
 
     const measureAndZoom = () => {
       if (cancelled) return;
+      const vwW = window.innerWidth;
+      const vwH = window.innerHeight;
+      setViewport({ w: vwW, h: vwH });
+
+      if (currentStep.id === 'studio-overview') {
+        cleanupZoom();
+        setTargetRect(null);
+        cardRef.current?.focus();
+        return;
+      }
+
       const el = document.querySelector<HTMLElement>(
         `[data-tour="${currentStep.id}"]`,
       );
@@ -168,63 +249,61 @@ export function SpotlightTour({
       }
 
       if (typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        el.scrollIntoView({ block: 'center', inline: 'nearest' });
       }
 
-      const vwW = window.innerWidth;
-      const vwH = window.innerHeight;
-      setViewport({ w: vwW, h: vwH });
-
       // Reset before measuring natural rect
-      if (el.style.transform && zoomedEl === el && prevStyles) {
-        el.style.transform = prevStyles.transform;
+      if (zoomedElRef.current === el) {
+        resetCameraTransform(el);
+      } else if (zoomedElRef.current) {
+        resetCameraTransform(zoomedElRef.current);
       }
 
       const raw = el.getBoundingClientRect();
-      const canSafelyZoom =
-        !prefersReduced &&
-        currentStep.id !== 'studio-overview' &&
-        raw.width > 0 &&
-        raw.height > 0 &&
-        raw.width < vwW * 0.55 &&
-        raw.height < vwH * 0.65;
+      const cam = computeCamera(
+        { left: raw.left, top: raw.top, width: raw.width, height: raw.height },
+        { left: 0, top: 0, width: vwW, height: vwH },
+        { reducedMotion: prefersReduced },
+      );
 
-      const scale = canSafelyZoom ? 1.08 : 1;
-
-      if (canSafelyZoom) {
-        zoomedEl = el;
-        prevStyles = {
-          transform: el.style.transform,
-          transition: el.style.transition,
-          transformOrigin: el.style.transformOrigin,
-          position: el.style.position,
-          zIndex: el.style.zIndex,
-        };
-        el.style.transition = 'transform 400ms ease';
-        el.style.transformOrigin = 'center center';
-        el.style.transform = `scale(${scale})`;
-        if (!el.style.position) el.style.position = 'relative';
-        el.style.zIndex = '51';
+      if (!cam.fallbackSpotlightOnly) {
+        zoomedElRef.current = el;
+        applyCameraTransform(el, cam);
+      } else {
+        zoomedElRef.current = null;
       }
 
-      const extraW = raw.width * (scale - 1);
-      const extraH = raw.height * (scale - 1);
+      const extraW = raw.width * (cam.scale - 1);
+      const extraH = raw.height * (cam.scale - 1);
+      const top = Math.max(8, raw.top - extraH / 2 - 4);
+      const left = Math.max(8, raw.left - extraW / 2 - 4);
+      const right = Math.min(vwW - 8, raw.left + raw.width + extraW / 2 + 4);
+      const bottom = Math.min(vwH - 8, raw.top + raw.height + extraH / 2 + 4);
+
       setTargetRect({
-        top: Math.max(4, raw.top - extraH / 2 - 4),
-        left: Math.max(4, raw.left - extraW / 2 - 4),
-        width: Math.min(vwW - 8, raw.width * scale + 8),
-        height: Math.min(vwH - 8, raw.height * scale + 8),
+        top,
+        left,
+        width: Math.max(40, right - left),
+        height: Math.max(40, bottom - top),
       });
 
       cardRef.current?.focus();
     };
 
-    const startTimer = window.setTimeout(() => {
-      rafId = requestAnimationFrame(measureAndZoom);
-    }, 50);
+    const scheduleMeasure = () => {
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        void document.fonts.ready.then(() => {
+          if (!cancelled) rafId = requestAnimationFrame(measureAndZoom);
+        });
+      } else {
+        rafId = requestAnimationFrame(measureAndZoom);
+      }
+    };
+
+    scheduleMeasure();
 
     const onViewportChange = () => {
-      if (zoomedEl) cleanupZoom();
+      cleanupZoom();
       rafId = requestAnimationFrame(measureAndZoom);
     };
 
@@ -233,7 +312,6 @@ export function SpotlightTour({
 
     return () => {
       cancelled = true;
-      window.clearTimeout(startTimer);
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onViewportChange);
       window.removeEventListener('scroll', onViewportChange, true);
@@ -245,27 +323,62 @@ export function SpotlightTour({
     stepIdx,
     steps.length,
     resumeOffer,
+    keepPromptPending,
     prefersReduced,
     onSelectStudioStep,
   ]);
 
+  const finishAndRestore = useCallback(
+    (skipped: boolean, keepChanges: boolean) => {
+      closedRef.current = true;
+      if (zoomedElRef.current) {
+        resetCameraTransform(zoomedElRef.current);
+        zoomedElRef.current = null;
+      }
+      const snap = snapshotRef.current;
+      if (snap) {
+        if (!keepChanges && snap.doc) {
+          useDesignStore.setState({ doc: snap.doc });
+        }
+        restoreUiFromSnapshot(snap);
+        snapshotRef.current = null;
+      }
+      setKeepPromptPending(null);
+      setShowMeActive(false);
+      onClose(skipped);
+    },
+    [onClose],
+  );
+
+  const requestClose = useCallback(
+    (skipped: boolean) => {
+      const snap = snapshotRef.current;
+      const currentDoc = useDesignStore.getState().doc;
+      if (snap?.doc && currentDoc && snap.doc !== currentDoc) {
+        setKeepPromptPending({ skipped });
+        return;
+      }
+      finishAndRestore(skipped, true);
+    },
+    [finishAndRestore],
+  );
+
   const handleSkip = useCallback(() => {
     writeTourMemory({ level, lastStep: stepIdx, done: false });
-    setShowMeActive(false);
-    onClose(true);
-  }, [level, stepIdx, onClose]);
+    requestClose(true);
+  }, [level, stepIdx, requestClose]);
 
   const handleNext = useCallback(() => {
     setShowMeActive(false);
     if (stepIdx >= steps.length - 1) {
       writeTourMemory({ level, lastStep: steps.length - 1, done: true });
-      onClose(false);
+      requestClose(false);
     } else {
       const next = stepIdx + 1;
       setStepIdx(next);
       writeTourMemory({ level, lastStep: next, done: false });
     }
-  }, [stepIdx, steps.length, level, onClose]);
+  }, [stepIdx, steps.length, level, requestClose]);
 
   const handleBack = useCallback(() => {
     setShowMeActive(false);
@@ -279,6 +392,27 @@ export function SpotlightTour({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Tab' && cardRef.current) {
+        const focusables = Array.from(
+          cardRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+            return;
+          }
+          if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+            return;
+          }
+        }
+      }
       if (e.key === 'Escape') {
         e.preventDefault();
         handleSkip();
@@ -301,6 +435,46 @@ export function SpotlightTour({
   }, [open, handleSkip, handleNext, handleBack]);
 
   if (!open || steps.length === 0) return null;
+
+  if (keepPromptPending) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Keep tour changes"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-forestDeep/55 p-4"
+      >
+        <div
+          ref={cardRef}
+          tabIndex={-1}
+          className="w-full max-w-sm rounded-2xl border border-forest/20 bg-cream p-5 text-forestDeep shadow-2xl space-y-4 outline-none"
+        >
+          <h2 className="font-display text-lg font-semibold">
+            Keep what you changed while learning?
+          </h2>
+          <p className="text-xs text-forestDeep/80">
+            You made changes during the tour. Keep them or restore what you had before starting.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="primary"
+              className="min-h-10! px-3! py-1.5! text-xs!"
+              onClick={() => finishAndRestore(keepPromptPending.skipped, true)}
+            >
+              Keep my changes
+            </Button>
+            <Button
+              variant="secondary"
+              className="min-h-10! px-3! py-1.5! text-xs!"
+              onClick={() => finishAndRestore(keepPromptPending.skipped, false)}
+            >
+              Restore what I had
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (resumeOffer !== null) {
     return (
@@ -374,7 +548,7 @@ export function SpotlightTour({
             height: targetRect.height,
             boxShadow:
               '0 0 0 9999px rgba(17, 24, 39, 0.56), 0 0 0 4px rgba(184, 67, 47, 0.35)',
-            transition: prefersReduced ? 'none' : 'all 300ms ease',
+            transition: prefersReduced ? 'none' : 'opacity 150ms ease',
           }}
         />
       ) : (
@@ -388,7 +562,7 @@ export function SpotlightTour({
         aria-label={currentStep.title}
         tabIndex={-1}
         style={desktopCardStyle}
-        className="fixed z-52 w-full max-w-sm rounded-2xl border border-forest/20 bg-cream p-5 text-forestDeep shadow-2xl outline-none max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto! max-sm:left-3! max-sm:right-3! max-sm:w-auto max-sm:max-w-none"
+        className="fixed z-52 w-full max-w-[320px] rounded-2xl border border-forest/25 bg-cream p-5 text-forestDeep shadow-2xl outline-none max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto! max-sm:left-3! max-sm:right-3! max-sm:w-auto max-sm:max-w-none max-sm:max-h-[45vh] max-sm:overflow-y-auto"
       >
         <div className="sr-only" aria-live="polite">
           Step {stepIdx + 1} of {steps.length}. {currentStep.title}.{' '}
@@ -399,17 +573,28 @@ export function SpotlightTour({
           <span className="font-mono text-[11px] text-forestDeep/70">
             Step {stepIdx + 1} of {steps.length}
           </span>
-          <button
-            type="button"
-            onClick={handleSkip}
-            className="text-xs font-medium text-forestDeep/80 underline hover:text-forestDeep cursor-pointer"
-          >
-            Skip tour
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={resetView}
+              className="inline-flex items-center gap-1 text-xs font-medium text-forestDeep/80 underline hover:text-forestDeep cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+              <span>Reset view</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSkip}
+              className="text-xs font-medium text-forestDeep/80 underline hover:text-forestDeep cursor-pointer"
+            >
+              Skip tour
+            </button>
+          </div>
         </div>
 
         <div
           role="progressbar"
+          aria-label="Tour progress"
           aria-valuenow={stepIdx + 1}
           aria-valuemin={1}
           aria-valuemax={steps.length}

@@ -23,7 +23,7 @@ const CONFIG: Record<
   },
   unclear: {
     text: 'Unclear',
-    classes: 'bg-gold/20 text-forestDeep border-gold/50 wavy-underline',
+    classes: 'bg-gold/20 text-forestDeep border-gold/50',
     Icon: Waves,
   },
   missing: {
@@ -39,12 +39,12 @@ export function StatusBadge({ label, compact = false }: StatusBadgeProps) {
   return (
     <span
       data-status-badge=""
-      className={`inline-flex items-center gap-1.5 rounded-full border font-medium ${classes} ${
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap no-underline rounded-full border font-medium ${classes} ${
         compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-0.5 text-xs'
       }`}
     >
       <Icon className={compact ? 'w-3 h-3 shrink-0' : 'w-3.5 h-3.5 shrink-0'} aria-hidden="true" />
-      <span>{text}</span>
+      <span className="whitespace-nowrap no-underline">{text}</span>
     </span>
   );
 }

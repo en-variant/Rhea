@@ -1,12 +1,24 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { AlertCircle, CheckCircle2, Undo2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Maximize2,
+  Minimize2,
+  Redo2,
+  Save,
+  Undo2,
+  X,
+} from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import { useRheaStore } from '@/lib/store';
+import { aiRequestHash } from '@/lib/ai/requestHash';
+import type { AiCommonRequirement } from '@/lib/studio/aiPlan';
+import { fetchAiPlan, getCachedAiPlan } from '@/lib/studio/aiPlanClient';
 import { COACH_MESSAGES } from '@/lib/studio/copy';
 import {
   isStudioTestEnabled,
@@ -18,15 +30,16 @@ import {
   getStudioLevel,
   type StudioKnowledgeLevel,
 } from '@/lib/studio/level';
+import type { LayoutPlan } from '@/lib/studio/plan';
 import { useDesignStore } from '@/lib/studio/store';
 import { readTourMemory } from '@/lib/studio/tourSteps';
 import { CoachLine } from './CoachLine';
 import type { DeviceMode } from './DeviceFrame';
-import { PhotoPickerModal } from './PhotoPickerModal';
+import { autoFillPhotos, PhotoPickerModal } from './PhotoPickerModal';
 import { StepCheckSave } from './StepCheckSave';
 import { StepLook } from './StepLook';
 import { StepPages } from './StepPages';
-import { StepPlan } from './StepPlan';
+import { StepPlan, type StepPlanAiState } from './StepPlan';
 import { TopBar } from './TopBar';
 
 const LazyAdvancedDrawer = dynamic(
@@ -78,8 +91,10 @@ export default function StudioClient() {
   const historyLen = useDesignStore((s) => s.history.length);
   const futureLen = useDesignStore((s) => s.future.length);
   const answersChanged = useDesignStore((s) => s.answersChanged);
+  const lastActionSeq = useDesignStore((s) => s.lastActionSeq);
 
   const ensureSeeded = useDesignStore((s) => s.ensureSeeded);
+  const applyAiPlan = useDesignStore((s) => s.applyAiPlan);
   const applyNewSuggestions = useDesignStore((s) => s.applyNewSuggestions);
   const resetToAnswers = useDesignStore((s) => s.resetToAnswers);
   const removeBlock = useDesignStore((s) => s.removeBlock);
@@ -87,15 +102,18 @@ export default function StudioClient() {
   const setCoachMessage = useDesignStore((s) => s.setCoachMessage);
   const setAdvancedOpen = useDesignStore((s) => s.setAdvancedOpen);
   const setTourOpen = useDesignStore((s) => s.setTourOpen);
+  const fullscreen = useDesignStore((s) => s.ui.fullscreen);
+  const setFullscreen = useDesignStore((s) => s.setFullscreen);
   const setPhotoPickerSlotId = useDesignStore((s) => s.setPhotoPickerSlotId);
   const undo = useDesignStore((s) => s.undo);
   const redo = useDesignStore((s) => s.redo);
   const saveDesign = useDesignStore((s) => s.saveDesign);
 
   type ActiveToast =
-    | { id: number; kind: 'delete'; message: string; contextKey: string }
-    | { id: number; kind: 'saved'; message: string; contextKey: string }
-    | { id: number; kind: 'info'; message: string; contextKey: string };
+    | { id: number; kind: 'delete'; message: string; contextKey: string; actionSeq: number }
+    | { id: number; kind: 'saved'; message: string; contextKey: string; actionSeq: number }
+    | { id: number; kind: 'ai_ready'; message: string; contextKey: string; actionSeq: number }
+    | { id: number; kind: 'info'; message: string; contextKey: string; actionSeq: number };
 
   const [device, setDevice] = useState<DeviceMode>('desktop');
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
@@ -103,9 +121,21 @@ export default function StudioClient() {
   const [toastPaused, setToastPaused] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [photosEnabled, setPhotosEnabled] = useState(false);
+  const [rheaHydrated, setRheaHydrated] = useState(() =>
+    typeof window === 'undefined' || process.env.NODE_ENV === 'test'
+      ? true
+      : (useRheaStore.persist?.hasHydrated?.() ?? true),
+  );
   const [tourLevelOverride, setTourLevelOverride] =
     useState<StudioKnowledgeLevel | null>(null);
   const [tourJumpStepId, setTourJumpStepId] = useState<string | null>(null);
+  const [aiPlanStatus, setAiPlanStatus] =
+    useState<StepPlanAiState['status']>('idle');
+  const [aiPlanNote, setAiPlanNote] = useState<string | undefined>(undefined);
+  const [aiCommonReqs, setAiCommonReqs] = useState<AiCommonRequirement[]>([]);
+  const [aiRegenCount, setAiRegenCount] = useState(0);
+  const [pendingAiPlan, setPendingAiPlan] = useState<LayoutPlan | null>(null);
+  const lastPhotoCatRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'test') return;
@@ -124,14 +154,16 @@ export default function StudioClient() {
   const toastContextKey = `${activePageId ?? ''}:${step}`;
   const dialogOpen = confirmResetOpen || tourOpen || advancedOpen;
   const visibleToast =
-    !dialogOpen && activeToast && activeToast.contextKey === toastContextKey
+    !dialogOpen &&
+    activeToast &&
+    activeToast.contextKey === toastContextKey &&
+    lastActionSeq === activeToast.actionSeq
       ? activeToast
       : null;
 
   useEffect(() => {
     if (!visibleToast || toastPaused) return;
-    const hasAction = visibleToast.kind === 'delete' || visibleToast.kind === 'saved';
-    const ms = hasAction ? 8000 : 5000;
+    const ms = 6000;
     const timer = window.setTimeout(() => setActiveToast(null), ms);
     return () => window.clearTimeout(timer);
   }, [visibleToast, toastPaused]);
@@ -144,54 +176,172 @@ export default function StudioClient() {
   }, []);
 
   useEffect(() => {
+    if (rheaHydrated) return;
+    if (useRheaStore.persist?.hasHydrated?.()) {
+      const id = window.setTimeout(() => setRheaHydrated(true), 0);
+      return () => window.clearTimeout(id);
+    }
+    const unsub = useRheaStore.persist?.onFinishHydration?.(() => {
+      setRheaHydrated(true);
+    });
+    const fallbackTimer = window.setTimeout(() => {
+      setRheaHydrated(true);
+    }, 120);
+    return () => {
+      unsub?.();
+      window.clearTimeout(fallbackTimer);
+    };
+  }, [rheaHydrated]);
+
+  useEffect(() => {
+    if (!rheaHydrated) return;
     ensureSeeded(sampleParam ? null : analysis, answers, {
       siteName: user?.business,
       requestText: requestText.trim() ? requestText : undefined,
     });
-  }, [ensureSeeded, sampleParam, analysis, answers, user?.business, requestText]);
+  }, [rheaHydrated, ensureSeeded, sampleParam, analysis, answers, user?.business, requestText]);
 
   useEffect(() => {
-    if (!aiEnabled || aiConsent !== 'accepted' || !requestText.trim() || !doc?.plan) {
+    if (process.env.NODE_ENV === 'test' || !photosEnabled || !doc) {
       return;
     }
-    const storedPlan = doc.plan as {
-      understanding?: { businessType?: { confidence?: string; source?: string } };
-    };
+    const photoCategory =
+      (doc.plan as { plan?: { photoCategory?: string | null } } | null | undefined)
+        ?.plan?.photoCategory ?? null;
+    if (!photoCategory) {
+      lastPhotoCatRef.current = null;
+      return;
+    }
+    const catChanged =
+      lastPhotoCatRef.current !== null && lastPhotoCatRef.current !== photoCategory;
+    if (catChanged || (doc.photos?.length ?? 0) === 0) {
+      lastPhotoCatRef.current = photoCategory;
+      if (catChanged && (doc.photos?.length ?? 0) > 0) {
+        useDesignStore.getState().setSlotPhotos([]);
+      }
+      void autoFillPhotos(photoCategory);
+    } else if (lastPhotoCatRef.current === null) {
+      lastPhotoCatRef.current = photoCategory;
+    }
+  }, [photosEnabled, doc]);
+
+  useEffect(() => {
     if (
-      storedPlan.understanding?.businessType?.confidence !== 'low' ||
-      storedPlan.understanding?.businessType?.source !== 'default'
+      process.env.NODE_ENV === 'test' ||
+      !aiEnabled ||
+      aiConsent !== 'accepted' ||
+      sampleParam ||
+      !requestText.trim() ||
+      !doc?.plan
     ) {
       return;
     }
+    const hash = aiRequestHash(
+      requestText,
+      analysis?.projectType ?? 'website',
+    );
+    const cached = getCachedAiPlan(hash);
+    if (cached) {
+      if (cached.status === 'ok' && cached.plan) {
+        queueMicrotask(() => {
+          setAiPlanStatus('ok');
+          setAiPlanNote(cached.note);
+          setAiCommonReqs(cached.commonRequirements);
+          applyAiPlan(cached.plan!, analysis, answers, {
+            siteName: user?.business,
+            requestText,
+          });
+        });
+      }
+      return;
+    }
+
     let cancelled = false;
-    fetch('/api/ai/questions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'classify', text: requestText }),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (
-          cancelled ||
-          !data ||
-          data.status !== 'ok' ||
-          !data.classification?.businessType ||
-          data.classification.businessType === 'other'
-        ) {
-          return;
+    queueMicrotask(() => {
+      if (!cancelled) setAiPlanStatus('loading');
+    });
+    void fetchAiPlan(analysis, answers, requestText, hash).then((result) => {
+      if (cancelled) return;
+      setAiPlanNote(result.note);
+      setAiCommonReqs(result.commonRequirements);
+      if (result.status === 'ok' && result.plan) {
+        setAiPlanStatus('ok');
+        const currentUiStep = useDesignStore.getState().ui.step;
+        if (currentUiStep === 0) {
+          applyAiPlan(result.plan, analysis, answers, {
+            siteName: user?.business,
+            requestText,
+          });
+        } else {
+          setPendingAiPlan(result.plan);
+          setToastPaused(false);
+          setActiveToast({
+            id: Date.now(),
+            kind: 'ai_ready',
+            message: 'Smarter suggestions are ready.',
+            contextKey: `${useDesignStore.getState().ui.step}:${useDesignStore.getState().doc?.activePageId ?? ''}`,
+            actionSeq: useDesignStore.getState().lastActionSeq,
+          });
         }
-        useDesignStore.getState().replanBusinessType(
-          data.classification.businessType,
-          sampleParam ? null : analysis,
-          answers,
-          { siteName: user?.business, requestText },
-        );
-      })
-      .catch(() => {});
+      } else {
+        setAiPlanStatus(result.status);
+      }
+    });
     return () => {
       cancelled = true;
     };
-  }, [aiEnabled, aiConsent, requestText, doc?.plan, sampleParam, analysis, answers, user?.business]);
+  }, [
+    aiEnabled,
+    aiConsent,
+    requestText,
+    sampleParam,
+    analysis,
+    answers,
+    user?.business,
+    applyAiPlan,
+    doc?.plan,
+  ]);
+
+  const handleRegenerateAiPlan = useCallback(() => {
+    if (
+      !aiEnabled ||
+      aiConsent !== 'accepted' ||
+      !requestText.trim() ||
+      aiRegenCount >= 3
+    ) {
+      return;
+    }
+    setAiRegenCount((c) => c + 1);
+    setAiPlanStatus('loading');
+    const hash = aiRequestHash(
+      requestText,
+      analysis?.projectType ?? 'website',
+    );
+    void fetchAiPlan(analysis, answers, requestText, hash, {
+      bypassCache: true,
+    }).then((result) => {
+      setAiPlanNote(result.note);
+      setAiCommonReqs(result.commonRequirements);
+      if (result.status === 'ok' && result.plan) {
+        setAiPlanStatus('ok');
+        applyAiPlan(result.plan, analysis, answers, {
+          siteName: user?.business,
+          requestText,
+        });
+      } else {
+        setAiPlanStatus(result.status);
+      }
+    });
+  }, [
+    aiEnabled,
+    aiConsent,
+    requestText,
+    aiRegenCount,
+    analysis,
+    answers,
+    user?.business,
+    applyAiPlan,
+  ]);
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'test') return;
@@ -236,14 +386,18 @@ export default function StudioClient() {
 
   const handleDeleteWithToast = useCallback(
     (pageId: string, blockId: string, friendlyName: string) => {
+      const pageName =
+        useDesignStore.getState().doc?.pages.find((p) => p.id === pageId)?.name ??
+        'page';
       const res = removeBlock(pageId, blockId);
       if (res.ok) {
         setToastPaused(false);
         setActiveToast({
           id: Date.now(),
           kind: 'delete',
-          message: `${friendlyName} removed.`,
+          message: `${friendlyName} removed from ${pageName}.`,
           contextKey: toastContextKey,
+          actionSeq: useDesignStore.getState().lastActionSeq,
         });
         setCoachMessage(COACH_MESSAGES.sectionRemoved(friendlyName));
       }
@@ -254,6 +408,25 @@ export default function StudioClient() {
   const handleSave = useCallback(() => {
     const res = saveDesign();
     if (res.ok) {
+      const photosToTrack = useDesignStore.getState().doc?.photos ?? [];
+      const seenIds = new Set<string>();
+      for (const p of photosToTrack) {
+        if (!p.tracked && p.downloadLocation && !seenIds.has(p.id)) {
+          seenIds.add(p.id);
+          void fetch('/api/studio/photos/track', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              photoId: p.id,
+              downloadLocation: p.downloadLocation,
+            }),
+          })
+            .then((r) => {
+              if (r.ok) useDesignStore.getState().markPhotoTracked(p.id);
+            })
+            .catch(() => {});
+        }
+      }
       appendBoardLog({
         topicId: 'design',
         from: 'empty',
@@ -267,10 +440,35 @@ export default function StudioClient() {
         kind: 'saved',
         message: COACH_MESSAGES.saved,
         contextKey: toastContextKey,
+        actionSeq: useDesignStore.getState().lastActionSeq,
       });
       setCoachMessage(COACH_MESSAGES.saved);
     }
   }, [saveDesign, appendBoardLog, setCoachMessage, toastContextKey]);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const raf = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      document.body.style.overflow = prev;
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+    };
+  }, [fullscreen]);
+
+  const activePageName =
+    doc?.pages.find((p) => p.id === doc.activePageId)?.name ??
+    doc?.pages[0]?.name ??
+    'Home';
+  const canRequestBrowserFs =
+    typeof document !== 'undefined' &&
+    typeof document.documentElement.requestFullscreen === 'function';
 
   if (!doc) {
     return (
@@ -283,54 +481,138 @@ export default function StudioClient() {
   return (
     <div
       data-tour="studio-overview"
-      className={`${STUDIO_FONT_VARIABLES_CLASS} flex h-dvh flex-col overflow-hidden bg-cream text-forestDeep font-sans`}
+      data-fullscreen={fullscreen ? 'true' : 'false'}
+      className={`${STUDIO_FONT_VARIABLES_CLASS} flex flex-col overflow-hidden bg-cream text-forestDeep font-sans ${
+        fullscreen ? 'fixed inset-0 z-40 h-dvh' : 'h-dvh'
+      }`}
     >
-      <TopBar
-        from={from}
-        step={step}
-        device={device}
-        canUndo={historyLen > 0}
-        canRedo={futureLen > 0}
-        onBack={handleBack}
-        onSelectStep={setStep}
-        onChangeDevice={setDevice}
-        onUndo={() => {
-          undo();
-          setActiveToast(null);
-          setCoachMessage(COACH_MESSAGES.undid);
-        }}
-        onRedo={() => {
-          redo();
-          setActiveToast(null);
-          setCoachMessage(COACH_MESSAGES.redid);
-        }}
-        onOpenTour={() => {
-          setTourLevelOverride(null);
-          setTourJumpStepId(null);
-          setTourOpen(true);
-        }}
-        onOpenFullTour={() => {
-          setTourLevelOverride('new');
-          setTourJumpStepId(null);
-          setTourOpen(true);
-        }}
-        onOpenQuickTour={() => {
-          setTourLevelOverride('basic');
-          setTourJumpStepId(null);
-          setTourOpen(true);
-        }}
-        onJumpToTourStep={(id) => {
-          setTourLevelOverride('new');
-          setTourJumpStepId(id);
-          setTourOpen(true);
-        }}
-        onRequestReset={() => setConfirmResetOpen(true)}
-        onOpenAdvanced={() => setAdvancedOpen(true)}
-        onOpenDownloads={() => setStep(3)}
-        onSaveDesign={handleSave}
-      />
+      {fullscreen ? (
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-forest/15 bg-cream px-4 py-2 text-xs">
+          <div className="flex items-center gap-3">
+            <Button
+              variant="secondary"
+              className="min-h-9! px-3! py-1! text-xs!"
+              onClick={() => {
+                setFullscreen(false);
+                requestAnimationFrame(() => {
+                  document
+                    .querySelector<HTMLElement>('[data-fullscreen-toggle="true"]')
+                    ?.focus();
+                });
+              }}
+            >
+              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Exit full screen</span>
+            </Button>
+            <span className="font-semibold text-forestDeep">
+              {activePageName}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="ghost"
+              disabled={historyLen === 0}
+              aria-label="Undo"
+              className="min-h-9! px-2.5! py-1! text-xs!"
+              onClick={() => {
+                undo();
+                setActiveToast(null);
+                setCoachMessage(COACH_MESSAGES.undid);
+              }}
+            >
+              <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Undo</span>
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={futureLen === 0}
+              aria-label="Redo"
+              className="min-h-9! px-2.5! py-1! text-xs!"
+              onClick={() => {
+                redo();
+                setActiveToast(null);
+                setCoachMessage(COACH_MESSAGES.redid);
+              }}
+            >
+              <Redo2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Redo</span>
+            </Button>
+            {canRequestBrowserFs ? (
+              <Button
+                variant="ghost"
+                className="min-h-9! px-2.5! py-1! text-xs!"
+                onClick={() => {
+                  if (document.fullscreenElement) {
+                    void document.exitFullscreen?.();
+                  } else {
+                    void document.documentElement.requestFullscreen?.();
+                  }
+                }}
+              >
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Hide browser bars</span>
+              </Button>
+            ) : null}
+            <Button
+              variant="primary"
+              className="min-h-9! px-3! py-1! text-xs!"
+              onClick={handleSave}
+            >
+              <Save className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Save</span>
+            </Button>
+          </div>
+        </header>
+      ) : (
+        <>
+          <TopBar
+            from={from}
+            step={step}
+            device={device}
+            canUndo={historyLen > 0}
+            canRedo={futureLen > 0}
+            onBack={handleBack}
+            onSelectStep={setStep}
+            onChangeDevice={setDevice}
+            onUndo={() => {
+              undo();
+              setActiveToast(null);
+              setCoachMessage(COACH_MESSAGES.undid);
+            }}
+            onRedo={() => {
+              redo();
+              setActiveToast(null);
+              setCoachMessage(COACH_MESSAGES.redid);
+            }}
+            onOpenTour={() => {
+              setTourLevelOverride(null);
+              setTourJumpStepId(null);
+              setTourOpen(true);
+            }}
+            onOpenFullTour={() => {
+              setTourLevelOverride('new');
+              setTourJumpStepId(null);
+              setTourOpen(true);
+            }}
+            onOpenQuickTour={() => {
+              setTourLevelOverride('basic');
+              setTourJumpStepId(null);
+              setTourOpen(true);
+            }}
+            onJumpToTourStep={(id) => {
+              setTourLevelOverride('new');
+              setTourJumpStepId(id);
+              setTourOpen(true);
+            }}
+            onRequestReset={() => setConfirmResetOpen(true)}
+            onOpenAdvanced={() => setAdvancedOpen(true)}
+            onOpenDownloads={() => setStep(3)}
+            onSaveDesign={handleSave}
+          />
 
-      <CoachLine step={step} />
+          <CoachLine step={step} />
+        </>
+      )}
 
       {answersChanged && !bannerDismissed ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-forest/15 bg-creamSoft px-4 py-2 text-xs">
@@ -369,6 +651,17 @@ export default function StudioClient() {
             analysis={sampleParam ? null : analysis}
             answers={answers}
             siteName={user?.business}
+            aiState={
+              aiEnabled && aiConsent === 'accepted' && !sampleParam
+                ? {
+                    status: aiPlanStatus,
+                    note: aiPlanNote,
+                    commonRequirements: aiCommonReqs,
+                    regenerateCount: aiRegenCount,
+                    onRegenerate: handleRegenerateAiPlan,
+                  }
+                : undefined
+            }
           />
         ) : null}
         {step === 1 ? <StepLook device={device} answers={answers} /> : null}
@@ -402,6 +695,7 @@ export default function StudioClient() {
           open={tourOpen}
           level={tourLevelOverride ?? getStudioLevel()}
           jumpToStepId={tourJumpStepId}
+          photosEnabled={photosEnabled}
           onSelectStudioStep={setStep}
           onClose={(skipped) => {
             setTourOpen(false);
@@ -413,6 +707,7 @@ export default function StudioClient() {
                 kind: 'info',
                 message: 'You can reopen the tour from the ? menu.',
                 contextKey: toastContextKey,
+                actionSeq: useDesignStore.getState().lastActionSeq,
               });
             }
           }}
@@ -427,6 +722,9 @@ export default function StudioClient() {
           role="dialog"
           aria-modal="true"
           aria-label="Start over from my answers"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConfirmResetOpen(false);
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-forestDeep/40 p-4"
         >
           <div className="w-full max-w-sm rounded-2xl border border-forest/15 bg-cream p-5 shadow-lg">
@@ -489,13 +787,28 @@ export default function StudioClient() {
               duration: prefersReduced ? 0 : 0.2,
               ease: [0.33, 1, 0.68, 1],
             }}
-            className="fixed bottom-20 left-1/2 z-30 -translate-x-1/2 flex flex-wrap items-center gap-3 rounded-2xl border border-forest/40 bg-forestDeep px-4 py-2.5 text-cream shadow-xl"
+            className="fixed top-24 right-4 z-40 flex max-w-md flex-wrap items-center gap-3 rounded-2xl border border-cream/25 bg-forestDeep px-4 py-2.5 text-cream shadow-2xl"
           >
             {visibleToast.kind === 'saved' ? (
               <CheckCircle2
                 className="h-4 w-4 text-coral shrink-0"
                 aria-hidden="true"
               />
+            ) : visibleToast.kind === 'ai_ready' && pendingAiPlan ? (
+              <Button
+                variant="secondary"
+                className="min-h-10! px-3! py-1.5! text-xs!"
+                onClick={() => {
+                  applyAiPlan(pendingAiPlan, analysis, answers, {
+                    siteName: user?.business,
+                    requestText,
+                  });
+                  setPendingAiPlan(null);
+                  setActiveToast(null);
+                }}
+              >
+                Use them
+              </Button>
             ) : null}
             <span className="text-sm font-medium">{visibleToast.message}</span>
             {visibleToast.kind === 'delete' ? (
@@ -534,6 +847,21 @@ export default function StudioClient() {
                   View brief
                 </Button>
               </>
+            ) : visibleToast.kind === 'ai_ready' && pendingAiPlan ? (
+              <Button
+                variant="secondary"
+                className="min-h-10! px-3! py-1.5! text-xs!"
+                onClick={() => {
+                  applyAiPlan(pendingAiPlan, analysis, answers, {
+                    siteName: user?.business,
+                    requestText,
+                  });
+                  setPendingAiPlan(null);
+                  setActiveToast(null);
+                }}
+              >
+                Use them
+              </Button>
             ) : null}
             <button
               type="button"

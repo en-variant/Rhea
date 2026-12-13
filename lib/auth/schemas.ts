@@ -120,5 +120,6 @@ export const SaveBriefSchema = z
     id: z.string().trim().min(1).max(100).optional(),
     title: z.string().trim().min(1).max(120),
     state: z.unknown(),
+    ownerId: z.string().max(100).optional(),
   })
   .strict();

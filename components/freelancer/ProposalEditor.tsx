@@ -167,7 +167,7 @@ function Website({ value, context, selected, editing, select, device, exportRef,
         if (id === 'gallery') return block(id, <section className={styles.siteSection}><div className={styles.sectionHeading}><div><p className={styles.eyebrow}>02 / VISUALS</p><h3>Gallery</h3></div><span>Sample artwork</span></div>
           <div className={styles.gallery} data-gallery={v.gallery}>{[0,1,2].map(i => <div key={i}><Artwork index={i}/></div>)}</div></section>);
         return block(id, <section className={styles.siteSection}><div className={styles.contact} data-contact={v.contact}>
-          <div><p className={styles.eyebrow}>03 / CONNECT</p><h3>Let's get in touch.</h3><p>Sample contact section. No information is sent.</p></div>
+          <div><p className={styles.eyebrow}>03 / CONNECT</p><h3>Let&apos;s get in touch.</h3><p>Sample contact section. No information is sent.</p></div>
           <form onSubmit={e => { e.preventDefault(); setMessage('Demo only — nothing was submitted.'); }}>
             <label>Name<input placeholder="Your name" tabIndex={editing ? -1 : undefined}/></label>
             <label>Email<input type="email" placeholder="Your email" tabIndex={editing ? -1 : undefined}/></label>
@@ -407,4 +407,29 @@ export function ProposalEditor({ value, onChange, disabled, level, context, orig
       <div className={styles.tools}><button type="button" onClick={() => void copy()}><Copy size={15}/> Copy summary</button>{expanded && save && <button type="button" className={styles.saveButton} disabled={save.disabled} onClick={() => void save.action()}>{disabled ? 'Saving…' : 'Save proposal'}</button>}</div>
     </div>
   </div></div>;
+}
+
+export function SharedDesignCanvas({ value, context }: {value: StudioProposal; context: DesignContext}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const [device,setDevice] = useState<DeviceType>('desktop');
+  const [notice,setNotice] = useState('');
+  async function download() {
+    if (!ref.current) return;
+    try {
+      const url = await toPng(ref.current,{pixelRatio:2,style:{transform:'none'}});
+      const a=document.createElement('a'); a.href=url; a.download='rhea-design-proposal.png'; a.click();
+    } catch {setNotice('Could not export the image. Try again.');}
+  }
+  return <div className="space-y-3">
+    <div className="flex flex-wrap items-center gap-2">
+      {(['desktop','tablet','mobile'] as const).map(d=><button key={d} type="button" aria-pressed={device===d} onClick={()=>setDevice(d)} className="rounded-lg border border-forest/25 px-3 py-2 capitalize text-sm">{d}</button>)}
+      <button type="button" onClick={()=>void download()} className="rounded-lg border border-forest/25 px-3 py-2 text-sm">Download PNG</button>
+    </div>
+    {notice && <p role="alert">{notice}</p>}
+    <div ref={viewport} className="max-h-[75vh] overflow-auto rounded-xl border border-forest/15 bg-white print:max-h-none print:overflow-visible">
+      <Website value={value} context={context} selected="hero" editing={false} select={()=>{}} device={device} exportRef={ref} navigate={id=>scrollCanvasSection(viewport.current,id)}/>
+    </div>
+    <p className="text-xs text-forestDeep/75">Sample content and artwork only. The proposal does not change the original brief.</p>
+  </div>;
 }

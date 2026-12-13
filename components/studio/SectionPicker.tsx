@@ -1,15 +1,15 @@
 'use client';
 
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
-import { BLOCK_CATALOG_MAP, createDefaultBlock } from '@/lib/studio/blocks';
+import { BLOCK_CATALOG_MAP } from '@/lib/studio/blocks';
 import { FRIENDLY_BLOCKS, PICKER_GROUPS } from '@/lib/studio/copy';
 import { canSuggestSection, type LayoutPlan } from '@/lib/studio/plan';
-import type { Block, BlockType, Page } from '@/lib/studio/schema';
+import type { BlockType, Page } from '@/lib/studio/schema';
 import { useDesignStore } from '@/lib/studio/store';
 import type { Understanding } from '@/lib/studio/understand';
-import { BlockRenderer } from './blocks/BlockRenderer';
+import { SectionThumbSvg } from './SectionThumbSvg';
 
 interface SectionPickerProps {
   open: boolean;
@@ -18,75 +18,6 @@ interface SectionPickerProps {
   onSelect: (type: BlockType) => void;
   onClose: () => void;
 }
-
-const THUMB_CONTEXT = {
-  pageNames: ['Home', 'Menu', 'About', 'Contact'],
-  activePageName: 'Home',
-  preview: false,
-};
-
-const THUMB_BLOCK_CACHE = new Map<BlockType, Block>();
-
-function getThumbBlock(type: BlockType): Block {
-  let cached = THUMB_BLOCK_CACHE.get(type);
-  if (!cached) {
-    cached = createDefaultBlock(type, { siteName: 'Rhea' });
-    THUMB_BLOCK_CACHE.set(type, cached);
-  }
-  return cached;
-}
-
-const LiveSectionThumb = memo(function LiveSectionThumb({
-  type,
-}: {
-  type: BlockType;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = useState(
-    () => typeof IntersectionObserver === 'undefined',
-  );
-
-  useEffect(() => {
-    if (visible || typeof IntersectionObserver === 'undefined') return;
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setVisible(true);
-          obs.disconnect();
-        }
-      },
-      { rootMargin: '120px' },
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [visible]);
-
-  const block = useMemo(() => getThumbBlock(type), [type]);
-
-  return (
-    <div
-      ref={ref}
-      aria-hidden="true"
-      className="relative h-24 w-full overflow-hidden rounded-lg border border-forest/15 bg-creamSoft/60"
-    >
-      {visible ? (
-        <div
-          className="studio-canvas pointer-events-none origin-top-left"
-          style={{
-            width: 800,
-            transform: 'scale(0.28)',
-          }}
-        >
-          <BlockRenderer block={block} context={THUMB_CONTEXT} />
-        </div>
-      ) : (
-        <div className="h-full w-full bg-creamSoft/40" />
-      )}
-    </div>
-  );
-});
 
 export function SectionPicker({
   open,
@@ -178,7 +109,7 @@ export function SectionPicker({
 
   if (!open) return null;
 
-  const atPageLimit = page.blocks.length >= 20;
+  const atPageLimit = page.blocks.length >= 24;
 
   const handleCardSelect = (type: BlockType) => {
     if (type === 'checkoutForm') {
@@ -267,7 +198,7 @@ export function SectionPicker({
         }`}
       >
         <div className="space-y-2">
-          <LiveSectionThumb type={type} />
+          <SectionThumbSvg type={type} />
           <div>
             <p className="text-sm font-semibold text-forestDeep">
               {friendly.name}
@@ -298,6 +229,9 @@ export function SectionPicker({
       role="dialog"
       aria-modal="true"
       aria-label="Add a section"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-forestDeep/45 p-4"
     >
       <div className="flex max-h-[85vh] w-full max-w-4xl flex-col rounded-2xl border border-forest/20 bg-cream text-forestDeep shadow-2xl">

@@ -39,7 +39,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [accountsAvailable, setAccountsAvailable] = useState(true);
-  const refreshPromiseRef = useRef<Promise<boolean> | null>(null);
+  const refreshPromiseRef = useRef<Promise<AuthUser | null> | null>(null);
+
+  const tryRefreshTokens = useCallback(async (): Promise<AuthUser | null> => {
+    if (refreshPromiseRef.current) return refreshPromiseRef.current;
+    const promise = (async () => {
+      try {
+        const res = await fetch('/api/auth/refresh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        });
+        if (!res.ok) return null;
+        const data = (await res.json()) as { user?: AuthUser | null };
+        if (data.user) setUser(data.user);
+        return data.user ?? null;
+      } catch {
+        return null;
+      } finally {
+        refreshPromiseRef.current = null;
+      }
+    })();
+    refreshPromiseRef.current = promise;
+    return promise;
+  }, []);
 
   const refreshSession = useCallback(async (): Promise<AuthUser | null> => {
     try {
@@ -53,11 +76,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = (await response.json()) as {
         user?: AuthUser | null;
         accountsAvailable?: boolean;
+        canRefresh?: boolean;
       };
       if (typeof data.accountsAvailable === 'boolean') {
         setAccountsAvailable(data.accountsAvailable);
       }
-      const nextUser = data.user ?? null;
+      const nextUser = data.user ?? (data.canRefresh ? await tryRefreshTokens() : null);
       setUser(nextUser);
       return nextUser;
     } catch {
@@ -65,7 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tryRefreshTokens]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -73,29 +97,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [refreshSession]);
-
-  const tryRefreshTokens = useCallback(async (): Promise<boolean> => {
-    if (refreshPromiseRef.current) return refreshPromiseRef.current;
-    const promise = (async () => {
-      try {
-        const res = await fetch('/api/auth/refresh', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: '{}',
-        });
-        if (!res.ok) return false;
-        const data = (await res.json()) as { user?: AuthUser | null };
-        if (data.user) setUser(data.user);
-        return true;
-      } catch {
-        return false;
-      } finally {
-        refreshPromiseRef.current = null;
-      }
-    })();
-    refreshPromiseRef.current = promise;
-    return promise;
-  }, []);
 
   const authFetch = useCallback(
     async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {

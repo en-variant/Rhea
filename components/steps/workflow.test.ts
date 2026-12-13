@@ -69,6 +69,42 @@ describe('Rhea workflow state', () => {
     expect(state().analysis).toBe(analysis);
   });
 
+  it('clears consent errors and allows retry after a failed regeneration', () => {
+    startRequest();
+    state().setAiConsent('accepted');
+    const requestHash = 'retry-after-regeneration';
+
+    expect(state().startAiQuestions(requestHash, true)).toBe(true);
+    state().completeAiQuestions(requestHash, 'failed', [], null, 'Temporary provider error.');
+    expect(state().aiRegeneratedHash).toBeNull();
+    expect(state().aiQuestions.message).toBe('Temporary provider error.');
+    expect(state().startAiQuestions(requestHash, true)).toBe(true);
+
+    state().setAiConsent('declined');
+    expect(state()).toMatchObject({
+      aiConsent: 'declined',
+      aiEnabled: false,
+      aiQuestions: { status: 'idle', questions: [], requestHash: null, message: null },
+    });
+  });
+
+  it('restarts AI questions when the settings toggle is re-enabled after an error', () => {
+    startRequest();
+    state().setAiConsent('accepted');
+    const requestHash = 'settings-retry';
+    expect(state().startAiQuestions(requestHash)).toBe(true);
+    state().completeAiQuestions(requestHash, 'failed', [], null, 'Temporary provider error.');
+
+    state().setAiEnabled(false);
+    state().setAiEnabled(true);
+
+    expect(state()).toMatchObject({
+      aiEnabled: true,
+      aiQuestions: { status: 'idle', requestHash: null, message: null },
+    });
+    expect(state().startAiQuestions(requestHash)).toBe(true);
+  });
+
   it('preserves answers, edits, drafts and question position on unchanged navigation', () => {
     const { analysis, item } = startRequest();
     state().setCurrentStep(3);

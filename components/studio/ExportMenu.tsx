@@ -98,11 +98,20 @@ export function ExportMenu({ doc, answers, onAnnounce }: ExportMenuProps) {
       </Button>
 
       {open ? (
-        <div
-          role="menu"
-          aria-label="Export options"
-          className="absolute right-0 top-12 z-40 w-60 rounded-2xl border border-forest/20 bg-cream p-2 shadow-lg space-y-1"
-        >
+        <>
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 z-30"
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen(false);
+            }}
+          />
+          <div
+            role="menu"
+            aria-label="Export options"
+            className="absolute right-0 top-12 z-40 w-60 rounded-2xl border border-forest/20 bg-cream p-2 shadow-lg space-y-1"
+          >
           <button
             type="button"
             role="menuitem"
@@ -191,6 +200,7 @@ export function ExportMenu({ doc, answers, onAnnounce }: ExportMenuProps) {
             </p>
           ) : null}
         </div>
+        </>
       ) : null}
     </div>
   );

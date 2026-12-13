@@ -20,6 +20,7 @@ export interface ImportedBrief {
   estimate?: Estimate;
   status?: ProjectStatus;
   completedAt?: string;
+  sourceSnapshotId?: string;
 }
 
 export function parseBriefLink(input: string): {
@@ -72,6 +73,7 @@ export function readImportedBrief(record: unknown): ImportedBrief | null {
       title: r.title,
       encoded: state.encoded,
       importedAt: typeof state.importedAt === "string" ? state.importedAt : r.updatedAt,
+      ...(typeof state.sourceSnapshotId === "string" && /^snap_[a-zA-Z0-9-]{1,80}$/.test(state.sourceSnapshotId) ? { sourceSnapshotId: state.sourceSnapshotId } : {}),
       ...(estimate.success ? { estimate: estimate.data } : {}),
       ...(state.status === "completed" && typeof state.completedAt === "string" && Number.isFinite(Date.parse(state.completedAt)) ? { completedAt: state.completedAt } : {}),
       ...(PROJECT_STATUSES.includes(state.status as ProjectStatus) ? { status: state.status as ProjectStatus } : {}),
@@ -133,6 +135,6 @@ export function inspectBrief(state: EncodableShareState) {
 export function serializeImportedBrief(record: ImportedBrief) {
   return {
     _id: record.id, title: record.title, updatedAt: record.importedAt,
-    state: { kind: "freelancer-import-v1", encoded: record.encoded, importedAt: record.importedAt, ...(record.status ? { status: record.status } : {}), ...(record.status === "completed" && record.completedAt ? { completedAt: record.completedAt } : {}), ...(record.estimate ? { estimate: record.estimate } : {}) },
+    state: { kind: "freelancer-import-v1", encoded: record.encoded, ...(record.sourceSnapshotId ? { sourceSnapshotId: record.sourceSnapshotId } : {}), importedAt: record.importedAt, ...(record.status ? { status: record.status } : {}), ...(record.status === "completed" && record.completedAt ? { completedAt: record.completedAt } : {}), ...(record.estimate ? { estimate: record.estimate } : {}) },
   };
 }

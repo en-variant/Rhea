@@ -14,9 +14,10 @@ import { seedFromAnswers } from "@/lib/studio/seed";
 import { readEstimateReference, referenceTotal } from "@/lib/estimate-reference";
 import { priceRange } from "@/lib/freelancer-estimate";
 
-const authFetch = vi.hoisted(() => vi.fn());
+const { authFetch, inboxFetch } = vi.hoisted(() => ({ authFetch: vi.fn(), inboxFetch: vi.fn() }));
+const routedFetch = (url: string, init?: RequestInit) => url === "/api/conversations" ? inboxFetch(url, init) : authFetch(url, init);
 vi.mock("@/components/auth/AuthProvider", () => ({
-  useAuth: () => ({ authFetch }),
+  useAuth: () => ({ authFetch: routedFetch }),
 }));
 vi.mock("@/components/studio/ReadOnlyStudio", () => ({ ReadOnlyStudio: () => <p>Client prototype preview</p> }));
 vi.mock("@/components/stage/OptionContent", () => ({
@@ -57,6 +58,7 @@ beforeEach(() => {
   });
   sessionStorage.clear();
   authFetch.mockReset();
+  inboxFetch.mockReset().mockResolvedValue({ok:true,json:async()=>({conversations:[]})});
 });
 afterEach(() => {
   cleanup();
@@ -412,4 +414,87 @@ it("supports fixed-only estimates, shares them without a rate, and reloads the s
   fireEvent.click(screen.getByRole("button",{name:"Project estimate"}));
   expect(screen.getByLabelText("One scrolling page fixed price")).toHaveValue(4500);
   expect(screen.getByTestId("project-total")).toHaveTextContent("₹4,500 – ₹4,500");
+});
+
+
+it("imports an authorized inbox snapshot only once using the existing project workflow", async () => {
+  const user = { ...guest, guest: false, id: "inbox-freelancer" };
+  window.history.replaceState(null, "", "/workspace#received=snap_test");
+  const snapshotState = { projectType: "website", text: state.text, answers: [], analysisItems: [], editedBriefValues: {}, design: null };
+  let postCount = 0;
+  authFetch.mockImplementation(async (url, init) => {
+    if (url === "/api/snapshots/snap_test") return {ok:true, json:async()=>({snapshot:{state:snapshotState}})};
+    if (url === "/api/briefs" && init?.method === "POST") {
+      postCount++;
+      const body = JSON.parse(init.body);
+      return {ok:true,json:async()=>({brief:{_id:"received-1",title:body.title,state:body.state,updatedAt:new Date().toISOString()}})};
+    }
+    return {ok:true,json:async()=>({briefs:[]})};
+  });
+  try {
+    render(<FreelancerDashboard user={user} onLogout={vi.fn()} />);
+    const button = await screen.findByRole("button", {name:"Import received brief"});
+    await waitFor(()=>expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await screen.findByText("Client brief imported.");
+    fireEvent.click(button);
+    await screen.findByText("Already saved. Opened the existing brief.");
+    expect(postCount).toBe(1);
+  } finally {
+    window.history.replaceState(null, "", "/");
+  }
+});
+
+it("shows new incoming requests directly in the dashboard and imports the authorized snapshot", async () => {
+  const user = {...guest, id:"free1", guest:false};
+  const snapshotState = { projectType:"website", text: state.text, answers:[], analysisItems:[], editedBriefValues:{}, design:null };
+  inboxFetch.mockResolvedValue({ok:true,json:async()=>({conversations:[
+    {id:"conv1", snapshotId:"snap_test", freelancerUserId:user.id, clientName:"Client One", status:"requested", createdAt:new Date().toISOString()},
+    {id:"conv2", snapshotId:"snap_other", freelancerUserId:"other", clientName:"Other client", status:"requested", createdAt:new Date().toISOString()}
+  ]})});
+  authFetch.mockImplementation(async (url, init) => {
+    if (url === "/api/snapshots/snap_test") return {ok:true,json:async()=>({snapshot:{state:snapshotState}})};
+    if (init?.method === "POST") { const body = JSON.parse(init.body); return {ok:true,json:async()=>({brief:{_id:"received",title:body.title,state:body.state,updatedAt:new Date().toISOString()}})}; }
+    return {ok:true,json:async()=>({briefs:[]})};
+  });
+  render(<FreelancerDashboard user={user} onLogout={vi.fn()}/>);
+  await screen.findByText("Client One");
+  expect(screen.queryByText("Other client")).not.toBeInTheDocument();
+  expect(screen.getByRole("link",{name:"View request & chat"})).toHaveAttribute("href","/inbox/conv1");
+  const button = screen.getByRole("button",{name:"Open brief in estimator"});
+  await waitFor(()=>expect(button).toBeEnabled());
+  fireEvent.click(button);
+  await screen.findByText("Client brief imported.");
+  expect(screen.getByText(state.text)).toBeInTheDocument();
+});
+
+it("saves current prices and sends both proposal types to the matching accepted conversation", async () => {
+  const user = {...guest,id:"free-share",guest:false,hourlyRate:{amount:500,currency:"INR" as const}};
+  const snapshotState = {projectType:"website",text:state.text,answers:[],analysisItems:[],editedBriefValues:{},design:null};
+  inboxFetch.mockResolvedValue({ok:true,json:async()=>({conversations:[{id:"conv-share",snapshotId:"snap_share",freelancerUserId:user.id,clientName:"Client Share",status:"accepted",createdAt:new Date().toISOString()}]})});
+  const calls: Array<{url:string;body:{state:{sourceSnapshotId?:string;estimate:{rate:{amount:number};proposal?:unknown}}}}> = [];
+  authFetch.mockImplementation(async (url,init)=>{
+    if(url === "/api/snapshots/snap_share") return {ok:true,json:async()=>({snapshot:{state:snapshotState}})};
+    if(init?.method==="POST") {
+      const body=JSON.parse(init.body); calls.push({url,body});
+      if(url.endsWith("/attachments")) return {ok:true,json:async()=>({ok:true})};
+      return {ok:true,json:async()=>({brief:{_id:"share-project",title:body.title,state:body.state,updatedAt:new Date().toISOString()}})};
+    }
+    return {ok:true,json:async()=>({briefs:[]})};
+  });
+  render(<FreelancerDashboard user={user} onLogout={vi.fn()}/>);
+  const open=await screen.findByRole("button",{name:"Open brief in estimator"});
+  await waitFor(()=>expect(open).toBeEnabled());
+  fireEvent.click(open);
+  await screen.findByText("Client brief imported.");
+  fireEvent.click(screen.getByRole("button",{name:"Project estimate"}));
+  fireEvent.click(screen.getByRole("button",{name:"Send estimate to client"}));
+  await screen.findByText(/Sent to Client Share/);
+  expect(calls.at(-2)?.body.state.sourceSnapshotId).toBe("snap_share");
+  expect(calls.at(-2)?.body.state.estimate.rate.amount).toBe(500);
+  expect(calls.at(-1)).toEqual({url:"/api/conversations/conv-share/attachments",body:{kind:"estimate",projectId:"share-project"}});
+  fireEvent.click(screen.getByRole("button",{name:"Design playground"}));
+  fireEvent.click(screen.getByRole("button",{name:"Send design proposal to client"}));
+  await waitFor(()=>expect(calls.at(-1)).toEqual({url:"/api/conversations/conv-share/attachments",body:{kind:"design",projectId:"share-project"}}));
+  expect(calls.at(-2)?.body.state.estimate.proposal).toBeDefined();
 });

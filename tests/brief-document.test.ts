@@ -3,6 +3,8 @@ import { createBriefDocument, createBriefArchive, parseBriefFile } from '@/lib/b
 import { decodeShareState, type ShareStateV4 } from '@/lib/share';
 import { seedFromAnswers } from '@/lib/studio/seed';
 import JSZip from 'jszip';
+import { receivedBriefArchive } from '@/lib/received-brief';
+import { BriefSnapshotStateSchema } from '@/lib/snapshots/schema';
 import { createDefaultBlock } from '@/lib/studio/blocks';
 
 const state: ShareStateV4 = {
@@ -64,4 +66,19 @@ it('formats Markdown and flags prototype conflicts without modifying the archive
   expect(xml).toContain('☐ Deliver website');
   expect(xml).toContain('Prototype differences');
   expect((await parseBriefFile(await asFile(doc,'brief.docx'))).state).toEqual(snapshot);
+});
+
+
+it('converts a received snapshot to an importable archive with decisions, changes and prototype', () => {
+  const change = {id:'c1',title:'Extra page',description:'Add a gallery',impact:'2 hours',status:'proposed',at:'2026-12-13'};
+  const log = {topicId:'pages',from:'empty',to:'confirmed',source:'client',at:'2026-12-13'};
+  const snapshot = BriefSnapshotStateSchema.parse({
+    projectType: state.projectType, text: state.text,
+    analysisItems: [], answers: state.answers, editedBriefValues: state.briefEdits,
+    design: state.design, changeRequests:[change], decisionLog:[log],
+  });
+  const archive = receivedBriefArchive(snapshot);
+  expect(archive.state).toEqual({...state,changeRequests:[change],decisionLog:[log]});
+  expect(archive.encoded).toEqual(createBriefArchive(archive.state).encoded);
+  expect(() => receivedBriefArchive({...snapshot,answers:[{topicId:'broken'}]})).toThrow();
 });

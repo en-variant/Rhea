@@ -186,6 +186,24 @@ export const LayoutSchema = z
   })
   .strict();
 
+export const ColourHarmonySchema = z.enum(['calm', 'lively', 'balanced']);
+export type ColourHarmonyId = z.infer<typeof ColourHarmonySchema>;
+
+export const ColourSchemeSchema = z.enum(['light', 'dark']);
+export type ColourSchemeId = z.infer<typeof ColourSchemeSchema>;
+
+export const ColorRoleSchema = z.enum([
+  'primary',
+  'secondary',
+  'accent',
+  'background',
+  'surface',
+  'text',
+  'muted',
+  'border',
+]);
+export type ColorRole = z.infer<typeof ColorRoleSchema>;
+
 export const TokensSchema = z
   .object({
     colors: ColorsSchema,
@@ -195,6 +213,15 @@ export const TokensSchema = z
     buttons: ButtonsSchema,
     inputs: InputsSchema,
     layout: LayoutSchema,
+    harmony: ColourHarmonySchema.optional(),
+    scheme: ColourSchemeSchema.optional(),
+    manual: z.array(ColorRoleSchema).max(8).optional(),
+    link: z
+      .object({
+        gradient: z.boolean(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -974,7 +1001,7 @@ export const PageSchema = z
   .object({
     id: z.string().regex(/^p_[a-z0-9]{8}$/, 'Page id must match p_xxxxxxxx.'),
     name: nameProp(1, 24),
-    blocks: z.array(BlockSchema).max(20),
+    blocks: z.array(BlockSchema).max(24),
   })
   .strict()
   .superRefine((page, ctx) => {
@@ -1092,7 +1119,7 @@ const DesignDocBaseFields = {
   seed: SeedMetaSchema,
   tokens: TokensSchema,
   touched: TouchedSchema,
-  pages: z.array(PageSchema).min(1).max(8),
+  pages: z.array(PageSchema).min(1).max(12),
   activePageId: z.string(),
   sockets: z.array(SocketSchema).max(20),
   ignoredMismatches: z
@@ -1112,7 +1139,22 @@ export const PhotoRefSchema = z
   .object({
     id: z.string().min(1).max(60),
     slotId: z.string().min(1).max(80),
-    rawUrl: z.string().url().max(500),
+    rawUrl: z
+      .string()
+      .url()
+      .max(500)
+      .refine((u) => {
+        try {
+          const parsed = new URL(u);
+          return (
+            parsed.protocol === 'https:' &&
+            (parsed.hostname === 'images.unsplash.com' ||
+              parsed.hostname === 'plus.unsplash.com')
+          );
+        } catch {
+          return false;
+        }
+      }, 'rawUrl must use images.unsplash.com over https.'),
     alt: z.string().max(200),
     width: z.number().int().positive(),
     height: z.number().int().positive(),
@@ -1120,10 +1162,33 @@ export const PhotoRefSchema = z
     credit: z
       .object({
         name: z.string().min(1).max(100),
-        profileUrl: z.string().url().max(500),
-        photoUrl: z.string().url().max(500),
+        profileUrl: z
+          .string()
+          .url()
+          .max(500)
+          .refine((u) => {
+            try {
+              const p = new URL(u);
+              return p.protocol === 'https:' && p.hostname.endsWith('unsplash.com');
+            } catch {
+              return false;
+            }
+          }, 'profileUrl must be an unsplash.com URL.'),
+        photoUrl: z
+          .string()
+          .url()
+          .max(500)
+          .refine((u) => {
+            try {
+              const p = new URL(u);
+              return p.protocol === 'https:' && p.hostname.endsWith('unsplash.com');
+            } catch {
+              return false;
+            }
+          }, 'photoUrl must be an unsplash.com URL.'),
       })
       .strict(),
+    downloadLocation: z.string().url().max(500).optional(),
     tracked: z.boolean().optional(),
   })
   .strict();
@@ -1135,6 +1200,7 @@ export const DesignDocSchema = z
     colorSystem: ColorSystemSchema.optional(),
     plan: z.unknown().nullable().optional(),
     photos: z.array(PhotoRefSchema).max(40).optional(),
+    includeReferencePhotos: z.boolean().optional(),
   })
   .strict()
   .superRefine((doc, ctx) => {
@@ -1229,13 +1295,34 @@ export type ParseDesignDocResult =
 
 /** Migrate a v1 DesignDoc to v2 (Spec 4 section 0.5). */
 export function migrateDesignDocV1ToV2(v1: z.infer<typeof DesignDocV1Schema>): DesignDoc {
+  const nearestLook =
+    v1.tokens.gradient.enabled || v1.tokens.typography.headingWeight >= 700
+      ? 'boldExpressive'
+      : v1.tokens.layout.headerStyle === 'solid'
+        ? 'calmProfessional'
+        : v1.tokens.shape.radius >= 16
+          ? 'warmFriendly'
+          : 'cleanMinimal';
+  const harmony: ColourHarmonyId =
+    nearestLook === 'boldExpressive'
+      ? 'lively'
+      : nearestLook === 'calmProfessional'
+        ? 'balanced'
+        : 'calm';
   return {
     ...v1,
     v: 2,
+    tokens: {
+      ...v1.tokens,
+      harmony,
+      scheme: 'light',
+      manual: [],
+      link: { gradient: true },
+    },
     colorSystem: {
-      look: 'cleanMinimal',
+      look: nearestLook,
       mainSource: 'look',
-      harmony: 'mono',
+      harmony: harmony === 'lively' ? 'complement' : harmony === 'balanced' ? 'triad' : 'analogous',
       scheme: 'light',
       manual: [],
       linkGradient: true,

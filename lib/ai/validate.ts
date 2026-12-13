@@ -1,4 +1,4 @@
-import { AiGenerationSchema, type AiQuestion } from './schemas';
+import { AiQuestionSchema, type AiQuestion } from './schemas';
 
 export type ValidationReason = 'schema_invalid' | 'quote_ungrounded' | 'quote_stopword' | 'unsafe_number' | 'currency' | 'unsafe_claim' | 'markup' | 'overlapping_options' | 'duplicate_existing' | 'duplicate_candidate' | 'invalid_id';
 export interface DroppedQuestion { index: number; stage: string; reason: string }
@@ -46,19 +46,51 @@ function hasUnsafeText(question: AiQuestion): ValidationReason | null {
 }
 
 export function stripCodeFences(raw: string): string {
-  return raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  const objIdx = cleaned.indexOf('{');
+  const arrIdx = cleaned.indexOf('[');
+  if (objIdx === -1 && arrIdx === -1) return cleaned;
+  const start =
+    objIdx !== -1 && (arrIdx === -1 || objIdx < arrIdx) ? objIdx : arrIdx;
+  const closeChar = start === objIdx ? '}' : ']';
+  const end = cleaned.lastIndexOf(closeChar);
+  if (end > start) {
+    return cleaned.slice(start, end + 1);
+  }
+  return cleaned;
 }
 
 export function validateQuestions(raw: unknown, request: string, existingTopics: Array<{ id: string; topic: string; question: string }>): ValidationResult {
-  const parsed = AiGenerationSchema.safeParse(raw);
-  if (!parsed.success) return { questions: [], dropped: [], schemaError: parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ') };
-  if (!isLatinSupported(request)) return { questions: [], dropped: parsed.data.questions.map((_, index) => ({ index, stage: 'validate', reason: 'unsupported_language' })) };
+  const candidateList: unknown[] | null = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && Array.isArray((raw as { questions?: unknown }).questions)
+      ? (raw as { questions: unknown[] }).questions
+      : null;
+
+  if (!candidateList || candidateList.length === 0) {
+    return { questions: [], dropped: [], schemaError: 'Expected a non-empty questions array or { questions: [...] } object.' };
+  }
+  if (!isLatinSupported(request)) {
+    return { questions: [], dropped: candidateList.map((_, index) => ({ index, stage: 'validate', reason: 'unsupported_language' })) };
+  }
 
   const questions: AiQuestion[] = [];
   const dropped: DroppedQuestion[] = [];
+  const schemaErrors: string[] = [];
   const ids = new Set<string>();
   const existing = existingTopics.map(({ id, topic, question }) => ({ id, text: `${topic} ${question}` }));
-  parsed.data.questions.forEach((question, index) => {
+  candidateList.slice(0, 8).forEach((entry, index) => {
+    const parsedItem = AiQuestionSchema.safeParse(entry);
+    if (!parsedItem.success) {
+      schemaErrors.push(`questions.${index}: ${parsedItem.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+      dropped.push({ index, stage: 'validate', reason: 'schema_invalid' });
+      return;
+    }
+    const question = parsedItem.data;
     let reason: ValidationReason | null = null;
     if (!question.id.startsWith('ai-') || ids.has(question.id)) reason = question.id.startsWith('ai-') ? 'duplicate_candidate' : 'invalid_id';
     ids.add(question.id);
@@ -72,5 +104,9 @@ export function validateQuestions(raw: unknown, request: string, existingTopics:
     if (reason) dropped.push({ index, stage: 'validate', reason });
     else questions.push(question);
   });
-  return { questions, dropped };
+  return {
+    questions,
+    dropped,
+    ...(schemaErrors.length > 0 ? { schemaError: schemaErrors.join(' | ') } : {}),
+  };
 }

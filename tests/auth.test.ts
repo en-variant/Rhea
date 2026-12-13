@@ -352,3 +352,22 @@ describe('client-facing freelancer profiles', () => {
     expect((await read(clientHeaders)).status).toBe(404);
   });
 });
+
+describe('client project storage', () => {
+  it('updates a single stable project and rejects a queued save from a different account', async () => {
+    const a = await repo.createUser({ name: 'Client A', email: 'a@test.example', passwordHash: 'hash', role: 'client' });
+    const b = await repo.createUser({ name: 'Client B', email: 'b@test.example', passwordHash: 'hash', role: 'client' });
+    const cookie = async (id: string) => ({ Cookie: `${getAccessCookieName()}=${await signAccessToken({ sub: id, role: 'client' })}` });
+    const headerA = await cookie(a._id);
+    const headerB = await cookie(b._id);
+    const payload = { id: 'client-project-1', ownerId: a._id, title: 'Project A', state: { kind: 'client-project-v1', draft: { text: 'First' } } };
+    const save = (body: unknown, headers: Record<string, string>) => briefsPost(jsonRequest('http://localhost:3000/api/briefs', 'POST', body, headers));
+    expect((await save(payload, headerA)).status).toBe(200);
+    expect((await save({ ...payload, title: 'Updated' }, headerA)).status).toBe(200);
+    expect((await save(payload, headerB)).status).toBe(403);
+    const mine = await briefsGet(jsonRequest('http://localhost:3000/api/briefs', 'GET', undefined, headerA));
+    const theirs = await briefsGet(jsonRequest('http://localhost:3000/api/briefs', 'GET', undefined, headerB));
+    expect((await mine.json()).briefs).toMatchObject([{ _id: payload.id, title: 'Updated' }]);
+    expect((await theirs.json()).briefs).toEqual([]);
+  });
+});

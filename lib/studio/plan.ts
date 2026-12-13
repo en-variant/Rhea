@@ -222,6 +222,7 @@ export const BUSINESS_TYPE_PLANS: Record<BusinessTypeId, BusinessTypePlanSpec> =
     label: 'Events or weddings',
     pages: ['Home', 'Services', 'Gallery', 'Contact'],
     sections: [
+      { page: 'Home', sectionKey: 'gallery', suggested: true },
       { page: 'Home', sectionKey: 'testimonials', suggested: true },
       { page: 'Services', sectionKey: 'cardGrid', suggested: true },
       { page: 'Gallery', sectionKey: 'gallery', suggested: true },
@@ -235,7 +236,8 @@ export const BUSINESS_TYPE_PLANS: Record<BusinessTypeId, BusinessTypePlanSpec> =
     label: 'Real estate',
     pages: ['Home', 'Listings', 'About', 'Contact'],
     sections: [
-      { page: 'Listings', sectionKey: 'cardGrid', variant: 'withPrice', suggested: true },
+      { page: 'Home', sectionKey: 'cardGrid', variant: 'withPrice', suggested: true },
+      { page: 'Listings', sectionKey: 'gallery', suggested: true },
       { page: 'About', sectionKey: 'aboutBio', suggested: false },
       { page: 'Contact', sectionKey: 'contactForm', suggested: false },
       { page: 'Contact', sectionKey: 'mapLocation', suggested: true },
@@ -260,6 +262,7 @@ export const BUSINESS_TYPE_PLANS: Record<BusinessTypeId, BusinessTypePlanSpec> =
     label: 'Hospitality or travel',
     pages: ['Home', 'Rooms', 'Gallery', 'Contact'],
     sections: [
+      { page: 'Home', sectionKey: 'gallery', suggested: true },
       { page: 'Rooms', sectionKey: 'cardGrid', variant: 'withPrice', suggested: true },
       { page: 'Gallery', sectionKey: 'gallery', suggested: true },
       { page: 'Contact', sectionKey: 'bookingForm', suggested: true },
@@ -273,8 +276,9 @@ export const BUSINESS_TYPE_PLANS: Record<BusinessTypeId, BusinessTypePlanSpec> =
     label: 'Home services or trades',
     pages: ['Home', 'Services', 'About', 'Contact'],
     sections: [
+      { page: 'Home', sectionKey: 'cardGrid', suggested: true },
       { page: 'Home', sectionKey: 'testimonials', suggested: true },
-      { page: 'Services', sectionKey: 'cardGrid', suggested: true },
+      { page: 'Services', sectionKey: 'gallery', suggested: true },
       { page: 'About', sectionKey: 'aboutBio', suggested: false },
       { page: 'Contact', sectionKey: 'contactForm', suggested: false },
     ],

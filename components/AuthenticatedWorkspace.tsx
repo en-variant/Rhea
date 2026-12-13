@@ -16,11 +16,15 @@ import { fetchAiQuestions } from '@/lib/ai/browser';
 interface AuthenticatedWorkspaceProps {
   user: AuthUser;
   onLogout: () => Promise<void>;
+  onNewProject?: () => void;
+  projectToolbar?: React.ReactNode;
 }
 
 export default function AuthenticatedWorkspace({
   user,
   onLogout,
+  onNewProject,
+  projectToolbar,
 }: AuthenticatedWorkspaceProps) {
   const currentStep = useRheaStore((state) => state.currentStep);
   const analysis = useRheaStore((state) => state.analysis);
@@ -36,16 +40,22 @@ export default function AuthenticatedWorkspace({
   const aiEnabled = useRheaStore((state) => state.aiEnabled);
   const startAiQuestions = useRheaStore((state) => state.startAiQuestions);
   const completeAiQuestions = useRheaStore((state) => state.completeAiQuestions);
+  const cancelAiQuestions = useRheaStore((state) => state.cancelAiQuestions);
   const setAiEnabled = useRheaStore((state) => state.setAiEnabled);
   const requestHash = useMemo(() => analysis ? aiRequestHash(analysis.text, analysis.projectType) : null, [analysis]);
 
   useEffect(() => {
     if (!analysis || !requestHash || aiConsent !== 'accepted' || !aiEnabled) return;
     if (!startAiQuestions(requestHash)) return;
-    void fetchAiQuestions(analysis, requestHash).then((result) => {
-      completeAiQuestions(requestHash, result.status, result.questions);
+    const controller = new AbortController();
+    void fetchAiQuestions(analysis, requestHash, controller.signal).then((result) => {
+      if (!controller.signal.aborted) completeAiQuestions(requestHash, result.status, result.questions, result.source, result.message);
     });
-  }, [analysis, aiConsent, aiEnabled, requestHash, startAiQuestions, completeAiQuestions]);
+    return () => {
+      controller.abort();
+      cancelAiQuestions(requestHash);
+    };
+  }, [analysis, aiConsent, aiEnabled, requestHash, startAiQuestions, completeAiQuestions, cancelAiQuestions]);
 
   useLayoutEffect(() => {
     setUser(user);
@@ -69,18 +79,21 @@ export default function AuthenticatedWorkspace({
       {currentStep !== 3 && currentStep !== 4 && (
         <ThreeBackdrop step={currentStep} />
       )}
+      <div className="sticky top-0 z-30">
       <AppHeader
         user={user}
         currentStep={currentStep}
         hasAnalysis={analysis !== null}
         canReset={analysis !== null || text.length > 0 || projectType !== 'website'}
         onSelectStep={setCurrentStep}
-        onReset={resetFlow}
+        onReset={onNewProject ?? resetFlow}
         onLogout={onLogout}
         aiConsent={aiConsent}
         aiEnabled={aiEnabled}
         onSetAiEnabled={setAiEnabled}
       />
+      {projectToolbar}
+      </div>
       <main
         className={
           currentStep === 3

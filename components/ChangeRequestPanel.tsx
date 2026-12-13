@@ -49,7 +49,7 @@ export function ChangeRequestPanel() {
 
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
         <label className="text-xs text-forestDeep">Title
-          <input value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1 w-full rounded-lg border border-forest/20 bg-cream px-3 py-2 text-sm" />
+          <input spellCheck={false} data-gramm="false" data-enable-grammarly="false" value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1 w-full rounded-lg border border-forest/20 bg-cream px-3 py-2 text-sm" />
         </label>
         <label className="text-xs text-forestDeep">Maps to topic
           <select value={topicId} onChange={(event) => setTopicId(event.target.value)} className="mt-1 w-full rounded-lg border border-forest/20 bg-cream px-3 py-2 text-sm">
@@ -58,7 +58,7 @@ export function ChangeRequestPanel() {
           </select>
         </label>
         <label className="text-xs text-forestDeep sm:col-span-2">Description
-          <textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={2} className="mt-1 w-full rounded-lg border border-forest/20 bg-cream px-3 py-2 text-sm" />
+          <textarea spellCheck={false} data-gramm="false" data-enable-grammarly="false" value={description} onChange={(event) => setDescription(event.target.value)} rows={2} className="mt-1 w-full rounded-lg border border-forest/20 bg-cream px-3 py-2 text-sm" />
         </label>
       </div>
       <button type="button" onClick={addRequest} disabled={!title.trim()} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-forest px-3 py-2 text-xs font-medium text-cream disabled:opacity-45">
@@ -94,12 +94,12 @@ function RecordedAgreement({ request, recordSide }: { request: ChangeRequest; re
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="rounded-lg border border-forest/20 p-2">
           <label className="mb-1 block text-[10px]" htmlFor={`client-${request.id}`}>Client typed name</label>
-          <input id={`client-${request.id}`} value={clientName} onChange={(event) => setClientName(event.target.value)} className="mb-2 block w-full rounded bg-cream px-2 py-1 text-xs" />
+          <input id={`client-${request.id}`} spellCheck={false} data-gramm="false" data-enable-grammarly="false" value={clientName} onChange={(event) => setClientName(event.target.value)} className="mb-2 block w-full rounded bg-cream px-2 py-1 text-xs" />
           <button type="button" onClick={() => recordSide(request, 'client', clientName)} className="rounded bg-forest px-2 py-1 text-xs text-cream">Record client</button>
         </div>
         <div className="rounded-lg border border-forest/20 p-2">
           <label className="mb-1 block text-[10px]" htmlFor={`freelancer-${request.id}`}>Freelancer typed name</label>
-          <input id={`freelancer-${request.id}`} value={freelancerName} onChange={(event) => setFreelancerName(event.target.value)} className="mb-2 block w-full rounded bg-cream px-2 py-1 text-xs" />
+          <input id={`freelancer-${request.id}`} spellCheck={false} data-gramm="false" data-enable-grammarly="false" value={freelancerName} onChange={(event) => setFreelancerName(event.target.value)} className="mb-2 block w-full rounded bg-cream px-2 py-1 text-xs" />
           <button type="button" onClick={() => recordSide(request, 'freelancer', freelancerName)} className="rounded bg-forest px-2 py-1 text-xs text-cream">Record freelancer</button>
         </div>
       </div>

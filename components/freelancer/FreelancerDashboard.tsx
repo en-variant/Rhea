@@ -13,6 +13,9 @@ import {
   type ImportedBrief,
   PROJECT_STATUSES, PROJECT_STATUS_LABELS, type ProjectStatus,
 } from "@/lib/freelancer";
+import { receivedBriefArchive } from "@/lib/received-brief";
+import type { ConversationRecord } from "@/lib/chat/schema";
+import type { BriefSnapshotRecord } from "@/lib/snapshots/schema";
 import { decodeBriefArchive } from "@/lib/share";
 import { createExternalBrief, extractExternalBriefText } from "@/lib/external-brief";
 import { parseBriefFile } from "@/lib/brief-document";
@@ -59,6 +62,44 @@ export function FreelancerDashboard({
   const [projectNotice, setProjectNotice] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [link, setLink] = useState("");
+  const [receivedId, setReceivedId] = useState("");
+  const [incoming, setIncoming] = useState<ConversationRecord[]>([]);
+  const [incomingError, setIncomingError] = useState("");
+  const [incomingLoading, setIncomingLoading] = useState(!user.guest);
+  useEffect(() => {
+    if (user.guest) return;
+    let active = true;
+    let inFlight = false;
+    async function loadRequests() {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const res = await authFetch("/api/conversations", { cache: "no-store" });
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data.conversations)) throw new Error("Could not load incoming requests.");
+        if (active) {
+          setIncoming(data.conversations.filter((c: ConversationRecord) =>
+            c.freelancerUserId === user.id && !c.blockedBy && (c.status === "requested" || c.status === "accepted")));
+          setIncomingError("");
+        }
+      } catch { if (active) setIncomingError("Could not load incoming requests. Open Inbox or refresh to retry."); }
+      finally { inFlight = false; if (active) setIncomingLoading(false); }
+    }
+    void loadRequests();
+    const timer = window.setInterval(() => { if (!document.hidden) void loadRequests(); }, 15000);
+    const onVisible = () => { if (!document.hidden) void loadRequests(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [authFetch, user.id, user.guest]);
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const id = new URLSearchParams(window.location.hash.slice(1)).get("received");
+      if (id && /^snap_[a-zA-Z0-9-]{1,80}$/.test(id)) setReceivedId(id);
+    });
+    return () => { cancelled = true; };
+  }, []);
   const [externalText, setExternalText] = useState("");
   const [externalType, setExternalType] = useState<"website" | "branding">("website");
   const [loading, setLoading] = useState(true);
@@ -131,12 +172,25 @@ export function FreelancerDashboard({
     await saveImported(parsed);
   }
 
-  async function saveImported(parsed: ReturnType<typeof parseBriefLink>) {
+  async function saveImported(parsed: ReturnType<typeof parseBriefLink>, sourceSnapshotId?: string) {
     if (pending.current || loading) return;
     const existing = records.find(
-      (record) => record.encoded === parsed.encoded,
+      (record) => record.encoded === parsed.encoded && (!sourceSnapshotId || !record.sourceSnapshotId || record.sourceSnapshotId === sourceSnapshotId),
     );
     if (existing) {
+      if (sourceSnapshotId && existing.sourceSnapshotId !== sourceSnapshotId && !user.guest) {
+        pending.current = true; setBusy(true);
+        try {
+          const linked = { ...existing, sourceSnapshotId };
+          const payload = serializeImportedBrief(linked);
+          const res = await authFetch("/api/briefs", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id:linked.id,title:payload.title,state:payload.state}) });
+          const data = await res.json();
+          const record = readImportedBrief(data.brief);
+          if (!res.ok || record?.sourceSnapshotId !== sourceSnapshotId) throw new Error(data.message || "Could not link this brief to the client.");
+          setRecords(previous => previous.map(r => r.id === record.id ? record : r));
+        } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not link this brief."); return; }
+        finally { pending.current = false; setBusy(false); }
+      }
       setSelected(existing.id);
       setProjectFilter((existing.status ?? "reviewing") === "completed" ? "completed" : "open");
       setFilter("all");
@@ -161,7 +215,7 @@ export function FreelancerDashboard({
           const text = first.replace(/\s+/g, " ");
           return text.length > 72 ? text.slice(0, 69).trimEnd() + "…" : text;
         })();
-      const state = { kind: "freelancer-import-v1", encoded: parsed.encoded };
+      const state = { kind: "freelancer-import-v1", encoded: parsed.encoded, ...(sourceSnapshotId ? { sourceSnapshotId } : {}) };
       let saved: ImportedBrief | null;
       if (user.guest) {
         const record = {
@@ -218,6 +272,23 @@ export function FreelancerDashboard({
     catch (error) { setError(error instanceof Error ? error.message : "Could not read brief."); }
     finally { pending.current = false; setBusy(false); }
     if (parsed) await saveImported(parsed);
+  }
+
+  async function importReceived(id = receivedId) {
+    if (user.guest || !id || pending.current || loading) return;
+    setError(""); setNotice(""); pending.current = true; setBusy(true);
+    let parsed: ReturnType<typeof receivedBriefArchive> | undefined;
+    try {
+      const res = await authFetch("/api/snapshots/" + encodeURIComponent(id), { cache: "no-store" });
+      const data = await res.json() as { snapshot?: BriefSnapshotRecord; message?: string };
+      if (!res.ok || !data.snapshot) throw new Error(data.message || "You cannot access this brief.");
+      parsed = receivedBriefArchive(data.snapshot.state);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not import the received brief.");
+    } finally {
+      pending.current = false; setBusy(false);
+    }
+    if (parsed) await saveImported(parsed, id);
   }
 
   async function readExternalFile(file: File) {
@@ -284,6 +355,15 @@ export function FreelancerDashboard({
   }
 
   async function saveEstimate(estimate: Estimate) { await persistProject({ estimate }); }
+  const conversation = incoming.find(c => c.snapshotId === current?.sourceSnapshotId && c.status === "accepted");
+  async function sendProposal(kind: "estimate" | "design") {
+    if (!current || !conversation || user.guest) throw new Error("Open the accepted client request in the estimator first.");
+    const res = await authFetch(`/api/conversations/${conversation.id}/attachments`, {
+      method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({kind,projectId:current.id})
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.message || "Could not send proposal.");
+  }
   async function changeStatus(status: ProjectStatus) {
     setError(""); setNotice(""); setProjectNotice("");
     if (status === "completed") { setConfirmCompletion(true); setCompletionChecks([false,false,false]); return; }
@@ -375,9 +455,11 @@ export function FreelancerDashboard({
         )}
         <nav className="flex flex-wrap gap-2 border-b border-forest/15 pb-3" aria-label="Freelancer navigation">
           <button type="button" aria-pressed={workspaceSection === "projects"} onClick={()=>setWorkspaceSection("projects")} className={workspaceSection === "projects"?btn:secondary}>Projects</button>
+          {!user.guest && <Link href="/inbox" className={secondary}>Inbox</Link>}
           <button type="button" aria-pressed={workspaceSection === "profile"} onClick={()=>setWorkspaceSection("profile")} className={workspaceSection === "profile"?btn:secondary}>My profile</button>
         </nav>
         <div hidden={workspaceSection !== "profile"} className={workspaceSection === "profile"?"contents":"hidden"}>
+          {!user.guest && <div className={surface}><p className="font-semibold">Freelancer directory</p><p className="mt-1 text-sm">Set your searchable services, industries and directory visibility separately from your professional portfolio.</p><Link href="/account" className="mt-2 inline-block text-sm font-semibold underline">Edit directory settings</Link></div>}
           <FreelancerProfileCard user={profileUser} onSave={saveProfile} completed={records.filter(record=>record.status==="completed").length}/>
         </div>
         <div hidden={workspaceSection !== "projects"} className={workspaceSection === "projects"?"contents":"hidden"}>
@@ -389,6 +471,26 @@ export function FreelancerDashboard({
             </button>
           ))}
         </div>
+        {!user.guest && <section className={surface} aria-label="Incoming client requests">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-xl font-semibold">Incoming client requests</h2>
+            <Link href="/inbox" className="text-sm font-semibold underline">Open inbox</Link>
+          </div>
+          {incomingLoading ? <p className="mt-2 text-sm">Loading requests…</p> : incomingError ? <p role="alert" className="mt-2 text-sm text-coralInk">{incomingError}</p> : !incoming.length ? <p className="mt-2 text-sm text-forestDeep/75">New briefs sent to you will appear here.</p> : <ul className="mt-3 grid gap-3">
+            {incoming.map(request => <li key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-forest/15 bg-white/65 p-3">
+              <div><p className="font-semibold">{request.clientName}</p><p className="text-xs text-forestDeep/75">{request.status === "requested" ? "New brief request" : "Accepted request"} · {new Date(request.createdAt).toLocaleDateString()}</p></div>
+              <div className="flex flex-wrap gap-2">
+                <Link href={`/inbox/${request.id}`} className={secondary}>View request &amp; chat</Link>
+                <button type="button" disabled={loading || busy || savingEstimate} onClick={() => void importReceived(request.snapshotId)} className={btn}>Open brief in estimator</button>
+              </div>
+            </li>)}
+          </ul>}
+        </section>}
+        {receivedId && !user.guest && <section className={surface}>
+          <h2 className="font-semibold">Received client brief</h2>
+          <p className="mt-1 text-sm">Import the shared snapshot to review requirements, design and pricing.</p>
+          <button type="button" className={btn + " mt-3"} disabled={loading || busy || savingEstimate} onClick={() => void importReceived()}>Import received brief</button>
+        </section>}
         <form className={surface} onSubmit={importBrief}>
           <label htmlFor="freelancer-link" className="font-semibold">
             Import a client brief
@@ -416,7 +518,7 @@ export function FreelancerDashboard({
           </div>
           <details className="mt-4 border-t border-forest/15 pt-4">
             <summary className="cursor-pointer font-semibold text-sm">Client not using Rhea? Analyze their request</summary>
-            <p className="mt-2 text-xs text-forestDeep/75">Upload an ordinary Word or text file, or paste the client's message. Review the extracted text before analyzing. For PDFs, copy the relevant text here.</p>
+            <p className="mt-2 text-xs text-forestDeep/75">Upload an ordinary Word or text file, or paste the client&apos;s message. Review the extracted text before analyzing. For PDFs, copy the relevant text here.</p>
             <label className={secondary + " mt-3 inline-flex cursor-pointer items-center gap-2"}>
               <Upload size={16}/> Upload external document
               <input type="file" aria-label="Upload external client document" accept=".docx,.txt,.md" className="sr-only" disabled={loading||busy||savingEstimate} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void readExternalFile(file);}}/>
@@ -569,7 +671,7 @@ export function FreelancerDashboard({
                 {snapshot.projectType === "website" && <button type="button" aria-pressed={tab === "design"} className={tab === "design" ? btn : secondary} onClick={() => setTab("design")}>Design playground</button>}
               </div>
               <div hidden={tab === "brief"}>
-                <EstimateStudio section={tab === "design" ? "design" : "estimate"} key={current.id} snapshot={snapshot} view={view} saved={current.estimate} defaultRate={profileUser.hourlyRate ?? records.find(r => r.estimate?.rate)?.estimate?.rate} onSave={saveEstimate} disabled={savingEstimate || busy || current.status === "completed"} />
+                <EstimateStudio section={tab === "design" ? "design" : "estimate"} key={current.id} snapshot={snapshot} view={view} saved={current.estimate} defaultRate={profileUser.hourlyRate ?? records.find(r => r.estimate?.rate)?.estimate?.rate} onSave={saveEstimate} delivery={conversation ? { clientName:conversation.clientName, conversationId:conversation.id, send:sendProposal } : undefined} disabled={savingEstimate || busy || current.status === "completed"} />
               </div>
               <div hidden={tab !== "brief"} className="space-y-5">
               <section className={surface}>

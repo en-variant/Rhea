@@ -8,7 +8,11 @@ export type PaletteId =
   | 'blush'
   | 'mono'
   | 'lavender'
-  | 'earth';
+  | 'earth'
+  | 'coffee'
+  | 'garden'
+  | 'citrus'
+  | 'slate';
 
 export interface PalettePreset {
   id: PaletteId;
@@ -127,6 +131,62 @@ export const PALETTES: readonly PalettePreset[] = [
       text: '#2D2A26',
       muted: '#6F675C',
       border: '#E3D9C6',
+    },
+  },
+  {
+    id: 'coffee',
+    name: 'Coffee',
+    colors: {
+      primary: '#6F4E37',
+      secondary: '#8B5E3C',
+      accent: '#C8793A',
+      background: '#FAF3EA',
+      surface: '#FFFFFF',
+      text: '#2B1D14',
+      muted: '#6B5A4C',
+      border: '#E6D8C7',
+    },
+  },
+  {
+    id: 'garden',
+    name: 'Garden',
+    colors: {
+      primary: '#2E7D32',
+      secondary: '#1B5E20',
+      accent: '#F57C00',
+      background: '#F4FAF2',
+      surface: '#FFFFFF',
+      text: '#14281A',
+      muted: '#54695A',
+      border: '#D3E4D4',
+    },
+  },
+  {
+    id: 'citrus',
+    name: 'Citrus',
+    colors: {
+      primary: '#E65100',
+      secondary: '#BF360C',
+      accent: '#2E7D32',
+      background: '#FFF8F1',
+      surface: '#FFFFFF',
+      text: '#2A1608',
+      muted: '#7A5A3F',
+      border: '#F3DCC5',
+    },
+  },
+  {
+    id: 'slate',
+    name: 'Slate',
+    colors: {
+      primary: '#334155',
+      secondary: '#1E293B',
+      accent: '#0EA5E9',
+      background: '#F8FAFC',
+      surface: '#FFFFFF',
+      text: '#0F172A',
+      muted: '#64748B',
+      border: '#E2E8F0',
     },
   },
 ] as const;

@@ -4,8 +4,8 @@
  * StatusFlag: animated "To be confirmed" / "From your words" flag for the Review step.
  *
  *  kind="tbc"        coral/red flag. Idle: a soft pulse asks for attention.
- *                    Click: a "?" stamp wobbles in, a ripple goes out, a hand-drawn
- *                    squiggle underlines the label and a handwritten note opens.
+ *                    Click: a "?" stamp wobbles in, a ripple goes out and a handwritten
+ *                    note opens.
  *  kind="confirmed"  green flag. Click: the check mark draws itself, sparks burst
  *                    out and a "this came from you" note opens.
  *
@@ -50,10 +50,11 @@ const THEME = {
     label: "From your words",
     note: "Confirmed. This comes straight from what you wrote.",
     heading: "Locked in",
-    ink: "#1F4D3A",
-    bg: "#E2F1E7",
-    edge: "#2F9E63",
-    glow: "rgba(47,158,99,0.40)",
+    ink: "#14352A",
+    bg: "rgba(31,77,58,0.12)",
+    border: "rgba(31,77,58,0.70)",
+    edge: "#1F4D3A",
+    glow: "rgba(31,77,58,0.30)",
   },
 } as const;
 
@@ -99,7 +100,7 @@ export function StatusFlag({
   }, [open]);
 
   return (
-    <span ref={rootRef} className={`relative inline-block ${className}`}>
+    <span ref={rootRef} className={`relative inline-block shrink-0 ${className}`}>
       <motion.button
         type="button"
         data-status-flag={kind}
@@ -115,17 +116,21 @@ export function StatusFlag({
         }}
         whileHover={reduce ? undefined : { y: -1.5, rotate: kind === "tbc" ? -1.5 : 1.5 }}
         whileTap={reduce ? undefined : { scale: 0.93 }}
-        className="pointer-events-auto relative z-10 inline-flex cursor-pointer items-center gap-2 rounded-full border py-1 pl-1.5 pr-3 text-[12px] font-semibold tracking-[0.02em] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        className={`pointer-events-auto relative z-10 inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap no-underline rounded-full border py-1 pl-1.5 pr-3 text-[12px] font-semibold tracking-[0.02em] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
+          kind === "confirmed"
+            ? "bg-[#1F4D3A]/12 border-[#1F4D3A]/70 text-[#14352A] group-hover:bg-[#1F4D3A]/18 group-hover:border-[#1F4D3A]"
+            : ""
+        }`}
         style={{
-          background: t.bg,
+          background: kind === "confirmed" ? undefined : t.bg,
           color: t.ink,
-          borderColor: t.edge,
+          borderColor: kind === "confirmed" ? undefined : ("border" in t ? t.border : t.edge),
           outlineColor: t.edge,
           fontFamily: MONO,
           boxShadow: open ? `0 6px 18px ${t.glow}` : `0 1px 0 ${t.edge}`,
         }}
       >
-        <span className="relative grid h-5 w-5 place-items-center">
+        <span className="relative grid h-5 w-5 shrink-0 place-items-center">
           {kind === "tbc" && !reduce && !open && (
             <motion.span
               aria-hidden
@@ -145,29 +150,8 @@ export function StatusFlag({
           {burst > 0 && !reduce && <Burst key={`b${burst}`} color={t.edge} />}
         </span>
 
-        <span className="relative">
+        <span className="relative whitespace-nowrap no-underline">
           {label ?? t.label}
-          {kind === "tbc" && (
-            <svg
-              aria-hidden
-              viewBox="0 0 100 6"
-              preserveAspectRatio="none"
-              className="pointer-events-none absolute -bottom-1 left-0 h-1.5 w-full overflow-visible"
-            >
-              <motion.path
-                key={`u${burst}`}
-                d="M0 3 Q 6 0 12 3 T 24 3 T 36 3 T 48 3 T 60 3 T 72 3 T 84 3 T 100 3"
-                fill="none"
-                stroke={t.edge}
-                strokeWidth={1.6}
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-                initial={{ pathLength: reduce ? 1 : 0 }}
-                animate={{ pathLength: 1 }}
-                transition={{ duration: 0.6, delay: 0.1, ease: "easeInOut" }}
-              />
-            </svg>
-          )}
         </span>
       </motion.button>
 
@@ -214,8 +198,8 @@ function MarkStamp({ mark, color, reduce }: { mark: string; color: string; reduc
   return (
     <motion.span
       aria-hidden
-      className="relative grid h-5 w-5 place-items-center rounded-full text-[12px] font-bold leading-none text-white"
-      style={{ background: color, fontFamily: MONO }}
+      className="relative grid h-5 w-5 shrink-0 place-items-center rounded-full text-[12px] font-bold leading-none text-white"
+      style={{ background: color, color: "#fff", fontFamily: MONO }}
       initial={reduce ? false : { scale: 0.2, rotate: -40, opacity: 0 }}
       animate={
         reduce ? undefined : { scale: [0.2, 1.35, 0.95, 1], rotate: [-40, 14, -8, 0], opacity: 1 }
@@ -229,7 +213,7 @@ function MarkStamp({ mark, color, reduce }: { mark: string; color: string; reduc
 
 function CheckDraw({ color, reduce }: { color: string; reduce: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" className="relative h-5 w-5" aria-hidden>
+    <svg viewBox="0 0 24 24" className="relative h-5 w-5 shrink-0" aria-hidden>
       <motion.circle
         cx="12"
         cy="12"

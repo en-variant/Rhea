@@ -6,6 +6,8 @@ import {
   ArrowUp,
   ChevronDown,
   Copy,
+  Maximize2,
+  Minimize2,
   Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
@@ -23,6 +25,9 @@ interface SectionCardProps {
   page: Page;
   block: Block;
   gradientEnabled: boolean;
+  docked?: boolean;
+  fullscreen?: boolean;
+  onToggleFullscreen?: () => void;
   onClose: () => void;
   onDeleteWithToast: (pageId: string, blockId: string, friendlyName: string) => void;
 }
@@ -86,9 +91,13 @@ export function SectionCard({
   page,
   block,
   gradientEnabled,
+  docked = false,
+  fullscreen = false,
+  onToggleFullscreen,
   onClose,
   onDeleteWithToast,
 }: SectionCardProps) {
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const updateBlockProps = useDesignStore((s) => s.updateBlockProps);
   const setVariant = useDesignStore((s) => s.setVariant);
@@ -105,14 +114,26 @@ export function SectionCard({
   }, [block.id]);
 
   useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (cardRef.current?.contains(target)) return;
+      if (target.closest?.('.sc-block-wrap')) return;
+      onClose();
+    };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.stopImmediatePropagation();
         e.stopPropagation();
         onClose();
       }
     };
+    document.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [onClose]);
 
   const friendly = FRIENDLY_BLOCKS[block.type];
@@ -121,7 +142,7 @@ export function SectionCard({
   const isHeaderOrFooter = block.type === 'header' || block.type === 'footer';
   const blockIdx = page.blocks.findIndex((b) => b.id === block.id);
   const typeCount = page.blocks.filter((b) => b.type === block.type).length;
-  const canDuplicate = page.blocks.length < 20 && typeCount < entry.maxPerPage;
+  const canDuplicate = page.blocks.length < 24 && typeCount < entry.maxPerPage;
 
   const handlePropEdit = (key: string, val: string) => {
     if (isHeaderOrFooter && applyAll) {
@@ -148,37 +169,65 @@ export function SectionCard({
 
   return (
     <div
+      ref={cardRef}
       role="dialog"
       aria-modal="false"
       aria-label={friendly.name}
-      className="fixed inset-x-0 bottom-0 z-40 max-h-[75vh] overflow-y-auto rounded-t-2xl border border-forest/20 bg-cream p-4 text-xs text-forestDeep shadow-2xl md:inset-x-auto md:right-6 md:top-28 md:bottom-auto md:w-[340px] md:rounded-2xl"
+      className={
+        docked
+          ? 'fixed inset-x-0 bottom-0 z-40 max-h-[75vh] overflow-y-auto rounded-t-2xl border border-forest/20 bg-cream p-4 text-xs text-forestDeep shadow-2xl md:static md:z-auto md:max-h-full md:w-[320px] md:shrink-0 md:rounded-none md:border-y-0 md:border-r-0 md:shadow-none'
+          : 'fixed inset-x-0 bottom-0 z-40 max-h-[75vh] overflow-y-auto rounded-t-2xl border border-forest/20 bg-cream p-4 text-xs text-forestDeep shadow-2xl md:inset-x-auto md:right-6 md:top-28 md:bottom-auto md:w-[340px] md:rounded-2xl'
+      }
     >
       <div className="flex items-start justify-between gap-2 border-b border-forest/15 pb-3">
         <div>
-          <h3
-            ref={headingRef}
-            tabIndex={-1}
-            className="font-display text-base font-semibold outline-none"
-          >
-            {friendly.name}
-          </h3>
+          <div className="flex items-center gap-2">
+            <h3
+              ref={headingRef}
+              tabIndex={-1}
+              className="font-display text-base font-semibold outline-none"
+            >
+              {friendly.name}
+            </h3>
+            {block.planLevel === 'suggested' ? (
+              <span className="rounded-md bg-forest/10 px-1.5 py-0.5 text-[10px] font-medium text-forest">
+                Suggested
+              </span>
+            ) : null}
+          </div>
           <p className="mt-0.5 text-[11px] text-forestDeep/75">
             {friendly.description}
           </p>
         </div>
-        <Button
-          variant="primary"
-          className="min-h-9! px-3! py-1! text-xs!"
-          onClick={onClose}
-        >
-          Done
-        </Button>
+        <div className="flex items-center gap-1">
+          {onToggleFullscreen ? (
+            <Button
+              variant="ghost"
+              className="min-h-9! px-2! py-1! text-xs!"
+              onClick={onToggleFullscreen}
+            >
+              {fullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>{fullscreen ? 'Exit full screen' : 'Full screen'}</span>
+            </Button>
+          ) : null}
+          <Button
+            variant="primary"
+            className="min-h-9! px-3! py-1! text-xs!"
+            onClick={onClose}
+          >
+            Done
+          </Button>
+        </div>
       </div>
 
       <div className="mt-3 space-y-4">
         {/* Edit text */}
         {textFields.length > 0 ? (
-          <div className="space-y-2.5">
+          <div data-tour="edit-text" className="space-y-2.5">
             <p className="font-semibold">Edit text</p>
             {textFields.map((field) => {
               if (
@@ -272,7 +321,7 @@ export function SectionCard({
         ) : null}
 
         {/* Move / Remove */}
-        <div className="grid grid-cols-3 gap-1.5">
+        <div data-tour="section-toolbar" className="grid grid-cols-3 gap-1.5">
           <Button
             variant="secondary"
             disabled={isHeaderOrFooter || blockIdx <= 1}

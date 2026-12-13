@@ -79,17 +79,22 @@ export function tokensToCssVars(
     manual: colorSystem?.manual ?? [],
   });
 
+  const hasSpecTokens = tokens.harmony !== undefined;
+  const linkGrad = tokens.link?.gradient ?? colorSystem?.linkGradient ?? true;
   const customBlend =
-    colorSystem?.linkGradient === false &&
+    !linkGrad &&
     tokens.gradient.enabled &&
     tokens.gradient.stops.length >= 2;
-  const heroFrom = customBlend
-    ? tokens.gradient.stops[0].color
-    : derived.heroFrom;
-  const heroTo = customBlend
-    ? tokens.gradient.stops[tokens.gradient.stops.length - 1].color
-    : derived.heroTo;
-  const onHero = customBlend ? onColor(heroFrom) : derived.onHero;
+  const heroFrom =
+    (customBlend || (hasSpecTokens && tokens.gradient.enabled && tokens.gradient.stops.length >= 2))
+      ? tokens.gradient.stops[0].color
+      : derived.heroFrom;
+  const heroTo =
+    (customBlend || (hasSpecTokens && tokens.gradient.enabled && tokens.gradient.stops.length >= 2))
+      ? tokens.gradient.stops[tokens.gradient.stops.length - 1].color
+      : derived.heroTo;
+  const onHero =
+    customBlend || hasSpecTokens ? onColor(heroFrom) : derived.onHero;
 
   return {
     '--d-primary': tokens.colors.primary,
@@ -99,7 +104,7 @@ export function tokensToCssVars(
     '--d-surface': tokens.colors.surface,
     '--d-text': tokens.colors.text,
     '--d-muted': tokens.colors.muted,
-    '--d-text-muted': derived.textMuted,
+    '--d-text-muted': hasSpecTokens ? tokens.colors.muted : derived.textMuted,
     '--d-border': tokens.colors.border,
     '--d-on-primary': on.onPrimary,
     '--d-on-secondary': on.onSecondary,

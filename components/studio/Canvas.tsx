@@ -19,7 +19,7 @@ function getGapDropInvalidReason(
   type: BlockType,
   insertIndex: number,
 ): string | null {
-  if (page.blocks.length >= 20) {
+  if (page.blocks.length >= 24) {
     return 'Page limit of 20 pieces reached';
   }
   const count = page.blocks.filter((b) => b.type === type).length;

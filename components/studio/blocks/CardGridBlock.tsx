@@ -27,14 +27,14 @@ export const CardGridBlock = memo(function CardGridBlock({ block, context }: Pro
         {heading ? <h2 className="sc-h2">{heading}</h2> : null}
         <div className={gridClass}>
           {items.map((item, idx) => (
-            <article key={idx} className="sc-card sc-stack">
+            <article key={idx} className="sc-card-editorial">
               <PhotoSlot
                 slotId={`${block.id}:card-${idx}`}
                 context={context}
-                minHeight={110}
+                minHeight={132}
                 width={500}
               />
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
                 <h3 className="sc-h4">{item.title}</h3>
                 {block.variant === 'withPrice' && item.price ? (
                   <span className="sc-small" style={{ fontWeight: 700 }}>

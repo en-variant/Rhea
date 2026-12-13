@@ -166,7 +166,7 @@ describe('LandingExperience', () => {
     const { container } = renderLanding();
     const sectionIds = Array.from(container.querySelectorAll('main > section'), (section) => section.id);
 
-    expect(sectionIds).toEqual(['choose-role', 'how-it-works', 'thread-end', 'questions']);
+    expect(sectionIds).toEqual(['choose-role', 'how-it-works', 'receipt-story', 'thread-end', 'questions']);
     expect(screen.getByRole('link', { name: 'Rhea Notebook — home' })).toHaveAttribute('href', '/');
     expect(screen.queryByRole('link', { name: 'Get started' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'How it works' })).toBeInTheDocument();
@@ -178,7 +178,9 @@ describe('LandingExperience', () => {
     expect(container.querySelector('[data-scroll-hint]')).toHaveTextContent('Scroll down');
     expect(container.querySelector('[data-thread-end]')).toHaveTextContent('See your path');
     const slider = container.querySelector('[data-rts]');
-    expect(slider).toHaveAttribute('id', 'how-it-works');
+    expect(slider).toHaveAttribute('id', 'receipt-story');
+    expect(container.querySelectorAll('#how-it-works')).toHaveLength(1);
+    expect(container.querySelectorAll('#receipt-story')).toHaveLength(1);
     expect(slider?.querySelectorAll('[data-rts-slide]')).toHaveLength(2);
     expect(slider?.querySelectorAll('[data-rts-window]')).toHaveLength(2);
     expect(slider?.querySelectorAll('[data-rts-window] [data-rts-window-inner]')).toHaveLength(2);

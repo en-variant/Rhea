@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { validateOriginAndContentType } from '@/lib/auth/http';
 import { getSessionFromRequest } from '@/lib/auth/session';
-import { getTopicsForProject } from '@/lib/engine';
+import { analyze, getTopicsForProject } from '@/lib/engine';
 import type { Question, ChecklistOption } from '@/lib/schemas';
 import { redact } from '@/lib/llm/redact';
 import { AiClassifyRequestSchema, AiClassifyResultSchema, AiRequestSchema } from '@/lib/ai/schemas';
 import { aiConfigured, chatJson } from '@/lib/ai/client';
 import { generateAiQuestions } from '@/lib/ai/pipeline';
+import { createOfflineAiQuestions } from '@/lib/ai/fallback';
 import { stripCodeFences } from '@/lib/ai/validate';
 import { BUSINESS_TYPE_IDS, MOOD_IDS } from '@/lib/studio/understand';
 
@@ -13,6 +15,13 @@ const WINDOW_MS = 60_000;
 const MAX_CALLS = 5;
 const MAX_BODY_BYTES = 20_000;
 const requests = new Map<string, { start: number; count: number }>();
+
+function refund(ip: string): void {
+  const row = requests.get(ip);
+  if (row && row.count > 0) {
+    row.count -= 1;
+  }
+}
 
 function reserve(ip: string): boolean {
   const now = Date.now();
@@ -85,23 +94,35 @@ function toQuestion(ai: import('@/lib/ai/schemas').AiQuestion): Question {
 }
 
 export async function POST(request: NextRequest) {
+  if (request.headers.get('origin')) {
+    const originErr = validateOriginAndContentType(request);
+    if (originErr) return originErr;
+  }
   if (!(await getSessionFromRequest(request))) {
-    return NextResponse.json({ status: 'failed', questions: [], dropped: [], meta: { model: null, ms: 0, critic: 'skipped' }, error: 'Sign in required' }, { status: 401 });
+    return failureResponse(401, 'Sign in is required to prepare extra questions.', 'unauthorized');
   }
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
-    return NextResponse.json({ status: 'failed', questions: [], dropped: [], meta: { model: null, ms: 0, critic: 'skipped' } }, { status: 415 });
+    return failureResponse(415, 'Send the request as JSON.', 'unsupported_media_type');
   }
   const contentLength = Number(request.headers.get('content-length') || 0);
-  if (contentLength > MAX_BODY_BYTES) return failedResponse();
+  if (contentLength > MAX_BODY_BYTES) return failureResponse(413, 'The request is too large to prepare extra questions.', 'body_too_large');
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-  if (!reserve(ip)) return NextResponse.json({ status: 'failed', questions: [], dropped: [{ index: -1, stage: 'request', reason: 'rate_limited' }], meta: { model: null, ms: 0, critic: 'skipped' } }, { status: 429 });
+  if (!reserve(ip)) return failureResponse(429, 'Please wait a minute before asking for more questions.', 'rate_limited');
   try {
     const body = await readBoundedJson(request);
+    if (body && typeof body === 'object' && 'consent' in body && (body as { consent?: unknown }).consent === false) {
+      refund(ip);
+      return NextResponse.json({ status: 'disabled', stageReason: 'no_consent', questions: [], dropped: [], meta: { model: null, ms: 0, critic: 'skipped' } }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     if (body && typeof body === 'object' && 'mode' in body && (body as { mode?: unknown }).mode === 'classify') {
       const classifyParsed = AiClassifyRequestSchema.safeParse(body);
-      if (!classifyParsed.success) return failedResponse();
+      if (!classifyParsed.success) {
+        refund(ip);
+        return failureResponse(400, 'The classification request was invalid.', 'invalid_request');
+      }
       if (!aiConfigured()) {
-        return NextResponse.json({ status: 'disabled', classification: null }, { headers: { 'Cache-Control': 'no-store' } });
+        refund(ip);
+        return NextResponse.json({ status: 'disabled', stageReason: 'disabled', classification: null }, { headers: { 'Cache-Control': 'no-store' } });
       }
       const safeRequest = redact(classifyParsed.data.text);
       const system = [
@@ -115,35 +136,88 @@ export async function POST(request: NextRequest) {
       const parsedJson = JSON.parse(stripCodeFences(raw)) as unknown;
       const valid = AiClassifyResultSchema.safeParse(parsedJson);
       if (!valid.success) {
-        return NextResponse.json({ status: 'failed', classification: null }, { headers: { 'Cache-Control': 'no-store' } });
+        refund(ip);
+        return NextResponse.json({ status: 'failed', stageReason: 'schema_failed', classification: null }, { headers: { 'Cache-Control': 'no-store' } });
       }
-      return NextResponse.json({ status: 'ok', classification: valid.data }, { headers: { 'Cache-Control': 'no-store' } });
+      return NextResponse.json({ status: 'ok', stageReason: 'ok', classification: valid.data }, { headers: { 'Cache-Control': 'no-store' } });
     }
     const parsed = AiRequestSchema.safeParse(body);
-    if (!parsed.success) return failedResponse();
+    if (!parsed.success) return failureResponse(400, 'The request details were invalid. Review your request and try again.', 'invalid_request');
     const safeRequest = redact(parsed.data.text);
     const existingTopics = getTopicsForProject(parsed.data.projectType).map(({ id, topic, question }) => ({ id, topic, question }));
     const pipeline = await generateAiQuestions({ request: safeRequest, existingTopics });
-    if (pipeline.status === 'failed' && process.env.NODE_ENV !== 'production') {
+    if (pipeline.status === 'disabled') {
+      const questions = createOfflineAiQuestions(analyze(safeRequest, parsed.data.projectType));
+      if (questions.length >= 3) {
+        return NextResponse.json({
+          status: 'ok',
+          source: 'fallback',
+          message: 'Offline suggestions based on details that are missing or unclear in your request. No external AI service was contacted.',
+          questions,
+          dropped: [],
+          meta: { model: null, ms: pipeline.meta.ms, critic: 'skipped' },
+        }, { headers: { 'Cache-Control': 'no-store' } });
+      }
+      return NextResponse.json({
+        status: 'disabled',
+        source: 'fallback',
+        message: 'An AI key is not configured, and there are not enough unresolved topics to make useful offline suggestions.',
+        questions: [],
+        dropped: [],
+        meta: { model: null, ms: pipeline.meta.ms, critic: 'skipped' },
+      }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    if (pipeline.status === 'failed') {
       console.error('[AI questions] generation failed', {
         model: pipeline.meta.model,
         ms: pipeline.meta.ms,
+        stageReason: pipeline.stageReason,
         reasons: pipeline.dropped.map(({ stage, reason }) => `${stage}:${reason}`),
         validationErrors: pipeline.debug.validation.flatMap((entry) => entry.schemaError ? [entry.schemaError] : []),
       });
     }
+    if (pipeline.status === 'unsupported_language') {
+      return NextResponse.json({
+        status: 'unsupported_language',
+        source: 'ai',
+        message: 'Extra questions are not available for this language yet.',
+        questions: [],
+        dropped: pipeline.dropped,
+        meta: pipeline.meta,
+      }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     return NextResponse.json({
       status: pipeline.status,
+      source: 'ai',
+      ...(pipeline.status === 'failed' ? { message: 'The question service could not prepare enough reliable suggestions. Try again.' } : {}),
       questions: pipeline.questions.map(toQuestion),
       dropped: pipeline.dropped,
       meta: pipeline.meta,
-      ...(process.env.NODE_ENV !== 'production' ? { debug: pipeline.debug } : {}),
+      ...(isDebugAllowed() ? { debug: pipeline.debug } : {}),
     }, { headers: { 'Cache-Control': 'no-store' } });
-  } catch {
-    return NextResponse.json({ status: 'failed', questions: [], dropped: [{ index: -1, stage: 'request', reason: 'invalid_request' }], meta: { model: null, ms: 0, critic: 'skipped' } });
+  } catch (error) {
+    console.error('[AI questions] request failed', error);
+    if (error instanceof Error && error.message === 'Body too large') {
+      return failureResponse(413, 'The request is too large to prepare extra questions.', 'body_too_large');
+    }
+    if (error instanceof SyntaxError || (error instanceof Error && error.message === 'Missing body')) {
+      return failureResponse(400, 'The request could not be processed. Check your request and try again.', 'invalid_request');
+    }
+    return failureResponse(500, 'The question service encountered a problem. Please retry.', 'internal_error');
   }
 }
 
-function failedResponse() {
-  return NextResponse.json({ status: 'failed', questions: [], dropped: [{ index: -1, stage: 'request', reason: 'invalid_request' }], meta: { model: null, ms: 0, critic: 'skipped' } }, { status: 400 });
+function failureResponse(status: number, message: string, reason: string) {
+  return NextResponse.json({
+    status: 'failed',
+    source: 'ai',
+    questions: [],
+    dropped: [{ index: -1, stage: 'request', reason }],
+    meta: { model: null, ms: 0, critic: 'skipped' },
+    message,
+  }, { status, headers: { 'Cache-Control': 'no-store' } });
+}
+
+function isDebugAllowed(): boolean {
+  return process.env.AI_DEBUG?.trim().toLowerCase() === 'true';
 }

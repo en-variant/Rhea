@@ -151,6 +151,21 @@ export function StepDecide() {
   }, [aiQuestions, currentItem, markAiQuestionOpened]);
 
   useEffect(() => {
+    if (!analysis || openItems.length === 0 || safeIndex < openItems.length - 1) return;
+    const controller = new AbortController();
+    void Promise.all([
+      import('@/lib/studio/plan'),
+      import('@/lib/studio/understand'),
+    ]).then(([{ BUSINESS_TYPE_PLANS }, { understandRequest }]) => {
+      if (controller.signal.aborted) return;
+      const u = understandRequest(analysis.text, analysis, answers);
+      const cat = BUSINESS_TYPE_PLANS[u.businessType.id]?.photos;
+      if (cat) return fetch(`/api/studio/photos?category=${encodeURIComponent(cat)}`, { signal: controller.signal });
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [analysis, answers, openItems.length, safeIndex]);
+
+  useEffect(() => {
     const wasLoading = previousAiStatus.current === 'loading';
     previousAiStatus.current = aiQuestionState.status;
     if (currentStep !== 3 || !wasLoading || aiQuestionState.status !== 'ready' || !aiQuestions.length) return;
@@ -253,14 +268,27 @@ export function StepDecide() {
           <h2 className="font-display text-3xl font-semibold text-forestDeep mb-3">
             {EMPTY_STATES[2]}
           </h2>
-          <button
-            type="button"
-            onClick={() => setCurrentStep(4)}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep cursor-pointer"
-          >
-            <span>Open brief &amp; checklist</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                const skipped = useRheaStore.getState().designSkipped;
+                if (!skipped) router.push('/studio/gate');
+                else setCurrentStep(4);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep cursor-pointer"
+            >
+              <span>Continue to design studio</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrentStep(4)}
+              className="inline-flex items-center gap-2 rounded-xl border border-forest/20 bg-cream px-4 py-3 text-sm font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
+            >
+              <span>Open brief &amp; checklist</span>
+            </button>
+          </div>
         </div>
       </section>
     );
@@ -287,7 +315,7 @@ export function StepDecide() {
         hasSavedDesign = false;
       }
       const skipped = useRheaStore.getState().designSkipped;
-      if (!hasSavedDesign && !skipped) {
+      if (!skipped || hasSavedDesign) {
         router.push('/studio/gate');
       } else {
         setCurrentStep(4);
@@ -493,9 +521,14 @@ export function StepDecide() {
           {displayQuestion.origin === 'ai' && (
             <details className="group relative">
               <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-full border border-forest/20 bg-forest/5 px-2.5 py-1 text-[11px] font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
-                <Sparkles className="h-3 w-3" aria-hidden="true" />AI-suggested
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                {displayQuestion.source === 'fallback' ? 'Offline suggestion' : 'AI-suggested'}
               </summary>
-              <span className="absolute right-0 top-full z-30 mt-2 w-64 rounded-xl border border-forest/15 bg-cream p-3 text-xs font-normal leading-relaxed text-forestDeep shadow-lg">Written by an AI from your own words. Effects are general. Your freelancer confirms them.</span>
+              <span className="absolute right-0 top-full z-30 mt-2 w-64 rounded-xl border border-forest/15 bg-cream p-3 text-xs font-normal leading-relaxed text-forestDeep shadow-lg">
+                {displayQuestion.source === 'fallback'
+                  ? 'A rules-based suggestion based on details that are missing or unclear in your request.'
+                  : 'Written by an AI from your own words. Effects are general. Your freelancer confirms them.'}
+              </span>
             </details>
           )}
         </div>
@@ -507,7 +540,11 @@ export function StepDecide() {
         <p className="font-hand text-xl text-coralText mb-6">
           Why it matters: {displayQuestion.whyItMatters}
         </p>
-        {displayQuestion.basis && (
+        {displayQuestion.basis?.kind === 'missing-topic' ? (
+          <p className="mb-6 rounded-xl border-l-4 border-gold bg-gold/10 px-4 py-3 text-sm text-forestDeep">
+            This topic is not mentioned in your request yet.
+          </p>
+        ) : displayQuestion.basis?.quote ? (
           <div className="relative mb-6">
             <button type="button" aria-expanded={showReceiptContext} onMouseEnter={() => setShowReceiptContext(true)} onMouseLeave={(event) => { if (!event.currentTarget.matches(':focus')) setShowReceiptContext(false); }} onFocus={() => setShowReceiptContext(true)} onBlur={() => setShowReceiptContext(false)} onClick={() => setShowReceiptContext((value) => !value)} className="w-full rounded-xl border-l-4 border-gold bg-gold/10 px-4 py-3 text-left text-sm text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">
               Because you wrote: “{displayQuestion.basis.quote}”
@@ -523,7 +560,7 @@ export function StepDecide() {
               </div>
             )}
           </div>
-        )}
+        ) : null}
 
         {/* Suggested Banner */}
         {existingAnswer?.status === 'suggested' && (
@@ -690,6 +727,17 @@ export function StepDecide() {
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Back</span>
             </button>
+
+            {safeIndex >= openItems.length - 1 ? (
+              <button
+                type="button"
+                onClick={goNextOrFinish}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-forestDeep cursor-pointer"
+              >
+                <span>Design studio</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
 
             <button
               type="button"
