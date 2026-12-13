@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -30,6 +30,7 @@ import { useDesignStore } from '@/lib/studio/store';
 import { BlockRenderer } from './blocks/BlockRenderer';
 import { CanvasRoot } from './CanvasRoot';
 import { DeviceFrame, type DeviceMode } from './DeviceFrame';
+import { useDismissOnOutside } from './useDismissOnOutside';
 
 interface StepCheckSaveProps {
   device: DeviceMode;
@@ -58,6 +59,8 @@ export function StepCheckSave({
 }: StepCheckSaveProps) {
   const doc = useDesignStore((s) => s.doc);
   const setStep = useDesignStore((s) => s.setStep);
+  const setIncludeReferencePhotos = useDesignStore((s) => s.setIncludeReferencePhotos);
+  const setSlotPhotos = useDesignStore((s) => s.setSlotPhotos);
   const setActivePage = useDesignStore((s) => s.setActivePage);
   const applyMainColour = useDesignStore((s) => s.applyMainColour);
   const fillSocket = useDesignStore((s) => s.fillSocket);
@@ -65,6 +68,8 @@ export function StepCheckSave({
   const ignoreMismatch = useDesignStore((s) => s.ignoreMismatch);
 
   const [downloadOpen, setDownloadOpen] = useState(false);
+  const downloadRef = useRef<HTMLElement | null>(null);
+  useDismissOnOutside(downloadRef, downloadOpen, () => setDownloadOpen(false));
 
   const report = useMemo(
     () => (doc ? runDesignChecks(doc, answers) : null),
@@ -265,10 +270,29 @@ export function StepCheckSave({
             ))}
           </dl>
           {doc.photos && doc.photos.length > 0 ? (
-            <div className="mt-3 rounded-2xl border border-forest/15 bg-white p-3 text-xs space-y-1">
-              <p className="font-semibold text-forestDeep">
-                Reference photos only. Your freelancer will use your own photos.
-              </p>
+            <div className="mt-3 rounded-2xl border border-forest/15 bg-white p-3 text-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-forestDeep">
+                  Reference photos only. Your freelancer will use your own photos.
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-forestDeep cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={doc.includeReferencePhotos !== false}
+                      onChange={(e) => setIncludeReferencePhotos(e.target.checked)}
+                    />
+                    <span>Include reference photos in brief</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setSlotPhotos([])}
+                    className="underline text-[#B8432F] hover:text-forestDeep cursor-pointer"
+                  >
+                    Turn off reference photos
+                  </button>
+                </div>
+              </div>
               <ul className="space-y-0.5 text-forestDeep/80">
                 {doc.photos.map((p) => (
                   <li key={p.slotId}>
@@ -358,7 +382,7 @@ export function StepCheckSave({
           )}
         </section>
 
-        <section className="space-y-2 border-t border-forest/15 pt-4">
+        <section ref={downloadRef} className="space-y-2 border-t border-forest/15 pt-4">
           <Button
             variant="secondary"
             aria-expanded={downloadOpen}

@@ -3,11 +3,16 @@
 import { useState } from 'react';
 import {
   Check,
+  HelpCircle,
+  LoaderCircle,
+  Plus,
+  RefreshCw,
   Sparkles,
   Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import type { Analysis, Answer, Quote } from '@/lib/schemas';
+import type { AiCommonRequirement } from '@/lib/studio/aiPlan';
 import { derivePalette } from '@/lib/studio/color';
 import { FRIENDLY_BLOCKS } from '@/lib/studio/copy';
 import { STUDIO_LOOKS } from '@/lib/studio/looks';
@@ -25,11 +30,20 @@ import {
 } from '@/lib/studio/understand';
 import { autoFillPhotos } from './PhotoPickerModal';
 
+export interface StepPlanAiState {
+  status: 'idle' | 'loading' | 'ok' | 'fallback' | 'disabled' | 'failed';
+  note?: string;
+  commonRequirements: AiCommonRequirement[];
+  regenerateCount: number;
+  onRegenerate?: () => void;
+}
+
 interface StepPlanProps {
   requestText: string;
   analysis: Analysis | null;
   answers: Answer[];
   siteName?: string;
+  aiState?: StepPlanAiState;
 }
 
 function getFriendlySectionName(sectionKey: string): string {
@@ -63,6 +77,7 @@ export function StepPlan({
   analysis,
   answers,
   siteName,
+  aiState,
 }: StepPlanProps) {
   const doc = useDesignStore((s) => s.doc);
   const setStep = useDesignStore((s) => s.setStep);
@@ -74,9 +89,11 @@ export function StepPlan({
     (s) => s.removeAllPlanSuggestions,
   );
   const removePlanBlock = useDesignStore((s) => s.removePlanBlock);
+  const addPlannedSection = useDesignStore((s) => s.addPlannedSection);
   const startFromBlankPage = useDesignStore((s) => s.startFromBlankPage);
 
   const [activeQuote, setActiveQuote] = useState<Quote | null>(null);
+  const [openWhyKey, setOpenWhyKey] = useState<string | null>(null);
 
   if (!doc) return null;
 
@@ -183,9 +200,21 @@ export function StepPlan({
           {title}
         </h3>
         <div className="space-y-1.5">
-          {items.map(({ pageName, block }) => (
+          {items.map(({ pageName, block }) => {
+            const itemKey = `${pageName}-${block.sectionKey}`;
+            const isAiSuggested = Boolean(
+              block.props &&
+                (block.props.aiSuggested === true ||
+                  typeof block.props.aiWhy === 'string'),
+            );
+            const aiWhyText =
+              block.props && typeof block.props.aiWhy === 'string'
+                ? block.props.aiWhy
+                : null;
+            const whyExpanded = openWhyKey === itemKey;
+            return (
             <div
-              key={`${pageName}-${block.sectionKey}`}
+              key={itemKey}
               className="flex items-start justify-between gap-3 rounded-xl border border-forest/15 bg-white px-3 py-2"
             >
               <div className="min-w-0 space-y-0.5">
@@ -198,11 +227,31 @@ export function StepPlan({
                   </span>
                   {showSuggestedChip ? (
                     <span className="rounded-md bg-forest/10 px-1.5 py-0.5 text-[11px] font-medium text-forest">
-                      Suggested
+                      {isAiSuggested ? 'Suggested by AI' : 'Suggested'}
                     </span>
+                  ) : null}
+                  {(showSuggestedChip || aiWhyText) ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenWhyKey((prev) =>
+                          prev === itemKey ? null : itemKey,
+                        )
+                      }
+                      aria-expanded={whyExpanded}
+                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-forest hover:bg-creamSoft cursor-pointer"
+                    >
+                      <HelpCircle className="h-3 w-3" aria-hidden="true" />
+                      <span>Why?</span>
+                    </button>
                   ) : null}
                 </div>
                 <div>{renderReason(block.reason, block.quote)}</div>
+                {whyExpanded ? (
+                  <p className="mt-1 rounded-lg bg-creamSoft/70 px-2.5 py-1.5 text-xs text-forestDeep/90">
+                    {aiWhyText ?? block.reason}
+                  </p>
+                ) : null}
               </div>
               <button
                 type="button"
@@ -214,7 +263,8 @@ export function StepPlan({
                 <span>Remove</span>
               </button>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
@@ -222,18 +272,97 @@ export function StepPlan({
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
-      <div
-        data-tour="plan-card"
-        className="mx-auto max-w-3xl space-y-6 rounded-2xl border border-forest/15 bg-creamSoft/60 p-6 shadow-sm"
-      >
-        <div className="space-y-1">
-          <h1 className="font-serif text-2xl text-forestDeep">
-            We prepared this from your request
-          </h1>
-          <p className="text-sm text-forestDeep/80">
-            Check what we picked for your site, remove anything you do not want,
-            or start fresh.
-          </p>
+      <div className="mx-auto max-w-3xl space-y-6 rounded-2xl border border-forest/15 bg-creamSoft/60 p-6 shadow-sm">
+        <div data-tour="plan-card" className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <h1 className="font-serif text-2xl text-forestDeep">
+                We prepared this from your request
+              </h1>
+              <p className="text-sm text-forestDeep/80">
+                Check what we picked for your site, remove anything you do not want,
+                or start fresh.
+              </p>
+            </div>
+            {aiState?.onRegenerate ? (
+              <Button
+                variant="secondary"
+                className="min-h-9! px-3! py-1.5! text-xs!"
+                disabled={
+                  aiState.status === 'loading' || aiState.regenerateCount >= 3
+                }
+                onClick={aiState.onRegenerate}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                {aiState.regenerateCount >= 3
+                  ? '3 of 3 used'
+                  : 'Regenerate suggestions'}
+              </Button>
+            ) : null}
+          </div>
+
+          {aiState?.status === 'loading' ? (
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-xl border border-forest/20 bg-white px-3.5 py-2.5 text-xs text-forestDeep"
+            >
+              <LoaderCircle
+                className="h-4 w-4 text-forest"
+                aria-hidden="true"
+              />
+              <span>Thinking about your kind of site...</span>
+            </div>
+          ) : null}
+
+          {(aiState?.status === 'fallback' || aiState?.status === 'failed') &&
+          aiState.note ? (
+            <div
+              role="status"
+              className="rounded-xl border border-forest/20 bg-white px-3.5 py-2 text-xs text-forestDeep/85"
+            >
+              {aiState.note}
+            </div>
+          ) : null}
+
+          {/* Type of site */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-forest/15 bg-white p-4">
+            <div className="space-y-0.5">
+              <p className="font-mono text-[11px] uppercase tracking-wide text-forestDeep/70">
+                Type of site
+              </p>
+              <p className="text-base font-semibold text-forestDeep">
+                {plan.typeLabel}
+              </p>
+              <div>{renderReason(plan.typeReason, plan.typeQuote)}</div>
+              {understanding.businessType.source === 'ai' ? (
+                <p className="text-xs text-[#B8432F]">
+                  Guessed by AI from your request. Please check.
+                </p>
+              ) : null}
+            </div>
+            <label className="flex items-center gap-2 text-xs">
+              <span className="font-medium text-forestDeep">Change</span>
+              <select
+                aria-label="Change type of site"
+                value={plan.type}
+                onChange={(e) =>
+                  replanBusinessType(
+                    e.target.value as BusinessTypeId,
+                    analysis,
+                    answers,
+                    { requestText, siteName },
+                  )
+                }
+                className="min-h-10 rounded-lg border border-forest/20 bg-creamSoft/40 px-2.5 text-xs text-forestDeep"
+              >
+                {BUSINESS_TYPE_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {BUSINESS_TYPE_PLANS[id].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
 
         {/* Low confidence / Other prompt (B.3) */}
@@ -273,46 +402,6 @@ export function StepPlan({
             </div>
           </div>
         ) : null}
-
-        {/* Type of site */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-forest/15 bg-white p-4">
-          <div className="space-y-0.5">
-            <p className="font-mono text-[11px] uppercase tracking-wide text-forestDeep/70">
-              Type of site
-            </p>
-            <p className="text-base font-semibold text-forestDeep">
-              {plan.typeLabel}
-            </p>
-            <div>{renderReason(plan.typeReason, plan.typeQuote)}</div>
-            {understanding.businessType.source === 'ai' ? (
-              <p className="text-xs text-[#B8432F]">
-                Guessed by AI from your request. Please check.
-              </p>
-            ) : null}
-          </div>
-          <label className="flex items-center gap-2 text-xs">
-            <span className="font-medium text-forestDeep">Change</span>
-            <select
-              aria-label="Change type of site"
-              value={plan.type}
-              onChange={(e) =>
-                replanBusinessType(
-                  e.target.value as BusinessTypeId,
-                  analysis,
-                  answers,
-                  { requestText, siteName },
-                )
-              }
-              className="min-h-10 rounded-lg border border-forest/20 bg-creamSoft/40 px-2.5 text-xs text-forestDeep"
-            >
-              {BUSINESS_TYPE_IDS.map((id) => (
-                <option key={id} value={id}>
-                  {BUSINESS_TYPE_PLANS[id].label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
 
         {/* Highlighted quote viewer */}
         {activeQuote && requestText ? (
@@ -391,6 +480,61 @@ export function StepPlan({
           {renderGroup('From your answers', answeredItems, false)}
           {renderGroup('Suggested', suggestedItems, true)}
         </div>
+
+        {/* Common requirements checklist (Spec 5 A.6) */}
+        {aiState && aiState.commonRequirements.length > 0 ? (
+          <div className="space-y-2.5">
+            <h2 className="font-mono text-[11px] uppercase tracking-wide text-forestDeep/70">
+              Common requirements
+            </h2>
+            <div className="space-y-1.5">
+              {aiState.commonRequirements.map((req, idx) => {
+                const alreadyInPlan = req.sectionKey
+                  ? doc.pages.some((p) =>
+                      p.blocks.some((b) => b.type === req.sectionKey),
+                    )
+                  : false;
+                return (
+                  <div
+                    key={`${req.title}-${idx}`}
+                    className="flex items-start justify-between gap-3 rounded-xl border border-forest/15 bg-white px-3 py-2"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium text-forestDeep">
+                          {req.title}
+                        </span>
+                        <span className="rounded bg-creamSoft px-1.5 py-0.5 text-[11px] text-forestDeep/80">
+                          {req.level}
+                        </span>
+                      </div>
+                      <p className="text-xs text-forestDeep/75">{req.why}</p>
+                    </div>
+                    {req.sectionKey ? (
+                      alreadyInPlan ? (
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-forest/10 px-2.5 py-1 text-xs font-medium text-forest shrink-0">
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          Added
+                        </span>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          className="min-h-9! px-2.5! py-1! text-xs! shrink-0"
+                          onClick={() =>
+                            addPlannedSection(req.sectionKey!, req.why)
+                          }
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          Add it
+                        </Button>
+                      )
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
 
         {/* Left out */}
         {plan.notes.length > 0 ? (

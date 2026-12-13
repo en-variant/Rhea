@@ -1,12 +1,24 @@
 import { AiClientError, aiConfigured, chatJson } from './client';
 import { reviewQuestions } from './critic';
 import { QUESTION_SYSTEM_PROMPT, questionUserPrompt, retryUserPrompt } from './prompts';
-import { AiGenerationSchema, type AiQuestion } from './schemas';
+import { type AiQuestion } from './schemas';
 import { stripCodeFences, validateQuestions, type DroppedQuestion } from './validate';
 
 export type AiFeatureStatus = 'ok' | 'disabled' | 'unsupported_language' | 'failed';
+export type AiStageReason =
+  | 'ok'
+  | 'disabled'
+  | 'no_consent'
+  | 'unsupported_language'
+  | `provider_http_${number}`
+  | 'provider_timeout'
+  | 'parse_failed'
+  | 'schema_failed'
+  | 'all_dropped';
+
 export interface AiPipelineResult {
   status: AiFeatureStatus;
+  stageReason: AiStageReason;
   questions: AiQuestion[];
   dropped: DroppedQuestion[];
   meta: { model: string | null; ms: number; critic: 'passed' | 'skipped' };
@@ -29,16 +41,27 @@ export async function generateAiQuestions(input: {
   const startedAt = Date.now();
   const model = process.env.AI_MODEL?.trim() || null;
   const debug: AiPipelineResult['debug'] = { raw: [], validation: [], critic: [] };
-  const empty = (status: AiFeatureStatus, dropped: DroppedQuestion[] = []): AiPipelineResult => ({
-    status, questions: [], dropped, meta: { model, ms: Date.now() - startedAt, critic: 'skipped' }, debug,
+  const empty = (
+    status: AiFeatureStatus,
+    stageReason: AiStageReason,
+    dropped: DroppedQuestion[] = [],
+  ): AiPipelineResult => ({
+    status,
+    stageReason,
+    questions: [],
+    dropped,
+    meta: { model, ms: Date.now() - startedAt, critic: 'skipped' },
+    debug,
   });
-  if (!aiConfigured()) return empty('disabled');
-  if (!supportedLanguage(input.request)) return empty('unsupported_language');
+  if (!aiConfigured()) return empty('disabled', 'disabled');
+  if (!supportedLanguage(input.request)) return empty('unsupported_language', 'unsupported_language');
 
   const user = questionUserPrompt(input);
   let questions: AiQuestion[] = [];
   let dropped: DroppedQuestion[] = [];
   let lastError = '';
+  let lastFailReason: AiStageReason = 'all_dropped';
+
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const raw = await chatJson({
@@ -49,38 +72,66 @@ export async function generateAiQuestions(input: {
       });
       debug.raw.push(raw);
       let value: unknown;
-      try { value = parseModelOutput(raw); } catch {
-        lastError = 'Invalid JSON';
-        debug.validation.push({ questions: [], dropped: [{ index: -1, stage: 'parse', reason: 'invalid_json' }], schemaError: lastError });
+      try {
+        value = parseModelOutput(raw);
+      } catch {
+        lastError = 'Invalid JSON. Return a valid JSON object {"questions":[...]}.';
+        lastFailReason = 'parse_failed';
+        debug.validation.push({
+          questions: [],
+          dropped: [{ index: -1, stage: 'parse', reason: 'invalid_json' }],
+          schemaError: lastError,
+        });
         if (attempt === 0) continue;
-        return { ...empty('failed'), dropped: [{ index: -1, stage: 'parse', reason: 'invalid_json' }] };
+        return empty('failed', 'parse_failed', [
+          { index: -1, stage: 'parse', reason: 'invalid_json' },
+        ]);
       }
-      const parsed = AiGenerationSchema.safeParse(value);
-      if (!parsed.success) {
-        lastError = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
-        debug.validation.push({ questions: [], dropped: [{ index: -1, stage: 'parse', reason: 'schema_invalid' }], schemaError: lastError });
-        if (attempt === 0) continue;
-        return { ...empty('failed'), dropped: [{ index: -1, stage: 'parse', reason: 'schema_invalid' }] };
-      }
-      const result = validateQuestions(parsed.data, input.request, input.existingTopics);
+
+      const result = validateQuestions(value, input.request, input.existingTopics);
       debug.validation.push(result);
       questions = result.questions;
       dropped = result.dropped;
+
+      if (questions.length === 0 && result.schemaError) {
+        lastError = result.schemaError;
+        lastFailReason = 'schema_failed';
+        if (attempt === 0) continue;
+        return empty('failed', 'schema_failed', dropped);
+      }
+
       if (questions.length < 3 && attempt === 0) {
-        const rejectedTopics = dropped.map(({ index, reason }) => `${parsed.data.questions[index]?.topic ?? `question ${index + 1}`} (${reason})`);
-        lastError = `Only ${questions.length} questions passed validation. Return exactly 5 new, distinct questions with valid ai- prefixed ids and exact quotes, so at least 3 survive validation. Avoid these rejected topics: ${rejectedTopics.join('; ') || 'too few valid questions'}.`;
+        const rejectedTopics = dropped.map(
+          ({ index, reason }) => `question ${index + 1} (${reason})`,
+        );
+        lastError = `Only ${questions.length} questions passed validation. Return 5 new, distinct questions with valid ai- prefixed ids and exact quotes. Avoid: ${rejectedTopics.join('; ') || 'too few valid questions'}.`;
+        lastFailReason = 'all_dropped';
         continue;
       }
       break;
     } catch (error) {
-      if (error instanceof AiClientError && error.code === 'disabled') return empty('disabled');
+      if (error instanceof AiClientError && error.code === 'disabled') {
+        return empty('disabled', 'disabled');
+      }
+      const stageReason: AiStageReason =
+        error instanceof AiClientError && error.code === 'timeout'
+          ? 'provider_timeout'
+          : error instanceof AiClientError && error.statusCode
+            ? `provider_http_${error.statusCode}`
+            : 'provider_http_500';
       const reason = error instanceof AiClientError ? error.code : 'provider_error';
-      return { ...empty('failed'), dropped: [{ index: -1, stage: 'generate', reason }] };
+      return empty('failed', stageReason, [
+        { index: -1, stage: 'generate', reason },
+      ]);
     }
   }
 
   if (questions.length < 3) {
-    return { ...empty('failed', dropped.length ? dropped : [{ index: -1, stage: 'validate', reason: 'fewer_than_three_valid_questions' }]), debug };
+    return empty(
+      'failed',
+      lastFailReason,
+      dropped.length ? dropped : [{ index: -1, stage: 'validate', reason: 'fewer_than_three_valid_questions' }],
+    );
   }
   let critic: 'passed' | 'skipped' = 'skipped';
   try {
@@ -98,8 +149,8 @@ export async function generateAiQuestions(input: {
     critic = 'skipped';
   }
   if (questions.length < 3) {
-    return { status: 'failed', questions: [], dropped, meta: { model, ms: Date.now() - startedAt, critic }, debug };
+    return { status: 'failed', stageReason: 'all_dropped', questions: [], dropped, meta: { model, ms: Date.now() - startedAt, critic }, debug };
   }
-  return { status: 'ok', questions: questions.slice(0, 5), dropped, meta: { model, ms: Date.now() - startedAt, critic }, debug };
+  return { status: 'ok', stageReason: 'ok', questions: questions.slice(0, 5), dropped, meta: { model, ms: Date.now() - startedAt, critic }, debug };
 }
 

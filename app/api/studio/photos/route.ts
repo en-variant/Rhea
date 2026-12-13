@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  isValidUnsplashImageUrl,
   PHOTO_CATEGORY_QUERIES,
   type UnsplashPhotoCandidate,
 } from '@/lib/studio/photos';
@@ -52,7 +53,11 @@ interface RawUnsplashItem {
 }
 
 function whitelistItem(item: RawUnsplashItem): UnsplashPhotoCandidate | null {
-  if (typeof item.id !== 'string' || typeof item.urls?.raw !== 'string') {
+  if (
+    typeof item.id !== 'string' ||
+    typeof item.urls?.raw !== 'string' ||
+    !isValidUnsplashImageUrl(item.urls.raw)
+  ) {
     return null;
   }
   const alt =
@@ -152,12 +157,24 @@ export async function GET(request: NextRequest) {
     });
 
     const remaining = Number(res.headers.get('x-ratelimit-remaining') ?? '50');
+    const isRateLimited =
+      res.status === 403 ||
+      res.status === 429 ||
+      (Number.isFinite(remaining) && remaining <= 0);
     if (!res.ok || (Number.isFinite(remaining) && remaining <= 2 && cached)) {
       if (cached) {
         return NextResponse.json({
           enabled: true,
           stale: true,
           photos: cached.photos,
+        });
+      }
+      if (isRateLimited) {
+        return NextResponse.json({
+          enabled: true,
+          rateLimited: true,
+          note: 'Reference photos are busy right now. Placeholder boxes will still work.',
+          photos: [],
         });
       }
       return NextResponse.json({ enabled: true, photos: [] });

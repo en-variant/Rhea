@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, CheckCircle2, CircleDashed, FileText, LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
@@ -17,6 +17,7 @@ import type { Item, Label } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
 import { aiRequestHash } from '@/lib/ai/requestHash';
 import { fetchAiQuestions } from '@/lib/ai/browser';
+import { fetchAiPlan } from '@/lib/studio/aiPlanClient';
 
 interface TextSegment {
   type: 'plain' | 'quote';
@@ -72,6 +73,7 @@ export function StepReview() {
   const aiEnabled = useRheaStore((s) => s.aiEnabled);
   const aiQuestions = useRheaStore((s) => s.aiQuestions);
   const aiRegeneratedHash = useRheaStore((s) => s.aiRegeneratedHash);
+  const answers = useRheaStore((s) => s.answers);
   const decisionSessionStarted = useRheaStore((s) => s.ui.sessionTopicIds.length > 0);
   const setAiConsent = useRheaStore((s) => s.setAiConsent);
   const startAiQuestions = useRheaStore((s) => s.startAiQuestions);
@@ -84,6 +86,12 @@ export function StepReview() {
     () => (analysis ? buildHighlightedSegments(analysis.text, analysis.items) : []),
     [analysis]
   );
+
+  useEffect(() => {
+    if (!analysis || !aiEnabled || aiConsent !== 'accepted') return;
+    const hash = aiRequestHash(analysis.text, analysis.projectType);
+    void fetchAiPlan(analysis, answers, analysis.text, hash);
+  }, [analysis, answers, aiEnabled, aiConsent]);
 
   if (!analysis) return null;
 
@@ -176,7 +184,7 @@ export function StepReview() {
           ) : aiQuestions.status === 'ready' ? (
             <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CircleDashed className="h-4 w-4" aria-hidden="true" />AI questions status: No questions available</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</button>}</div>
           ) : aiQuestions.status === 'failed' ? (
-            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><TriangleAlert className="h-4 w-4 text-coral" aria-hidden="true" />AI questions could not be prepared</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</button>}</div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><TriangleAlert className="h-4 w-4 text-coral" aria-hidden="true" />No extra questions this time.</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Try again</button>}</div>
           ) : aiQuestions.status === 'disabled' ? (
             <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CircleDashed className="h-4 w-4" aria-hidden="true" />AI questions are unavailable right now</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</button>}</div>
           ) : null}

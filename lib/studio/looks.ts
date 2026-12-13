@@ -1,4 +1,6 @@
-import { PALETTE_MAP } from './palettes';
+import { derivePalette, type SchemeId } from './color';
+import type { ColourHarmony } from './colour';
+import { PALETTE_MAP, PALETTES, type PaletteId } from './palettes';
 import type { FontId, Tokens } from './schema';
 import {
   BOLD_EXPRESSIVE_TOKENS,
@@ -47,7 +49,7 @@ export const WARM_FRIENDLY_TOKENS: Tokens = {
     density: 'airy',
   },
   buttons: {
-    style: 'soft',
+    style: 'solid',
     size: 'md',
     uppercase: false,
     hover: 'lift',
@@ -213,6 +215,7 @@ export const CORNERS_PRESETS: ReadonlyArray<{
 export interface ExtendedStudioLook extends StudioLook {
   baseLookId: LookId;
   tags: readonly string[];
+  scheme?: SchemeId;
 }
 
 function makePreset(
@@ -227,10 +230,42 @@ function makePreset(
     headingFont?: FontId;
     bodyFont?: FontId;
     radius?: 0 | 8 | 16 | 999;
+    scheme?: SchemeId;
+    gradientEnabled?: boolean;
   },
 ): ExtendedStudioLook {
   const cloned = cloneTokens(base);
-  cloned.colors = { ...cloned.colors, primary: patch.primary };
+  const scheme = patch.scheme ?? 'light';
+  const derived = derivePalette({
+    main: patch.primary,
+    harmony: baseLookId === 'boldExpressive' ? 'complement' : 'analogous',
+    scheme,
+    lookAccent: base.colors.accent,
+    linkGradient: true,
+    manual: [],
+  });
+  cloned.colors = {
+    primary: derived.primary,
+    secondary: derived.secondary,
+    accent: derived.accent,
+    background: derived.bg,
+    surface: derived.surface,
+    text: derived.text,
+    muted: derived.textMuted,
+    border: derived.border,
+  };
+  cloned.gradient = {
+    ...cloned.gradient,
+    enabled: patch.gradientEnabled ?? base.gradient.enabled,
+    usedOn:
+      patch.gradientEnabled ?? base.gradient.enabled
+        ? ['hero', 'primaryButton']
+        : [],
+    stops: [
+      { color: derived.heroFrom, pos: 0 },
+      { color: derived.heroTo, pos: 100 },
+    ],
+  };
   if (patch.headingFont) cloned.typography.headingFont = patch.headingFont;
   if (patch.bodyFont) cloned.typography.bodyFont = patch.bodyFont;
   if (patch.radius !== undefined) cloned.shape.radius = patch.radius;
@@ -240,6 +275,7 @@ function makePreset(
     name,
     description,
     tags,
+    scheme,
     tokens: cloned,
   };
 }
@@ -269,55 +305,55 @@ export const EXTENDED_LOOKS: readonly ExtendedStudioLook[] = [
     'editorialSerif',
     'cleanMinimal',
     'Editorial serif',
-    'Classic bookish headings with generous white space.',
+    'Warm ivory pages, serif headings, and generous space.',
     ['portfolio_creative', 'personal_blog', 'events_wedding', 'hospitality_travel'],
     CLEAN_MINIMAL_TOKENS,
-    { primary: '#1F4D3A', headingFont: 'playfair', bodyFont: 'sourceSans3', radius: 8 },
+    { primary: '#1F4D3A', headingFont: 'playfair', bodyFont: 'sourceSans3', radius: 8, scheme: 'soft' },
   ),
   makePreset(
     'techDark',
     'boldExpressive',
-    'Tech forward',
-    'Crisp geometric type and energetic indigo contrast.',
+    'Midnight electric',
+    'Deep ink backdrop with glowing azure accents.',
     ['tech_startup', 'agency_consulting', 'fitness_wellness'],
     BOLD_EXPRESSIVE_TOKENS,
-    { primary: '#4F46E5', headingFont: 'spaceGrotesk', bodyFont: 'inter', radius: 8 },
+    { primary: '#329DD2', headingFont: 'spaceGrotesk', bodyFont: 'inter', radius: 8, scheme: 'dark', gradientEnabled: true },
   ),
   makePreset(
     'botanicalEarth',
     'warmFriendly',
     'Botanical earth',
-    'Natural forest greens and soft organic corners.',
+    'Soft sage tint with deep forest contrast.',
     ['cafe_restaurant', 'bakery_dessert', 'nonprofit_community', 'beauty_salon'],
     WARM_FRIENDLY_TOKENS,
-    { primary: '#2E7D32', headingFont: 'fraunces', bodyFont: 'dmSans', radius: 16 },
+    { primary: '#005C47', headingFont: 'fraunces', bodyFont: 'dmSans', radius: 16, scheme: 'soft' },
   ),
   makePreset(
     'boutiqueBlush',
     'warmFriendly',
     'Boutique soft',
-    'Refined rose accent with gentle rounded cards.',
+    'Refined rose accent on gentle tinted surfaces.',
     ['beauty_salon', 'bakery_dessert', 'retail_shop', 'events_wedding'],
     WARM_FRIENDLY_TOKENS,
-    { primary: '#C2185B', headingFont: 'playfair', bodyFont: 'dmSans', radius: 16 },
+    { primary: '#C2185B', headingFont: 'playfair', bodyFont: 'dmSans', radius: 16, scheme: 'soft' },
   ),
   makePreset(
     'terracottaCraft',
     'boldExpressive',
-    'Terracotta craft',
-    'Warm artisan terracotta with friendly headings.',
+    'Solar citrus',
+    'Warm artisan terracotta with full-bleed hero colour.',
     ['cafe_restaurant', 'bakery_dessert', 'hospitality_travel', 'home_services_trades'],
     BOLD_EXPRESSIVE_TOKENS,
-    { primary: '#B8432F', headingFont: 'fraunces', bodyFont: 'dmSans', radius: 8 },
+    { primary: '#B8432F', headingFont: 'fraunces', bodyFont: 'dmSans', radius: 8, scheme: 'soft', gradientEnabled: true },
   ),
   makePreset(
     'nordicSlate',
     'calmProfessional',
-    'Nordic slate',
-    'Steady slate blue with structured, readable cards.',
+    'Skyline steady',
+    'Clear oceanic blue with crisp architectural rhythm.',
     ['professional_services', 'real_estate', 'home_services_trades', 'health_clinic'],
     CALM_PROFESSIONAL_TOKENS,
-    { primary: '#0D2B5C', headingFont: 'poppins', bodyFont: 'inter', radius: 8 },
+    { primary: '#0D2B5C', headingFont: 'poppins', bodyFont: 'inter', radius: 8, scheme: 'soft' },
   ),
   makePreset(
     'clinicTeal',
@@ -326,16 +362,16 @@ export const EXTENDED_LOOKS: readonly ExtendedStudioLook[] = [
     'Reassuring teal tones suited to care and coaching.',
     ['health_clinic', 'education_coaching', 'fitness_wellness', 'nonprofit_community'],
     CALM_PROFESSIONAL_TOKENS,
-    { primary: '#00796B', headingFont: 'dmSans', bodyFont: 'inter', radius: 8 },
+    { primary: '#00796B', headingFont: 'dmSans', bodyFont: 'inter', radius: 8, scheme: 'light' },
   ),
   makePreset(
     'studioMonochrome',
     'cleanMinimal',
-    'Studio monochrome',
-    'High-contrast black and white with sharp edges.',
+    'Noir minimal',
+    'Bold obsidian canvas with stark editorial contrast.',
     ['portfolio_creative', 'agency_consulting', 'retail_shop'],
     CLEAN_MINIMAL_TOKENS,
-    { primary: '#111111', headingFont: 'spaceGrotesk', bodyFont: 'inter', radius: 0 },
+    { primary: '#2563EB', headingFont: 'spaceGrotesk', bodyFont: 'inter', radius: 0, scheme: 'dark' },
   ),
 ];
 
@@ -344,4 +380,162 @@ export function getRecommendedLooks(businessType?: string): ExtendedStudioLook[]
   const matching = EXTENDED_LOOKS.filter((l) => l.tags.includes(businessType));
   const rest = EXTENDED_LOOKS.filter((l) => !l.tags.includes(businessType));
   return [...matching, ...rest].slice(0, 4);
+}
+
+const PALETTE_CANDIDATES_BY_TYPE: Record<string, readonly PaletteId[]> = {
+  cafe_restaurant: ['coffee', 'earth', 'forestCream'],
+  bakery_dessert: ['blush', 'coffee', 'earth'],
+  retail_shop: ['mono', 'ocean', 'citrus'],
+  portfolio_creative: ['mono', 'slate', 'midnight'],
+  agency_consulting: ['ocean', 'slate', 'midnight'],
+  professional_services: ['ocean', 'slate', 'forestCream'],
+  health_clinic: ['ocean', 'garden', 'slate'],
+  fitness_wellness: ['sunset', 'midnight', 'citrus'],
+  beauty_salon: ['blush', 'lavender', 'earth'],
+  education_coaching: ['ocean', 'citrus', 'lavender'],
+  nonprofit_community: ['garden', 'ocean', 'earth'],
+  events_wedding: ['blush', 'lavender', 'earth'],
+  real_estate: ['ocean', 'slate', 'earth'],
+  tech_startup: ['midnight', 'lavender', 'ocean'],
+  hospitality_travel: ['ocean', 'earth', 'garden'],
+  home_services_trades: ['ocean', 'citrus', 'slate'],
+  personal_blog: ['mono', 'earth', 'lavender'],
+  other: ['mono', 'ocean', 'forestCream'],
+};
+
+const MOOD_PALETTE_FIRST: Record<string, PaletteId> = {
+  cosy: 'coffee',
+  clean: 'mono',
+  bold: 'sunset',
+  elegant: 'blush',
+  calm: 'ocean',
+  playful: 'lavender',
+  natural: 'garden',
+  dark: 'midnight',
+};
+
+export interface SuggestedColourOption {
+  id: string;
+  name: string;
+  hex: string;
+  reason: string;
+  bestPick: boolean;
+}
+
+export function getSuggestedMainColours(
+  businessType?: string,
+  moods: readonly string[] = [],
+  explicitColours: readonly { id: string; hex: string }[] = [],
+): SuggestedColourOption[] {
+  const out: SuggestedColourOption[] = [];
+  const seen = new Set<string>();
+
+  if (explicitColours.length > 0) {
+    const first = explicitColours[0];
+    out.push({
+      id: `explicit-${first.id}`,
+      name: first.id,
+      hex: first.hex,
+      reason: `You asked for ${first.id}.`,
+      bestPick: true,
+    });
+    seen.add(first.hex.toUpperCase());
+  }
+
+  const orderedIds: PaletteId[] = [];
+  for (const m of moods) {
+    const p = MOOD_PALETTE_FIRST[m];
+    if (p && !orderedIds.includes(p)) orderedIds.push(p);
+  }
+  const typeList =
+    PALETTE_CANDIDATES_BY_TYPE[businessType ?? 'other'] ??
+    PALETTE_CANDIDATES_BY_TYPE.other;
+  for (const p of typeList) {
+    if (!orderedIds.includes(p)) orderedIds.push(p);
+  }
+
+  for (const pid of orderedIds) {
+    const preset = PALETTES.find((p) => p.id === pid) ?? PALETTE_MAP[pid];
+    if (!preset) continue;
+    const hex = preset.colors.primary.toUpperCase();
+    if (seen.has(hex)) continue;
+    seen.add(hex);
+    out.push({
+      id: preset.id,
+      name: preset.name,
+      hex,
+      reason:
+        moods.length > 0 && MOOD_PALETTE_FIRST[moods[0]] === pid
+          ? `Matches your ${moods[0]} tone.`
+          : 'Suited to this kind of site.',
+      bestPick: out.length === 0,
+    });
+    if (out.length >= 3) break;
+  }
+
+  return out;
+}
+
+const BALANCED_TYPES = new Set([
+  'professional_services',
+  'health_clinic',
+  'real_estate',
+  'education_coaching',
+  'home_services_trades',
+  'agency_consulting',
+]);
+
+export function getBestHarmonyForContext(
+  businessType?: string,
+  moods: readonly string[] = [],
+): { harmony: ColourHarmony; reason: string } {
+  if (moods.includes('playful') || moods.includes('bold')) {
+    return { harmony: 'lively', reason: 'Stronger contrast suits a bold tone.' };
+  }
+  if (moods.includes('calm') || (businessType && BALANCED_TYPES.has(businessType))) {
+    return { harmony: 'balanced', reason: 'A steady, balanced mix fits this field.' };
+  }
+  return { harmony: 'calm', reason: 'Soft, close tones feel natural and easy to read.' };
+}
+
+export function getSuggestedFontPairs(
+  businessType?: string,
+  moods: readonly string[] = [],
+): FontPair[] {
+  let order: FontPairId[] = ['modern', 'elegant', 'classic', 'techy'];
+  if (
+    moods.includes('cosy') ||
+    moods.includes('natural') ||
+    (businessType &&
+      [
+        'cafe_restaurant',
+        'bakery_dessert',
+        'beauty_salon',
+        'events_wedding',
+        'hospitality_travel',
+        'nonprofit_community',
+      ].includes(businessType))
+  ) {
+    order = ['elegant', 'classic', 'modern', 'techy'];
+  } else if (
+    moods.includes('clean') ||
+    (businessType &&
+      ['portfolio_creative', 'personal_blog', 'retail_shop'].includes(businessType))
+  ) {
+    order = ['modern', 'elegant', 'classic', 'techy'];
+  } else if (
+    moods.includes('bold') ||
+    moods.includes('dark') ||
+    (businessType && ['fitness_wellness', 'tech_startup'].includes(businessType))
+  ) {
+    order = ['techy', 'modern', 'elegant', 'classic'];
+  } else if (moods.includes('calm') || (businessType && BALANCED_TYPES.has(businessType))) {
+    order = ['modern', 'classic', 'elegant', 'techy'];
+  } else if (moods.includes('elegant')) {
+    order = ['classic', 'elegant', 'modern', 'techy'];
+  } else if (moods.includes('playful')) {
+    order = ['modern', 'techy', 'elegant', 'classic'];
+  }
+
+  return order.map((id) => FONT_PAIR_MAP[id]).filter(Boolean);
 }

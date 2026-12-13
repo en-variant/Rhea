@@ -1,6 +1,10 @@
 export type AiClientErrorCode = 'disabled' | 'timeout' | 'http' | 'empty' | 'invalid_response';
 export class AiClientError extends Error {
-  constructor(public readonly code: AiClientErrorCode, message: string) {
+  constructor(
+    public readonly code: AiClientErrorCode,
+    message: string,
+    public readonly statusCode?: number,
+  ) {
     super(message);
     this.name = 'AiClientError';
   }
@@ -40,7 +44,7 @@ export async function chatJson({ system, user, maxTokens, temperature }: ChatJso
       signal: controller.signal,
       cache: 'no-store',
     });
-    if (!response.ok) throw new AiClientError('http', `AI provider returned HTTP ${response.status}`);
+    if (!response.ok) throw new AiClientError('http', `AI provider returned HTTP ${response.status}`, response.status);
     let payload: unknown;
     try { payload = await response.json(); } catch { throw new AiClientError('invalid_response', 'AI provider returned invalid JSON'); }
     if (!payload || typeof payload !== 'object') throw new AiClientError('empty', 'AI provider returned no content');

@@ -8,6 +8,11 @@ import {
   type HarmonyId,
   type SchemeId,
 } from './color';
+import {
+  generatePalette,
+  type ColourHarmony,
+  type ColourScheme,
+} from './colour';
 import { COACH_MESSAGES, FRIENDLY_BLOCKS, type StudioStep } from './copy';
 import { GRADIENT_PRESET_MAP, type GradientPresetId } from './gradients';
 import { newId } from './ids';
@@ -35,6 +40,7 @@ import {
   parseDesignDoc,
   type Block,
   type BlockType,
+  type ColorRole,
   type ColorSystem,
   type DesignDoc,
   type Page,
@@ -55,6 +61,33 @@ import {
   type Understanding,
 } from './understand';
 
+const COLOR_ROLE_KEYS: readonly ColorRole[] = [
+  'primary',
+  'secondary',
+  'accent',
+  'background',
+  'surface',
+  'text',
+  'muted',
+  'border',
+];
+
+function toSpecHarmony(h?: HarmonyId | ColourHarmony): ColourHarmony {
+  if (h === 'lively' || h === 'complement') return 'lively';
+  if (h === 'balanced' || h === 'triad') return 'balanced';
+  return 'calm';
+}
+
+function toLegacyHarmony(h: ColourHarmony): HarmonyId {
+  if (h === 'lively') return 'complement';
+  if (h === 'balanced') return 'triad';
+  return 'analogous';
+}
+
+function toSpecScheme(s?: SchemeId | ColourScheme): ColourScheme {
+  return s === 'dark' ? 'dark' : 'light';
+}
+
 export const MAX_HISTORY = 50;
 export const COALESCE_MS = 1000;
 export const PERSIST_DEBOUNCE_MS = 500;
@@ -64,7 +97,7 @@ export type ActionResult<T = undefined> =
   | ([T] extends [undefined] ? { ok: true } : { ok: true; data: T })
   | { ok: false; reason: string };
 
-export type TokenGroup = keyof Tokens;
+export type TokenGroup = keyof DesignDoc['touched'];
 
 const TOKEN_GROUP_SCHEMAS = {
   colors: ColorsSchema,
@@ -159,6 +192,7 @@ export interface StudioUiState {
   pickerAfterBlockId: string | null | undefined;
   advancedOpen: boolean;
   tourOpen: boolean;
+  fullscreen: boolean;
   photoPickerSlotId: string | null;
   actionLog: Array<{ label: string; at: string }>;
 }
@@ -172,6 +206,7 @@ const INITIAL_UI: StudioUiState = {
   pickerAfterBlockId: undefined,
   advancedOpen: false,
   tourOpen: false,
+  fullscreen: false,
   photoPickerSlotId: null,
   actionLog: [],
 };
@@ -186,6 +221,7 @@ export interface DesignStoreState {
   skippedSocketTopics: string[];
   answersChanged: boolean;
   storageTooLarge: boolean;
+  lastActionSeq: number;
   ui: StudioUiState;
 
   setStep: (step: StudioStep) => void;
@@ -195,14 +231,16 @@ export interface DesignStoreState {
   setPickerOpen: (open: boolean, afterBlockId?: string | null) => void;
   setAdvancedOpen: (open: boolean) => void;
   setTourOpen: (open: boolean) => void;
+  setFullscreen: (fullscreen: boolean) => void;
   setPhotoPickerSlotId: (slotId: string | null) => void;
   setSlotPhoto: (slotId: string, photo: PhotoRef | null) => ActionResult;
   setSlotPhotos: (photos: PhotoRef[]) => ActionResult;
   markPhotoTracked: (photoId: string) => void;
+  setIncludeReferencePhotos: (include: boolean) => ActionResult;
 
   applyLook: (lookId: LookId) => ActionResult;
-  applyMainColour: (hex: string) => ActionResult;
-  applyHarmony: (harmony: HarmonyId) => ActionResult;
+  applyMainColour: (hex: string, harmony?: HarmonyId | ColourHarmony) => ActionResult;
+  applyHarmony: (harmony: HarmonyId | ColourHarmony) => ActionResult;
   applyScheme: (scheme: SchemeId) => ActionResult;
   applyLinkGradient: (linkGradient: boolean) => ActionResult;
   applySuggestedMatch: (harmony: HarmonyId, scheme: SchemeId) => ActionResult;
@@ -239,6 +277,13 @@ export interface DesignStoreState {
     answers: Answer[],
     options?: SeedOptions,
   ) => ActionResult;
+  applyAiPlan: (
+    aiPlan: LayoutPlan,
+    analysis: Analysis | null,
+    answers: Answer[],
+    options?: SeedOptions,
+  ) => ActionResult;
+  addPlannedSection: (sectionKey: BlockType, reason?: string) => ActionResult;
   acceptAllPlanSuggestions: () => ActionResult;
   removeAllPlanSuggestions: () => ActionResult;
   removePlanBlock: (pageName: string, sectionKey: string) => ActionResult;
@@ -275,6 +320,7 @@ export interface DesignStoreState {
   applyStylePreset: (tokens: Tokens) => ActionResult;
 
   addPage: (name?: string) => ActionResult<Page>;
+  addPageFromTemplate: (name: string, sections: BlockType[]) => ActionResult<Page>;
   renamePage: (pageId: string, name: string) => ActionResult;
   duplicatePage: (pageId: string) => ActionResult<Page>;
   movePage: (pageId: string, direction: 'left' | 'right') => ActionResult;
@@ -407,6 +453,7 @@ export const useDesignStore = create<DesignStoreState>()(
           lastCoalesceKey: nextCoalesceKey,
           lastCoalesceAt: nextCoalesceAt,
           storageTooLarge: false,
+          lastActionSeq: state.lastActionSeq + 1,
           ui: {
             ...state.ui,
             actionLog: nextLog,
@@ -431,6 +478,7 @@ export const useDesignStore = create<DesignStoreState>()(
         skippedSocketTopics: [],
         answersChanged: false,
         storageTooLarge: false,
+        lastActionSeq: 0,
         ui: { ...INITIAL_UI },
 
         setStep: (step) =>
@@ -442,6 +490,7 @@ export const useDesignStore = create<DesignStoreState>()(
               trying: false,
               openSectionId: null,
               pickerOpen: false,
+              fullscreen: step === 2 ? s.ui.fullscreen : false,
             },
           })),
         setCoachMessage: (coachMessage) =>
@@ -458,6 +507,8 @@ export const useDesignStore = create<DesignStoreState>()(
           set((s) => ({ ui: { ...s.ui, advancedOpen } })),
         setTourOpen: (tourOpen) =>
           set((s) => ({ ui: { ...s.ui, tourOpen } })),
+        setFullscreen: (fullscreen) =>
+          set((s) => ({ ui: { ...s.ui, fullscreen } })),
         setPhotoPickerSlotId: (photoPickerSlotId) =>
           set((s) => ({ ui: { ...s.ui, photoPickerSlotId } })),
 
@@ -491,61 +542,68 @@ export const useDesignStore = create<DesignStoreState>()(
           });
         },
 
+        setIncludeReferencePhotos: (include) => {
+          const state = get();
+          if (!state.doc) return { ok: false, reason: 'No design loaded.' };
+          return commitDoc({
+            ...state.doc,
+            includeReferencePhotos: include,
+          });
+        },
+
         applyLook: (lookId) => {
           const state = get();
           if (!state.doc) return { ok: false, reason: 'No design loaded.' };
           const look = STUDIO_LOOK_MAP[lookId];
           if (!look) return { ok: false, reason: 'Look not found.' };
 
-          const defaults: Record<LookId, { harmony: HarmonyId; scheme: SchemeId }> = {
-            cleanMinimal: { harmony: 'mono', scheme: 'light' },
-            boldExpressive: { harmony: 'complement', scheme: 'light' },
-            warmFriendly: { harmony: 'analogous', scheme: 'soft' },
-            calmProfessional: { harmony: 'mono', scheme: 'light' },
+          const defaults: Record<
+            LookId,
+            { harmony: HarmonyId; specHarmony: ColourHarmony; scheme: SchemeId }
+          > = {
+            cleanMinimal: { harmony: 'analogous', specHarmony: 'calm', scheme: 'light' },
+            boldExpressive: { harmony: 'complement', specHarmony: 'lively', scheme: 'light' },
+            warmFriendly: { harmony: 'analogous', specHarmony: 'calm', scheme: 'soft' },
+            calmProfessional: { harmony: 'triad', specHarmony: 'balanced', scheme: 'light' },
           };
           const prevCs = state.doc.colorSystem;
+          const prevManual = state.doc.tokens.manual ?? [];
+          const linkGrad = state.doc.tokens.link?.gradient ?? prevCs?.linkGradient ?? true;
           const nextCs: ColorSystem = {
             look: lookId,
             mainSource: prevCs?.mainSource === 'client' ? 'client' : 'look',
             harmony: defaults[lookId].harmony,
             scheme: defaults[lookId].scheme,
             manual: prevCs?.manual ?? [],
-            linkGradient: prevCs?.linkGradient ?? true,
+            linkGradient: linkGrad,
           };
 
           let cloned = cloneTokens(look.tokens);
+          cloned.harmony = defaults[lookId].specHarmony;
+          cloned.scheme = 'light';
+          cloned.manual = [...prevManual];
+          cloned.link = { gradient: linkGrad };
+
           if (nextCs.mainSource === 'client') {
-            const derived = derivePalette({
-              main: state.doc.tokens.colors.primary,
-              harmony: nextCs.harmony,
-              scheme: nextCs.scheme,
-              lookAccent: cloned.colors.accent,
-              linkGradient: nextCs.linkGradient,
-              manual: nextCs.manual,
-            });
+            const generated = generatePalette(
+              state.doc.tokens.colors.primary,
+              defaults[lookId].specHarmony,
+              'light',
+            );
+            const mergedColors = { ...generated.colors };
+            for (const role of prevManual) {
+              mergedColors[role] = state.doc.tokens.colors[role];
+            }
             cloned = {
               ...cloned,
-              colors: {
-                primary: derived.primary,
-                secondary: derived.secondary,
-                accent: derived.accent,
-                background: derived.bg,
-                surface: derived.surface,
-                text: derived.text,
-                muted: derived.textMuted,
-                border: derived.border,
-              },
-              gradient:
-                nextCs.linkGradient && cloned.gradient.enabled
-                  ? {
-                      ...cloned.gradient,
-                      kind: 'linear',
-                      stops: [
-                        { color: derived.heroFrom, pos: 0 },
-                        { color: derived.heroTo, pos: 100 },
-                      ],
-                    }
-                  : cloned.gradient,
+              colors: mergedColors,
+              gradient: linkGrad
+                ? {
+                    ...cloned.gradient,
+                    kind: 'linear',
+                    stops: generated.gradientStops.map((s) => ({ ...s })),
+                  }
+                : cloned.gradient,
             };
           }
 
@@ -583,7 +641,7 @@ export const useDesignStore = create<DesignStoreState>()(
           );
         },
 
-        applyMainColour: (hex) => {
+        applyMainColour: (hex, harmonyArg) => {
           const state = get();
           if (!state.doc) return { ok: false, reason: 'No design loaded.' };
           const parsed = HexColorSchema.safeParse(hex);
@@ -593,55 +651,75 @@ export const useDesignStore = create<DesignStoreState>()(
           const prevCs: ColorSystem = state.doc.colorSystem ?? {
             look: 'cleanMinimal',
             mainSource: 'look',
-            harmony: 'mono',
+            harmony: 'analogous',
             scheme: 'light',
             manual: [],
             linkGradient: true,
           };
-          const nextCs: ColorSystem = { ...prevCs, mainSource: 'client' };
-          const derived = derivePalette({
-            main: parsed.data,
-            harmony: nextCs.harmony,
-            scheme: nextCs.scheme,
-            lookAccent: state.doc.tokens.colors.accent,
-            linkGradient: nextCs.linkGradient,
-            manual: nextCs.manual,
-          });
-          const nextGradient =
-            nextCs.linkGradient && state.doc.tokens.gradient.enabled
-              ? {
-                  ...state.doc.tokens.gradient,
-                  kind: 'linear' as const,
-                  stops: [
-                    { color: derived.heroFrom, pos: 0 },
-                    { color: derived.heroTo, pos: 100 },
-                  ],
-                }
-              : state.doc.tokens.gradient;
+          const specHarmony = harmonyArg
+            ? toSpecHarmony(harmonyArg)
+            : (state.doc.tokens.harmony ?? toSpecHarmony(prevCs.harmony));
+          const specScheme =
+            state.doc.tokens.scheme ?? toSpecScheme(prevCs.scheme);
+          const manualRoles: ColorRole[] =
+            state.doc.tokens.manual ??
+            (prevCs.manual.filter((m) =>
+              (COLOR_ROLE_KEYS as readonly string[]).includes(m.token),
+            ).map((m) => m.token as ColorRole));
+          const linkGrad =
+            state.doc.tokens.link?.gradient ?? prevCs.linkGradient ?? true;
+
+          const generated = generatePalette(parsed.data, specHarmony, specScheme);
+          const nextColors = { ...generated.colors };
+          for (const role of manualRoles) {
+            if (role !== 'primary') {
+              nextColors[role] = state.doc.tokens.colors[role];
+            }
+          }
+
+          const nextCs: ColorSystem = {
+            ...prevCs,
+            mainSource: 'client',
+            harmony: toLegacyHarmony(specHarmony),
+            scheme: specScheme,
+            linkGradient: linkGrad,
+          };
+
+          const prevStops = state.doc.tokens.gradient.stops;
+          const nextStops = linkGrad
+            ? generated.gradientStops.map((s) => ({ ...s }))
+            : prevStops;
+          const stopsChanged =
+            linkGrad &&
+            (prevStops.length !== nextStops.length ||
+              prevStops.some(
+                (s, i) =>
+                  s.color !== nextStops[i]?.color || s.pos !== nextStops[i]?.pos,
+              ));
+
+          const nextGradient = linkGrad
+            ? {
+                ...state.doc.tokens.gradient,
+                stops: nextStops,
+              }
+            : state.doc.tokens.gradient;
 
           const nextDoc: DesignDoc = {
             ...state.doc,
             colorSystem: nextCs,
             tokens: {
               ...state.doc.tokens,
-              colors: {
-                primary: derived.primary,
-                secondary: derived.secondary,
-                accent: derived.accent,
-                background: derived.bg,
-                surface: derived.surface,
-                text: derived.text,
-                muted: derived.textMuted,
-                border: derived.border,
-              },
+              colors: nextColors,
               gradient: nextGradient,
+              harmony: specHarmony,
+              scheme: specScheme,
+              manual: manualRoles,
+              link: { gradient: linkGrad },
             },
             touched: {
               ...state.doc.touched,
               colors: true,
-              ...(nextCs.linkGradient && state.doc.tokens.gradient.enabled
-                ? { gradient: true }
-                : {}),
+              ...(stopsChanged ? { gradient: true } : {}),
             },
           };
           return commitDoc(nextDoc, {
@@ -653,43 +731,56 @@ export const useDesignStore = create<DesignStoreState>()(
         applyHarmony: (harmony) => {
           const state = get();
           if (!state.doc) return { ok: false, reason: 'No design loaded.' };
+          const specHarmony = toSpecHarmony(harmony);
           const prevCs: ColorSystem = state.doc.colorSystem ?? {
             look: 'cleanMinimal',
             mainSource: 'look',
-            harmony: 'mono',
+            harmony: 'analogous',
             scheme: 'light',
             manual: [],
             linkGradient: true,
           };
-          const nextCs: ColorSystem = { ...prevCs, harmony };
-          const derived = derivePalette({
-            main: state.doc.tokens.colors.primary,
-            harmony: nextCs.harmony,
-            scheme: nextCs.scheme,
-            lookAccent: state.doc.tokens.colors.accent,
-            linkGradient: nextCs.linkGradient,
-            manual: nextCs.manual,
-          });
+          const specScheme =
+            state.doc.tokens.scheme ?? toSpecScheme(prevCs.scheme);
+          const manualRoles: ColorRole[] = state.doc.tokens.manual ?? [];
+          const linkGrad =
+            state.doc.tokens.link?.gradient ?? prevCs.linkGradient ?? true;
+          const generated = generatePalette(
+            state.doc.tokens.colors.primary,
+            specHarmony,
+            specScheme,
+          );
+          const nextColors = { ...generated.colors };
+          for (const role of manualRoles) {
+            nextColors[role] = state.doc.tokens.colors[role];
+          }
+          const nextCs: ColorSystem = {
+            ...prevCs,
+            harmony: toLegacyHarmony(specHarmony),
+          };
           return commitDoc(
             {
               ...state.doc,
               colorSystem: nextCs,
               tokens: {
                 ...state.doc.tokens,
-                colors: {
-                  primary: derived.primary,
-                  secondary: derived.secondary,
-                  accent: derived.accent,
-                  background: derived.bg,
-                  surface: derived.surface,
-                  text: derived.text,
-                  muted: derived.textMuted,
-                  border: derived.border,
-                },
+                colors: nextColors,
+                harmony: specHarmony,
+                scheme: specScheme,
+                manual: manualRoles,
+                link: { gradient: linkGrad },
+                ...(linkGrad
+                  ? {
+                      gradient: {
+                        ...state.doc.tokens.gradient,
+                        stops: generated.gradientStops.map((s) => ({ ...s })),
+                      },
+                    }
+                  : {}),
               },
               touched: { ...state.doc.touched, colors: true },
             },
-            { logLabel: `Harmony: ${harmony}` },
+            { logLabel: `Harmony: ${specHarmony}` },
           );
         },
 
@@ -892,35 +983,41 @@ export const useDesignStore = create<DesignStoreState>()(
           const state = get();
           if (!state.doc) return { ok: false, reason: 'No design loaded.' };
           const prevCs = state.doc.colorSystem;
-          if (!prevCs) return { ok: true };
-          const nextCs: ColorSystem = { ...prevCs, manual: [] };
-          const derived = derivePalette({
-            main: state.doc.tokens.colors.primary,
-            harmony: nextCs.harmony,
-            scheme: nextCs.scheme,
-            lookAccent: state.doc.tokens.colors.accent,
-            linkGradient: nextCs.linkGradient,
+          const specHarmony =
+            state.doc.tokens.harmony ?? toSpecHarmony(prevCs?.harmony);
+          const specScheme =
+            state.doc.tokens.scheme ?? toSpecScheme(prevCs?.scheme);
+          const generated = generatePalette(
+            state.doc.tokens.colors.primary,
+            specHarmony,
+            specScheme,
+          );
+          const nextCs: ColorSystem = {
+            look: prevCs?.look ?? 'cleanMinimal',
+            mainSource: prevCs?.mainSource ?? 'client',
+            harmony: toLegacyHarmony(specHarmony),
+            scheme: specScheme,
             manual: [],
-          });
+            linkGradient: true,
+          };
           return commitDoc(
             {
               ...state.doc,
               colorSystem: nextCs,
               tokens: {
                 ...state.doc.tokens,
-                colors: {
-                  primary: derived.primary,
-                  secondary: derived.secondary,
-                  accent: derived.accent,
-                  background: derived.bg,
-                  surface: derived.surface,
-                  text: derived.text,
-                  muted: derived.textMuted,
-                  border: derived.border,
+                colors: generated.colors,
+                gradient: {
+                  ...state.doc.tokens.gradient,
+                  stops: generated.gradientStops.map((s) => ({ ...s })),
                 },
+                harmony: specHarmony,
+                scheme: specScheme,
+                manual: [],
+                link: { gradient: true },
               },
             },
-            { logLabel: 'Reset all by-hand colours' },
+            { logLabel: 'Reset to matching colours' },
           );
         },
 
@@ -1268,7 +1365,7 @@ export const useDesignStore = create<DesignStoreState>()(
                 else merged.push(b);
               }
             }
-            return { ...p, blocks: merged.slice(0, 20) };
+            return { ...p, blocks: merged.slice(0, 24) };
           });
 
           const nextDoc: DesignDoc = {
@@ -1280,6 +1377,140 @@ export const useDesignStore = create<DesignStoreState>()(
             activePageId: nextPages[0]?.id ?? current.activePageId,
           };
           return commitDoc(nextDoc);
+        },
+
+        applyAiPlan: (aiPlan, analysis, answers, options) => {
+          const state = get();
+          if (!state.doc) return { ok: false, reason: 'No design loaded.' };
+          const current = state.doc;
+          const prevPlanWrap = current.plan as
+            | { understanding?: Understanding; plan?: LayoutPlan }
+            | null
+            | undefined;
+          const baseUnderstanding =
+            prevPlanWrap?.understanding ??
+            understandRequest(options?.requestText ?? '', analysis, answers);
+          const understanding: Understanding = {
+            ...baseUnderstanding,
+            businessType:
+              aiPlan.type !== baseUnderstanding.businessType.id
+                ? {
+                    ...baseUnderstanding.businessType,
+                    id: aiPlan.type,
+                    source: 'ai',
+                  }
+                : baseUnderstanding.businessType,
+          };
+
+          const rebuilt = buildDocFromPlan(
+            understanding,
+            aiPlan,
+            analysis,
+            answers,
+            options,
+          );
+
+          const nextTokens: Tokens = {
+            colors: current.touched.colors ? current.tokens.colors : rebuilt.tokens.colors,
+            gradient: current.touched.gradient ? current.tokens.gradient : rebuilt.tokens.gradient,
+            typography: current.touched.typography ? current.tokens.typography : rebuilt.tokens.typography,
+            shape: current.touched.shape ? current.tokens.shape : rebuilt.tokens.shape,
+            buttons: current.touched.buttons ? current.tokens.buttons : rebuilt.tokens.buttons,
+            inputs: current.touched.inputs ? current.tokens.inputs : rebuilt.tokens.inputs,
+            layout: current.touched.layout ? current.tokens.layout : rebuilt.tokens.layout,
+          };
+
+          const preservedByPage = new Map<string, Block[]>();
+          for (const page of current.pages) {
+            const keep = page.blocks.filter(
+              (b) =>
+                b.touched ||
+                b.starter ||
+                b.planLevel === 'explicit' ||
+                b.planLevel === 'answered',
+            );
+            preservedByPage.set(page.name, keep);
+          }
+
+          const nextPages: Page[] = rebuilt.pages.map((p) => {
+            const kept = preservedByPage.get(p.name) ?? [];
+            if (kept.length === 0) return p;
+            const merged = [...kept];
+            for (const b of p.blocks) {
+              if (b.starter) continue;
+              if (!merged.some((k) => k.type === b.type)) {
+                const footerIdx = merged.findIndex((m) => m.type === 'footer');
+                if (footerIdx >= 0) merged.splice(footerIdx, 0, b);
+                else merged.push(b);
+              }
+            }
+            return { ...p, blocks: merged.slice(0, 24) };
+          });
+
+          const nextDoc: DesignDoc = {
+            ...current,
+            tokens: nextTokens,
+            colorSystem: current.touched.colors ? current.colorSystem : rebuilt.colorSystem,
+            plan: { understanding, plan: aiPlan },
+            pages: nextPages,
+            activePageId: nextPages[0]?.id ?? current.activePageId,
+          };
+          return commitDoc(nextDoc);
+        },
+
+        addPlannedSection: (sectionKey, reason) => {
+          const state = get();
+          if (!state.doc) return { ok: false, reason: 'No design loaded.' };
+          const current = state.doc;
+          const home = current.pages[0];
+          if (!home) return { ok: false, reason: 'No page available.' };
+          if (home.blocks.some((b) => b.type === sectionKey)) {
+            return { ok: true };
+          }
+          const created = createDefaultBlock(sectionKey);
+          created.touched = true;
+          created.planLevel = 'explicit';
+          const blocks = [...home.blocks];
+          const footerIdx = blocks.findIndex((b) => b.type === 'footer');
+          if (footerIdx >= 0) blocks.splice(footerIdx, 0, created);
+          else blocks.push(created);
+
+          const rawPlan = current.plan as
+            | { understanding: Understanding; plan: LayoutPlan }
+            | null
+            | undefined;
+          const nextPlan = rawPlan?.plan
+            ? {
+                ...rawPlan,
+                plan: {
+                  ...rawPlan.plan,
+                  pages: rawPlan.plan.pages.map((pg, idx) =>
+                    idx === 0
+                      ? {
+                          ...pg,
+                          blocks: [
+                            ...pg.blocks,
+                            {
+                              sectionKey,
+                              variant: created.variant,
+                              level: 'explicit' as const,
+                              reason: reason || 'Added from common requirements.',
+                            },
+                          ],
+                        }
+                      : pg,
+                  ),
+                },
+              }
+            : current.plan;
+
+          return commitDoc({
+            ...current,
+            pages: current.pages.map((p, idx) =>
+              idx === 0 ? { ...p, blocks } : p,
+            ),
+            plan: nextPlan,
+          });
         },
 
         acceptAllPlanSuggestions: () => {
@@ -1423,7 +1654,7 @@ export const useDesignStore = create<DesignStoreState>()(
           if (pageIdx === -1) return { ok: false, reason: 'Page not found.' };
           const page = state.doc.pages[pageIdx];
 
-          if (page.blocks.length >= 20) {
+          if (page.blocks.length >= 24) {
             return { ok: false, reason: 'Page limit of 20 pieces reached.' };
           }
 
@@ -1556,7 +1787,7 @@ export const useDesignStore = create<DesignStoreState>()(
           const original = page.blocks.find((b) => b.id === blockId);
           if (!original) return { ok: false, reason: 'Piece not found.' };
 
-          if (page.blocks.length >= 20) {
+          if (page.blocks.length >= 24) {
             return { ok: false, reason: 'Page limit of 20 pieces reached.' };
           }
           const max = getMaxPerPage(original.type);
@@ -1693,7 +1924,7 @@ export const useDesignStore = create<DesignStoreState>()(
           if (pageIdx === -1) return { ok: false, reason: 'Socket page not found.' };
           const page = state.doc.pages[pageIdx];
 
-          if (page.blocks.length >= 20) {
+          if (page.blocks.length >= 24) {
             return { ok: false, reason: 'Page limit of 20 pieces reached.' };
           }
           const max = getMaxPerPage(blockType);
@@ -1750,7 +1981,37 @@ export const useDesignStore = create<DesignStoreState>()(
           const nextTokens: Tokens = {
             ...state.doc.tokens,
             [group]: parsed.data,
-          };
+          } as Tokens;
+          let nextCs = state.doc.colorSystem;
+
+          if (group === 'colors') {
+            const nextColors = parsed.data as Tokens['colors'];
+            const prevColors = state.doc.tokens.colors;
+            const prevManual = nextTokens.manual ?? [];
+            const addedRoles = COLOR_ROLE_KEYS.filter(
+              (r) => nextColors[r] !== prevColors[r] && !prevManual.includes(r),
+            );
+            if (addedRoles.length > 0) {
+              nextTokens.manual = [...prevManual, ...addedRoles].slice(0, 8);
+            }
+          }
+
+          if (group === 'gradient') {
+            const nextGrad = parsed.data as Tokens['gradient'];
+            const prevStops = state.doc.tokens.gradient.stops;
+            const stopsChanged =
+              nextGrad.stops.length !== prevStops.length ||
+              nextGrad.stops.some(
+                (s, i) =>
+                  s.color !== prevStops[i]?.color || s.pos !== prevStops[i]?.pos,
+              );
+            if (stopsChanged) {
+              nextTokens.link = { gradient: false };
+              if (nextCs) {
+                nextCs = { ...nextCs, linkGradient: false };
+              }
+            }
+          }
 
           // If gradient was disabled, clear 'gradient' background on blocks
           let nextPages = state.doc.pages;
@@ -1767,6 +2028,7 @@ export const useDesignStore = create<DesignStoreState>()(
 
           const nextDoc: DesignDoc = {
             ...state.doc,
+            ...(nextCs ? { colorSystem: nextCs } : {}),
             tokens: nextTokens,
             touched: { ...state.doc.touched, [group]: true },
             pages: nextPages,
@@ -1810,7 +2072,7 @@ export const useDesignStore = create<DesignStoreState>()(
         addPage: (name) => {
           const state = get();
           if (!state.doc) return { ok: false, reason: 'No design loaded.' };
-          if (state.doc.pages.length >= 8) {
+          if (state.doc.pages.length >= 12) {
             return { ok: false, reason: 'Page limit reached' };
           }
           const baseName = cleanName(name ?? `Page ${state.doc.pages.length + 1}`) || `Page ${state.doc.pages.length + 1}`;
@@ -1826,6 +2088,47 @@ export const useDesignStore = create<DesignStoreState>()(
             id: newId('p'),
             name: finalName,
             blocks: [header, createDefaultBlock('footer', { siteName, starter: true })],
+          };
+          const nextDoc: DesignDoc = {
+            ...state.doc,
+            pages: [...state.doc.pages, newPage],
+            activePageId: newPage.id,
+          };
+          const res = commitDoc(nextDoc, { selectedBlockId: null });
+          if (!res.ok) return res;
+          return { ok: true, data: newPage };
+        },
+
+        addPageFromTemplate: (name, sections) => {
+          const state = get();
+          if (!state.doc) return { ok: false, reason: 'No design loaded.' };
+          if (state.doc.pages.length >= 12) {
+            return { ok: false, reason: 'Page limit reached' };
+          }
+          const baseName = cleanName(name) || `Page ${state.doc.pages.length + 1}`;
+          const finalName = uniquePageName(baseName, state.doc.pages);
+          const firstHeader = state.doc.pages[0]?.blocks.find((b) => b.type === 'header');
+          const siteName = firstHeader?.type === 'header' ? firstHeader.props.siteName : 'Your site name';
+          const navStyle = firstHeader?.type === 'header' ? firstHeader.props.navStyle : 'links';
+
+          const blocks: Block[] = sections.slice(0, 24).map((t) => {
+            const b = createDefaultBlock(t, { siteName, starter: t === 'header' || t === 'footer' });
+            if (b.type === 'header') b.props.navStyle = navStyle;
+            return b;
+          });
+          if (!blocks.some((b) => b.type === 'header')) {
+            const h = createDefaultBlock('header', { siteName, starter: true });
+            if (h.type === 'header') h.props.navStyle = navStyle;
+            blocks.unshift(h);
+          }
+          if (!blocks.some((b) => b.type === 'footer')) {
+            blocks.push(createDefaultBlock('footer', { siteName, starter: true }));
+          }
+
+          const newPage: Page = {
+            id: newId('p'),
+            name: finalName,
+            blocks: blocks.slice(0, 24),
           };
           const nextDoc: DesignDoc = {
             ...state.doc,
@@ -1857,7 +2160,7 @@ export const useDesignStore = create<DesignStoreState>()(
         duplicatePage: (pageId) => {
           const state = get();
           if (!state.doc) return { ok: false, reason: 'No design loaded.' };
-          if (state.doc.pages.length >= 8) {
+          if (state.doc.pages.length >= 12) {
             return { ok: false, reason: 'Page limit reached' };
           }
           const idx = state.doc.pages.findIndex((p) => p.id === pageId);
@@ -1971,6 +2274,7 @@ export const useDesignStore = create<DesignStoreState>()(
             selectedBlockId: nextSelected,
             lastCoalesceKey: null,
             lastCoalesceAt: 0,
+            lastActionSeq: state.lastActionSeq + 1,
           });
           return true;
         },
@@ -1991,6 +2295,7 @@ export const useDesignStore = create<DesignStoreState>()(
             selectedBlockId: nextSelected,
             lastCoalesceKey: null,
             lastCoalesceAt: 0,
+            lastActionSeq: state.lastActionSeq + 1,
           });
           return true;
         },

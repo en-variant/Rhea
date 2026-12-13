@@ -10,6 +10,7 @@ import {
   type AuthErrorItem,
 } from '@/components/auth/AuthField';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { FreelancerProfileEditor } from '@/components/freelancers/FreelancerProfileEditor';
 import { Button, Card } from '@/components/ui/AuthPrimitives';
 import {
   ALLOWED_CURRENCIES,
@@ -423,6 +424,10 @@ export function AccountView({ initialUser }: { initialUser: AuthUser }) {
           </div>
         </form>
       </Card>
+
+      {accountUser.role === 'freelancer' ? (
+        <FreelancerProfileEditor defaultName={accountUser.name} />
+      ) : null}
 
       {/* Change password */}
       <Card>

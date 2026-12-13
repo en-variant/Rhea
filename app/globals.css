@@ -15,6 +15,7 @@
   --font-sans: var(--font-dm-sans), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
   --font-hand: var(--font-caveat), cursive;
+  --font-note: var(--font-kalam), var(--font-caveat), cursive;
 }
 
 @layer base {

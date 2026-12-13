@@ -1,8 +1,20 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
-import { Eye, MoreVertical, Pencil, Plus, Puzzle, X } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Eye,
+  Layers,
+  Maximize2,
+  Minimize2,
+  MoreVertical,
+  Pencil,
+  Plus,
+  Puzzle,
+  X,
+} from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import {
   COACH_MESSAGES,
@@ -27,6 +39,11 @@ const LazySectionPicker = dynamic(
   { ssr: false },
 );
 
+const LazyAddPagePicker = dynamic(
+  () => import('./AddPagePicker').then((m) => m.AddPagePicker),
+  { ssr: false },
+);
+
 interface StepPagesProps {
   device: DeviceMode;
   photosEnabled?: boolean;
@@ -40,16 +57,19 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
   const openSectionId = useDesignStore((s) => s.ui.openSectionId);
   const pickerOpen = useDesignStore((s) => s.ui.pickerOpen);
   const pickerAfterBlockId = useDesignStore((s) => s.ui.pickerAfterBlockId);
+  const fullscreen = useDesignStore((s) => s.ui.fullscreen);
+  const advancedOpen = useDesignStore((s) => s.ui.advancedOpen);
   const storageTooLarge = useDesignStore((s) => s.storageTooLarge);
 
   const setActivePage = useDesignStore((s) => s.setActivePage);
-  const addPage = useDesignStore((s) => s.addPage);
   const renamePage = useDesignStore((s) => s.renamePage);
   const deletePage = useDesignStore((s) => s.deletePage);
   const selectBlock = useDesignStore((s) => s.selectBlock);
   const setTrying = useDesignStore((s) => s.setTrying);
   const setOpenSectionId = useDesignStore((s) => s.setOpenSectionId);
   const setPickerOpen = useDesignStore((s) => s.setPickerOpen);
+  const setFullscreen = useDesignStore((s) => s.setFullscreen);
+  const setAdvancedOpen = useDesignStore((s) => s.setAdvancedOpen);
   const setPhotoPickerSlotId = useDesignStore((s) => s.setPhotoPickerSlotId);
   const setStep = useDesignStore((s) => s.setStep);
   const addBlock = useDesignStore((s) => s.addBlock);
@@ -62,8 +82,58 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
   const [renameDraft, setRenameDraft] = useState('');
   const [pageMenuOpen, setPageMenuOpen] = useState(false);
   const [confirmRemovePage, setConfirmRemovePage] = useState(false);
+  const [pagePickerOpen, setPagePickerOpen] = useState(false);
+  const [sectionsDrawerOpen, setSectionsDrawerOpen] = useState(false);
   const pageMenuRef = useRef<HTMLDivElement | null>(null);
+  const fullscreenBtnRef = useRef<HTMLButtonElement | null>(null);
   useDismissOnOutside(pageMenuRef, pageMenuOpen, () => setPageMenuOpen(false));
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 640) {
+      setFullscreen(true);
+    }
+  }, [setFullscreen]);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (openSectionId) return;
+      if (pickerOpen) {
+        setPickerOpen(false);
+        return;
+      }
+      if (pagePickerOpen) {
+        setPagePickerOpen(false);
+        return;
+      }
+      if (advancedOpen) {
+        setAdvancedOpen(false);
+        return;
+      }
+      if (sectionsDrawerOpen) {
+        setSectionsDrawerOpen(false);
+        return;
+      }
+      e.preventDefault();
+      setFullscreen(false);
+      requestAnimationFrame(() => {
+        fullscreenBtnRef.current?.focus();
+      });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    fullscreen,
+    openSectionId,
+    pickerOpen,
+    pagePickerOpen,
+    advancedOpen,
+    sectionsDrawerOpen,
+    setPickerOpen,
+    setAdvancedOpen,
+    setFullscreen,
+  ]);
 
   const activePage: Page | undefined = useMemo(
     () => doc?.pages.find((p) => p.id === doc.activePageId) ?? doc?.pages[0],
@@ -98,7 +168,7 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
     ? activePage.blocks.find((b) => b.id === openSectionId) ?? null
     : null;
   const pageSockets = doc.sockets.filter((s) => s.pageId === activePage.id);
-  const atPageLimit = doc.pages.length >= 8;
+  const atPageLimit = doc.pages.length >= 12;
 
   const openSection = (blockId: string) => {
     selectBlock(blockId);
@@ -204,10 +274,19 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
                       <MoreVertical className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                     {pageMenuOpen ? (
-                      <div
-                        role="menu"
-                        className="absolute left-0 top-10 z-30 w-40 rounded-xl border border-forest/15 bg-cream p-1 shadow-md"
-                      >
+                      <>
+                        <div
+                          aria-hidden="true"
+                          className="fixed inset-0 z-20"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPageMenuOpen(false);
+                          }}
+                        />
+                        <div
+                          role="menu"
+                          className="absolute left-0 top-10 z-30 w-40 rounded-xl border border-forest/15 bg-cream p-1 shadow-md"
+                        >
                         <button
                           type="button"
                           role="menuitem"
@@ -221,6 +300,7 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
                           Remove page
                         </button>
                       </div>
+                      </>
                     ) : null}
                     </div>
                   </>
@@ -233,30 +313,58 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
             variant="ghost"
             disabled={atPageLimit}
             className="min-h-10! px-2.5! py-1! text-xs!"
-            onClick={() => addPage()}
+            onClick={() => setPagePickerOpen(true)}
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             {atPageLimit ? 'Page limit reached' : 'Add page'}
           </Button>
         </div>
 
-        <Button
-          variant="secondary"
-          className="min-h-10! px-3! py-1.5! text-xs!"
-          onClick={() => setTrying(!trying)}
-        >
-          {trying ? (
-            <>
-              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              Back to editing
-            </>
-          ) : (
-            <>
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              Try it
-            </>
-          )}
-        </Button>
+        <div className="flex items-center gap-2">
+          {fullscreen ? (
+            <Button
+              variant="secondary"
+              className="min-h-10! px-3! py-1.5! text-xs!"
+              onClick={() => setSectionsDrawerOpen((v) => !v)}
+            >
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Sections</span>
+            </Button>
+          ) : null}
+
+          <button
+            ref={fullscreenBtnRef}
+            type="button"
+            data-fullscreen-toggle="true"
+            onClick={() => setFullscreen(!fullscreen)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
+          >
+            {fullscreen ? (
+              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{fullscreen ? 'Exit full screen' : 'Full screen'}</span>
+          </button>
+
+          <Button
+            variant="secondary"
+            className="min-h-10! px-3! py-1.5! text-xs!"
+            onClick={() => setTrying(!trying)}
+          >
+            {trying ? (
+              <>
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                Back to editing
+              </>
+            ) : (
+              <>
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                Try it
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
       {trying ? (
@@ -265,8 +373,76 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
         </div>
       ) : null}
 
-      {/* Full-width canvas */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {fullscreen && sectionsDrawerOpen ? (
+          <aside
+            aria-label="Sections drawer"
+            className="w-64 shrink-0 overflow-y-auto border-r border-forest/15 bg-cream p-3 space-y-2"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-sm font-semibold text-forestDeep">
+                Sections
+              </h2>
+              <button
+                type="button"
+                aria-label="Close sections"
+                onClick={() => setSectionsDrawerOpen(false)}
+                className="rounded p-1 text-forestDeep/70 hover:bg-creamSoft cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+            <ul className="space-y-1.5">
+              {activePage.blocks.map((blk, idx) => {
+                const f = FRIENDLY_BLOCKS[blk.type];
+                const isEdge = blk.type === 'header' || blk.type === 'footer';
+                return (
+                  <li
+                    key={blk.id}
+                    className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-xs ${
+                      blk.id === selectedBlockId
+                        ? 'border-forest bg-creamSoft/70'
+                        : 'border-forest/15 bg-white'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => openSection(blk.id)}
+                      className="min-w-0 flex-1 truncate text-left font-medium text-forestDeep cursor-pointer"
+                    >
+                      {f.name}
+                    </button>
+                    {!isEdge ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label={`Move ${f.name} up`}
+                          disabled={idx <= 1}
+                          onClick={() => moveBlock(activePage.id, blk.id, 'up')}
+                          className="rounded p-1 text-forestDeep/80 hover:bg-creamSoft disabled:opacity-35 cursor-pointer"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Move ${f.name} down`}
+                          disabled={idx >= activePage.blocks.length - 2}
+                          onClick={() => moveBlock(activePage.id, blk.id, 'down')}
+                          className="rounded p-1 text-forestDeep/80 hover:bg-creamSoft disabled:opacity-35 cursor-pointer"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
+        ) : null}
+
+        {/* Full-width canvas */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
         <DeviceFrame device={device}>
           <CanvasRoot pageName={activePage.name} editMode={!trying}>
             {activePage.blocks.length === 0 ? (
@@ -300,6 +476,7 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
                         data-block-id={block.id}
                         data-block-type={block.type}
                         data-selected={isSelected ? 'true' : 'false'}
+                        data-tour={index === 1 ? 'section-selected' : undefined}
                         data-tour-target={index === 1 ? 'section' : undefined}
                         aria-current={isSelected ? 'true' : undefined}
                         aria-label={`${friendly.name} section`}
@@ -372,6 +549,12 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
                       >
                         {isSelected ? (
                           <span className="sc-block-chip">{friendly.name}</span>
+                        ) : null}
+
+                        {!trying && block.planLevel === 'suggested' ? (
+                          <span className="absolute left-2 top-2 z-10 rounded-full bg-cream/95 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-forest ring-1 ring-forest/25">
+                            Suggested
+                          </span>
                         ) : null}
 
                         {!trying ? (
@@ -481,17 +664,21 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
             {STEP_PRIMARY_LABELS[2]}
           </Button>
         </div>
-      </div>
+        </div>
 
-      {openSectionBlock && !trying ? (
-        <LazySectionCard
-          page={activePage}
-          block={openSectionBlock}
-          gradientEnabled={doc.tokens.gradient.enabled}
-          onClose={closeSectionCard}
-          onDeleteWithToast={onDeleteWithToast}
-        />
-      ) : null}
+        {openSectionBlock && !trying ? (
+          <LazySectionCard
+            page={activePage}
+            block={openSectionBlock}
+            gradientEnabled={doc.tokens.gradient.enabled}
+            docked={fullscreen}
+            fullscreen={fullscreen}
+            onToggleFullscreen={() => setFullscreen(!fullscreen)}
+            onClose={closeSectionCard}
+            onDeleteWithToast={onDeleteWithToast}
+          />
+        ) : null}
+      </div>
 
       {pickerOpen ? (
         <LazySectionPicker
@@ -538,6 +725,13 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
             </div>
           </div>
         </div>
+      ) : null}
+      {pagePickerOpen ? (
+        <LazyAddPagePicker
+          open={pagePickerOpen}
+          pages={doc.pages}
+          onClose={() => setPagePickerOpen(false)}
+        />
       ) : null}
     </div>
   );

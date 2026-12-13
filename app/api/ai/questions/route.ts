@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { validateOriginAndContentType } from '@/lib/auth/http';
 import { getSessionFromRequest } from '@/lib/auth/session';
 import { getTopicsForProject } from '@/lib/engine';
 import type { Question, ChecklistOption } from '@/lib/schemas';
@@ -9,10 +10,20 @@ import { generateAiQuestions } from '@/lib/ai/pipeline';
 import { stripCodeFences } from '@/lib/ai/validate';
 import { BUSINESS_TYPE_IDS, MOOD_IDS } from '@/lib/studio/understand';
 
+const isDebugAllowed = () =>
+  process.env.NODE_ENV !== 'production' || process.env.VERCEL_ENV === 'preview';
+
 const WINDOW_MS = 60_000;
 const MAX_CALLS = 5;
 const MAX_BODY_BYTES = 20_000;
 const requests = new Map<string, { start: number; count: number }>();
+
+function refund(ip: string): void {
+  const row = requests.get(ip);
+  if (row && row.count > 0) {
+    row.count -= 1;
+  }
+}
 
 function reserve(ip: string): boolean {
   const now = Date.now();
@@ -85,23 +96,35 @@ function toQuestion(ai: import('@/lib/ai/schemas').AiQuestion): Question {
 }
 
 export async function POST(request: NextRequest) {
+  if (request.headers.get('origin')) {
+    const originErr = validateOriginAndContentType(request);
+    if (originErr) return originErr;
+  }
   if (!(await getSessionFromRequest(request))) {
-    return NextResponse.json({ status: 'failed', questions: [], dropped: [], meta: { model: null, ms: 0, critic: 'skipped' }, error: 'Sign in required' }, { status: 401 });
+    return NextResponse.json({ status: 'failed', stageReason: 'no_consent', questions: [], dropped: [], meta: { model: null, ms: 0, critic: 'skipped' }, error: 'Sign in required' }, { status: 401 });
   }
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
-    return NextResponse.json({ status: 'failed', questions: [], dropped: [], meta: { model: null, ms: 0, critic: 'skipped' } }, { status: 415 });
+    return NextResponse.json({ status: 'failed', stageReason: 'schema_failed', questions: [], dropped: [], meta: { model: null, ms: 0, critic: 'skipped' } }, { status: 415 });
   }
   const contentLength = Number(request.headers.get('content-length') || 0);
   if (contentLength > MAX_BODY_BYTES) return failedResponse();
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-  if (!reserve(ip)) return NextResponse.json({ status: 'failed', questions: [], dropped: [{ index: -1, stage: 'request', reason: 'rate_limited' }], meta: { model: null, ms: 0, critic: 'skipped' } }, { status: 429 });
+  if (!reserve(ip)) return NextResponse.json({ status: 'failed', stageReason: 'provider_http_429', questions: [], dropped: [{ index: -1, stage: 'request', reason: 'rate_limited' }], meta: { model: null, ms: 0, critic: 'skipped' } }, { status: 429 });
   try {
     const body = await readBoundedJson(request);
+    if (body && typeof body === 'object' && 'consent' in body && (body as { consent?: unknown }).consent === false) {
+      refund(ip);
+      return NextResponse.json({ status: 'disabled', stageReason: 'no_consent', questions: [], dropped: [], meta: { model: null, ms: 0, critic: 'skipped' } }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     if (body && typeof body === 'object' && 'mode' in body && (body as { mode?: unknown }).mode === 'classify') {
       const classifyParsed = AiClassifyRequestSchema.safeParse(body);
-      if (!classifyParsed.success) return failedResponse();
+      if (!classifyParsed.success) {
+        refund(ip);
+        return failedResponse();
+      }
       if (!aiConfigured()) {
-        return NextResponse.json({ status: 'disabled', classification: null }, { headers: { 'Cache-Control': 'no-store' } });
+        refund(ip);
+        return NextResponse.json({ status: 'disabled', stageReason: 'disabled', classification: null }, { headers: { 'Cache-Control': 'no-store' } });
       }
       const safeRequest = redact(classifyParsed.data.text);
       const system = [
@@ -115,35 +138,45 @@ export async function POST(request: NextRequest) {
       const parsedJson = JSON.parse(stripCodeFences(raw)) as unknown;
       const valid = AiClassifyResultSchema.safeParse(parsedJson);
       if (!valid.success) {
-        return NextResponse.json({ status: 'failed', classification: null }, { headers: { 'Cache-Control': 'no-store' } });
+        refund(ip);
+        return NextResponse.json({ status: 'failed', stageReason: 'schema_failed', classification: null }, { headers: { 'Cache-Control': 'no-store' } });
       }
-      return NextResponse.json({ status: 'ok', classification: valid.data }, { headers: { 'Cache-Control': 'no-store' } });
+      return NextResponse.json({ status: 'ok', stageReason: 'ok', classification: valid.data }, { headers: { 'Cache-Control': 'no-store' } });
     }
     const parsed = AiRequestSchema.safeParse(body);
-    if (!parsed.success) return failedResponse();
+    if (!parsed.success) {
+      refund(ip);
+      return failedResponse();
+    }
     const safeRequest = redact(parsed.data.text);
     const existingTopics = getTopicsForProject(parsed.data.projectType).map(({ id, topic, question }) => ({ id, topic, question }));
     const pipeline = await generateAiQuestions({ request: safeRequest, existingTopics });
-    if (pipeline.status === 'failed' && process.env.NODE_ENV !== 'production') {
+    if (pipeline.status !== 'ok') {
+      refund(ip);
+    }
+    if (pipeline.status === 'failed' && isDebugAllowed()) {
       console.error('[AI questions] generation failed', {
         model: pipeline.meta.model,
         ms: pipeline.meta.ms,
+        stageReason: pipeline.stageReason,
         reasons: pipeline.dropped.map(({ stage, reason }) => `${stage}:${reason}`),
         validationErrors: pipeline.debug.validation.flatMap((entry) => entry.schemaError ? [entry.schemaError] : []),
       });
     }
     return NextResponse.json({
       status: pipeline.status,
+      stageReason: pipeline.stageReason,
       questions: pipeline.questions.map(toQuestion),
       dropped: pipeline.dropped,
       meta: pipeline.meta,
-      ...(process.env.NODE_ENV !== 'production' ? { debug: pipeline.debug } : {}),
+      ...(isDebugAllowed() ? { debug: pipeline.debug } : {}),
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
-    return NextResponse.json({ status: 'failed', questions: [], dropped: [{ index: -1, stage: 'request', reason: 'invalid_request' }], meta: { model: null, ms: 0, critic: 'skipped' } });
+    refund(ip);
+    return NextResponse.json({ status: 'failed', stageReason: 'parse_failed', questions: [], dropped: [{ index: -1, stage: 'request', reason: 'invalid_request' }], meta: { model: null, ms: 0, critic: 'skipped' } });
   }
 }
 
 function failedResponse() {
-  return NextResponse.json({ status: 'failed', questions: [], dropped: [{ index: -1, stage: 'request', reason: 'invalid_request' }], meta: { model: null, ms: 0, critic: 'skipped' } }, { status: 400 });
+  return NextResponse.json({ status: 'failed', stageReason: 'schema_failed', questions: [], dropped: [{ index: -1, stage: 'request', reason: 'invalid_request' }], meta: { model: null, ms: 0, critic: 'skipped' } }, { status: 400 });
 }

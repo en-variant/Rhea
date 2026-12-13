@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
 
 const EASE_OUT = [0.23, 1, 0.32, 1];
 const SPRING_UI = { type: 'spring', duration: 0.3, bounce: 0 };

@@ -356,6 +356,9 @@ export function DesignTab({ openSection: initialOpen, onAnnounce }: DesignTabPro
           role="dialog"
           aria-modal="true"
           aria-label="Apply style preset"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setConfirmStyle(null);
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-forestDeep/40 p-4"
         >
           <div className="w-full max-w-sm rounded-2xl border border-forest/15 bg-cream p-5 shadow-lg">
@@ -579,11 +582,28 @@ function ColorSystemControls({
 }) {
   const harmony = colorSystem?.harmony ?? 'analogous';
   const scheme = colorSystem?.scheme ?? 'light';
-  const linkGradient = colorSystem?.linkGradient ?? true;
+  const linkGradient = tokens.link?.gradient ?? colorSystem?.linkGradient ?? true;
+  const manualRoles = tokens.manual ?? [];
   const overrides = colorSystem?.manual ?? [];
+  const hasManual = manualRoles.length > 0 || overrides.length > 0 || !linkGradient;
 
   return (
     <div className="space-y-3 rounded-xl border border-forest/15 bg-creamSoft/40 p-2.5">
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-forest/15 bg-white px-2.5 py-1.5 text-xs">
+        <span className="font-medium text-forestDeep">
+          Matching colours: {linkGradient && manualRoles.length === 0 && overrides.length === 0 ? 'On' : 'Custom'}
+        </span>
+        {hasManual ? (
+          <button
+            type="button"
+            onClick={onResetAll}
+            className="text-[11px] font-medium text-forest underline cursor-pointer"
+          >
+            Reset to matching colours
+          </button>
+        ) : null}
+      </div>
+
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1">
           <span className="block text-[11px] font-medium text-forestDeep">
@@ -621,10 +641,11 @@ function ColorSystemControls({
 
       <label className="flex min-h-9 items-center justify-between gap-2 rounded-lg border border-forest/15 bg-white px-2.5 py-1.5 cursor-pointer">
         <span className="text-xs font-medium text-forestDeep">
-          Hero follows main colour
+          Matching colours (hero blend)
         </span>
         <input
           type="checkbox"
+          aria-label="Matching colours"
           checked={linkGradient}
           onChange={(e) => onLinkGradient(e.target.checked)}
           className="h-4 w-4 accent-forest"

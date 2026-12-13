@@ -1,5 +1,7 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GET as getStock } from '@/app/api/stock/route';
+import { POST as trackStock } from '@/app/api/stock/track/route';
 import {
   _resetPhotoRouteCachesForTest,
   GET as getPhotos,
@@ -7,6 +9,8 @@ import {
 import { POST as trackPhoto } from '@/app/api/studio/photos/track/route';
 import { decodeShareState, encodeShareState } from '@/lib/share';
 import { generateDesignSummaryMd } from '@/lib/studio/export';
+import { buildUnsplashImageUrl } from '@/lib/studio/photos';
+import { PhotoRefSchema } from '@/lib/studio/schema';
 import { seedFromAnswers } from '@/lib/studio/seed';
 
 describe('Spec 4 F: Unsplash reference photos', () => {
@@ -143,5 +147,42 @@ describe('Spec 4 F: Unsplash reference photos', () => {
     const md = generateDesignSummaryMd(doc, []);
     expect(md).toContain('Reference photos only. Your freelancer will use your own photos.');
     expect(md).toContain('Photo by Jane Doe on Unsplash');
+  });
+
+  it('rejects non-Unsplash hosts, whitelists image params, and handles 403/429 gracefully', async () => {
+    expect(buildUnsplashImageUrl('https://evil.example.com/photo.jpg', 800)).toBe('');
+    expect(buildUnsplashImageUrl('https://images.unsplash.com/photo-1', 800)).toBe(
+      'https://images.unsplash.com/photo-1?auto=format&fit=crop&w=800&q=80',
+    );
+
+    const badRef = PhotoRefSchema.safeParse({
+      id: 'bad_1',
+      slotId: 'b_1:hero',
+      rawUrl: 'https://evil.example.com/photo.jpg',
+      alt: 'Bad',
+      width: 800,
+      height: 600,
+      color: '#ffffff',
+      credit: {
+        name: 'Test',
+        profileUrl: 'https://unsplash.com/@test',
+        photoUrl: 'https://unsplash.com/photos/1',
+      },
+    });
+    expect(badRef.success).toBe(false);
+
+    process.env.UNSPLASH_ACCESS_KEY = 'secret-test-key';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('Rate Limit Exceeded', { status: 403 })),
+    );
+    const req = new NextRequest('http://localhost:3000/api/stock?category=cafe');
+    const res = await getStock(req);
+    const body = await res.json();
+    expect(body.rateLimited).toBe(true);
+    expect(body.photos).toEqual([]);
+    expect(typeof body.note).toBe('string');
+
+    expect(typeof trackStock).toBe('function');
   });
 });

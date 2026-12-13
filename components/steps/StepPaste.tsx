@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Globe, Palette, Sparkles } from 'lucide-react';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
+import { HandUnderline } from '@/components/HandUnderline';
 import HoldToSubmit from '@/components/HoldToSubmit';
 import PaperSwap, { type PaperSwapHandle } from '@/components/PaperSwap';
 import RubberSegment from '@/components/RubberSegment';
@@ -100,7 +101,9 @@ export function StepPaste() {
         <div className="relative z-10">
           <p className="font-hand text-2xl text-coralText mb-1">Step 1 — Paste the raw request</p>
           <h1 className="font-display text-4xl sm:text-5xl font-semibold tracking-tight text-forestDeep mb-3">
-            <SplitText text="Receipts for every requirement." />
+            <SplitText text="Receipts for" />{' '}
+            <HandUnderline>every</HandUnderline>{' '}
+            <SplitText text="requirement." />
           </h1>
           <p className="text-base text-forestDeep/80 max-w-2xl leading-relaxed">
             {pickCopy(STEP_INTROS.paste, 0)}

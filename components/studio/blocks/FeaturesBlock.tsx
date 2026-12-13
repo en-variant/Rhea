@@ -54,12 +54,11 @@ export const FeaturesBlock = memo(function FeaturesBlock({ block }: Props) {
             {items.map((item, idx) => (
               <div
                 key={idx}
-                className="sc-card"
-                style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}
+                className="sc-feature-row"
               >
                 {block.variant === 'numbered' ? (
-                  <span className="sc-h4" style={{ minWidth: 28 }}>
-                    {idx + 1}.
+                  <span className="sc-h4" style={{ minWidth: 32, opacity: 0.65 }}>
+                    0{idx + 1}
                   </span>
                 ) : null}
                 <div>

@@ -53,7 +53,7 @@ export function Shelf({
   onDragStartType,
   onDragEndType,
 }: ShelfProps) {
-  const atPageBlockLimit = activePage.blocks.length >= 20;
+  const atPageBlockLimit = activePage.blocks.length >= 24;
 
   return (
     <div className="space-y-4">

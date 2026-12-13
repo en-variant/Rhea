@@ -94,14 +94,16 @@
 
 /* Automatic gradient usage from data-gradient-on (Spec 4 D.5.4/D.5.6) */
 .studio-canvas[data-gradient-on*="hero"] .sc-hero[data-bg="default"],
-.studio-canvas[data-gradient-on*="hero"] .sc-hero[data-bg="primary"] {
+.studio-canvas[data-gradient-on*="hero"] .sc-hero[data-bg="primary"],
+.studio-canvas[data-gradient-on*="hero"] .sc-hero[data-bg="surface"] {
   background-image: var(--d-gradient, linear-gradient(135deg, var(--d-hero-from, var(--d-primary)) 0%, var(--d-hero-to, var(--d-secondary)) 100%));
   background-color: var(--d-hero-from, var(--d-primary));
   color: var(--d-on-hero, var(--d-on-primary));
 }
 
 .studio-canvas[data-gradient-on*="hero"] .sc-cta[data-bg="primary"],
-.studio-canvas[data-gradient-on*="hero"] .sc-cta[data-bg="default"] {
+.studio-canvas[data-gradient-on*="hero"] .sc-cta[data-bg="default"],
+.studio-canvas[data-gradient-on*="hero"] .sc-cta[data-bg="surface"] {
   background-image: var(--d-gradient, linear-gradient(135deg, var(--d-hero-from, var(--d-primary)) 0%, var(--d-hero-to, var(--d-secondary)) 100%));
   background-color: var(--d-hero-from, var(--d-primary));
   color: var(--d-on-hero, var(--d-on-primary));
@@ -109,8 +111,10 @@
 
 .studio-canvas[data-gradient-on*="hero"] .sc-hero[data-bg="default"] .sc-btn-primary,
 .studio-canvas[data-gradient-on*="hero"] .sc-hero[data-bg="primary"] .sc-btn-primary,
+.studio-canvas[data-gradient-on*="hero"] .sc-hero[data-bg="surface"] .sc-btn-primary,
 .studio-canvas[data-gradient-on*="hero"] .sc-cta[data-bg="primary"] .sc-btn-primary,
-.studio-canvas[data-gradient-on*="hero"] .sc-cta[data-bg="default"] .sc-btn-primary {
+.studio-canvas[data-gradient-on*="hero"] .sc-cta[data-bg="default"] .sc-btn-primary,
+.studio-canvas[data-gradient-on*="hero"] .sc-cta[data-bg="surface"] .sc-btn-primary {
   background-image: none;
   background-color: var(--d-on-hero, #FFFFFF);
   color: var(--d-hero-from, var(--d-primary));

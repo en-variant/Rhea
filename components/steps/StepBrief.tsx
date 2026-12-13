@@ -9,6 +9,7 @@ import {
   Copy,
   Mail,
   MessageSquare,
+  Puzzle,
   ListOrdered,
   Sparkles,
   TriangleAlert,
@@ -18,6 +19,7 @@ import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
 import { BriefCard, BriefPoint } from '@/components/brief/BriefKit';
+import { BriefPackCard } from '@/components/brief/BriefPackCard';
 import { ChangeRequestPanel } from '@/components/ChangeRequestPanel';
 import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
 import { DeliveryCheck } from '@/components/DeliveryCheck';
@@ -560,6 +562,10 @@ export function StepBrief() {
       {hasDraftEstimates && (
         <p className="mt-4 text-xs text-forestDeep/70">Some estimates are drafts.</p>
       )}
+
+      <div className="mt-6">
+        <BriefPackCard />
+      </div>
 
       <div className="mt-6">
         <ChangeRequestPanel />

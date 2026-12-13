@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, LogIn, LogOut, RotateCcw, Settings2, Sparkles, UserCircle2, UserPlus } from 'lucide-react';
+import { ChevronDown, LogIn, LogOut, MessageSquare, RotateCcw, Settings2, Sparkles, UserCircle2, UserPlus } from 'lucide-react';
 import { Logo, LogoIcon } from '@/components/Logo';
 import { HeaderRow } from '@/components/HeaderRow';
 import { ProgressPath } from '@/components/steps/ProgressPath';
@@ -37,6 +37,29 @@ export function AppHeader({
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (user.guest) return;
+    let cancelled = false;
+    const loadUnread = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetch('/api/conversations')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { ok?: boolean; unreadTotal?: number } | null) => {
+          if (!cancelled && data?.ok && typeof data.unreadTotal === 'number') {
+            setUnreadCount(data.unreadTotal);
+          }
+        })
+        .catch(() => {});
+    };
+    loadUnread();
+    const id = window.setInterval(loadUnread, 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [user.guest]);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const optionsDetailsRef = useRef<HTMLDetailsElement>(null);
 
@@ -155,14 +178,29 @@ export function AppHeader({
             )}
 
             {!user.guest && (
-              <Link
-                href="/account"
-                aria-label="Account"
-                className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-              >
-                <UserCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Account</span>
-              </Link>
+              <>
+                <Link
+                  href="/inbox"
+                  aria-label="Inbox"
+                  className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Inbox</span>
+                  {unreadCount > 0 ? (
+                    <span className="rounded-full bg-[#B8432F] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      {unreadCount}
+                    </span>
+                  ) : null}
+                </Link>
+                <Link
+                  href="/account"
+                  aria-label="Account"
+                  className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-2.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                >
+                  <UserCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Account</span>
+                </Link>
+              </>
             )}
 
             <details className="group relative">

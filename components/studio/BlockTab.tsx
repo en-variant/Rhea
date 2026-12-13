@@ -110,7 +110,7 @@ export function BlockTab({
   const entry = BLOCK_CATALOG_MAP[block.type];
   const blockIdx = page.blocks.findIndex((b) => b.id === block.id);
   const typeCount = page.blocks.filter((b) => b.type === block.type).length;
-  const canDuplicate = page.blocks.length < 20 && typeCount < entry.maxPerPage;
+  const canDuplicate = page.blocks.length < 24 && typeCount < entry.maxPerPage;
   const isFixedEdge = block.type === 'header' || block.type === 'footer';
 
   return (

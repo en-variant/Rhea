@@ -81,15 +81,19 @@ export function TopBar({
   useDismissOnOutside(moreRef, moreOpen, () => setMoreOpen(false));
 
   return (
-    <header className="flex h-14 items-center justify-between gap-2 border-b border-forest/15 bg-cream px-3 text-forestDeep">
-      <div className="flex items-center gap-2 shrink-0">
+    <header className="flex flex-wrap sm:flex-nowrap sm:h-14 items-center justify-between gap-1.5 sm:gap-2 border-b border-forest/15 bg-cream px-2 sm:px-3 py-1.5 sm:py-0 text-forestDeep">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <Button
           variant="ghost"
-          className="min-h-11! px-2.5! py-1.5! text-xs! whitespace-nowrap shrink-0"
+          aria-label={from === 'brief' ? 'Back to brief' : 'Back to questions'}
+          className="min-h-10! sm:min-h-11! px-2! sm:px-2.5! py-1! sm:py-1.5! text-xs! whitespace-nowrap shrink-0"
           onClick={onBack}
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          {from === 'brief' ? 'Back to brief' : 'Back to questions'}
+          <span className="hidden sm:inline">
+            {from === 'brief' ? 'Back to brief' : 'Back to questions'}
+          </span>
+          <span className="sm:hidden">Back</span>
         </Button>
         <span className="hidden lg:inline-flex items-center gap-1 rounded-full bg-forest/10 px-2.5 py-1 text-[11px] font-semibold text-forestDeep">
           <Puzzle className="h-3.5 w-3.5 text-forest" aria-hidden="true" />
@@ -98,7 +102,11 @@ export function TopBar({
       </div>
 
       {/* Step indicator */}
-      <nav data-tour="stepper" aria-label="Studio steps" className="flex items-center gap-1">
+      <nav
+        data-tour="stepper"
+        aria-label="Studio steps"
+        className="order-3 flex w-full items-center justify-center gap-1 sm:order-none sm:w-auto sm:justify-start"
+      >
         {([1, 2, 3] as const).map((s) => {
           const isCurrent = step === s;
           return (
@@ -107,7 +115,7 @@ export function TopBar({
               type="button"
               aria-current={isCurrent ? 'step' : undefined}
               onClick={() => onSelectStep(s)}
-              className={`min-h-11 rounded-xl px-3 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+              className={`min-h-9 sm:min-h-11 rounded-xl px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                 isCurrent
                   ? 'bg-forest text-cream'
                   : 'text-forestDeep/75 hover:bg-forest/10 hover:text-forestDeep'
@@ -120,7 +128,7 @@ export function TopBar({
       </nav>
 
       {/* Device, Undo/Redo, Help, More, Save (step 3 only) */}
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
         <div
           role="group"
           data-tour="device-switch"
@@ -191,11 +199,21 @@ export function TopBar({
             <HelpCircle className="h-4 w-4" aria-hidden="true" />
           </Button>
           {helpOpen ? (
-            <div
-              role="menu"
-              aria-label="Help and tutorial level"
-              className="absolute right-0 top-12 z-40 w-64 max-h-[75vh] overflow-y-auto rounded-2xl border border-forest/20 bg-cream p-2 shadow-lg space-y-1.5 text-xs"
-            >
+            <>
+              <div
+                aria-hidden="true"
+                className="fixed inset-0 z-30"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setHelpOpen(false);
+                  setJumpOpen(false);
+                }}
+              />
+              <div
+                role="menu"
+                aria-label="Help and tutorial level"
+                className="absolute right-0 top-12 z-40 w-64 max-h-[75vh] overflow-y-auto rounded-2xl border border-forest/20 bg-cream p-2 shadow-lg space-y-1.5 text-xs"
+              >
               <button
                 type="button"
                 role="menuitem"
@@ -281,6 +299,7 @@ export function TopBar({
                 ) : null}
               </div>
             </div>
+            </>
           ) : null}
         </div>
 
@@ -300,11 +319,20 @@ export function TopBar({
           </Button>
 
           {moreOpen ? (
-            <div
-              role="menu"
-              aria-label="More actions"
-              className="absolute right-0 top-12 z-40 w-56 rounded-2xl border border-forest/20 bg-cream p-1.5 shadow-lg space-y-1"
-            >
+            <>
+              <div
+                aria-hidden="true"
+                className="fixed inset-0 z-30"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMoreOpen(false);
+                }}
+              />
+              <div
+                role="menu"
+                aria-label="More actions"
+                className="absolute right-0 top-12 z-40 w-56 rounded-2xl border border-forest/20 bg-cream p-1.5 shadow-lg space-y-1"
+              >
               <button
                 type="button"
                 role="menuitem"
@@ -350,6 +378,7 @@ export function TopBar({
                 Download files
               </button>
             </div>
+            </>
           ) : null}
         </div>
 
