@@ -166,3 +166,50 @@ it("computes design scenarios from budget option hours without changing confirme
   expect(estimateTotal(rows)).toEqual(original);
   expect(chosen.answers[0].choice).toBe("B");
 });
+
+it("applies client-edited scope without charging for an outdated selected option", () => {
+  const item=inspectBrief(snapshot).blocking[0];
+  const changed=inspectBrief({...snapshot,briefEdits:{[item.topicId]:"A custom decision"}});
+  expect(changed.requirements.find(x=>x.topicId===item.topicId)).toMatchObject({label:"confirmed",value:"A custom decision",edited:true});
+  expect(changed.blocking.some(x=>x.topicId===item.topicId)).toBe(false);
+  const confirmed=inspectBrief(snapshot).requirements.find(x=>x.label==="confirmed")!;
+  const reopened=inspectBrief({...snapshot,briefEdits:{[confirmed.topicId]:"To be confirmed"}});
+  expect(reopened.requirements.find(x=>x.topicId===confirmed.topicId)).toMatchObject({label:"unclear",value:null,edited:true});
+});
+
+it("does not bill budget numbers or explicitly excluded features, even with stale overrides", () => {
+  const state = {...snapshot,text:"Build a website. Budget is $1500. No blog, no online payments, no CMS."};
+  const config = estimateDefaults();
+  config.overrides["blog:manual"] = {hours:[20,40],reviewed:true};
+  const rows = estimateRows(inspectBrief(state), state, config);
+  expect(rows.find(r=>r.key==="budget:manual")).toMatchObject({category:"constraint",hours:null});
+  for (const id of ["blog","payments_shop","cms_editing"]) expect(rows.find(r=>r.key===id+":manual")).toMatchObject({category:"excluded",hours:null});
+  expect(estimateTotal(rows).unestimated.some(r=>r.category)).toBe(false);
+  expect(estimateTotal(rows).hours).toEqual([0,0]);
+});
+
+it("combines fixed and hourly prices once, preserves fixed-only pricing, and ignores deadline and alternatives", async () => {
+  const { monetaryTotal, linePrice } = await import("@/lib/freelancer-estimate");
+  const state = {...snapshot, text:"Build a website.", answers: [
+    { itemId:"pages",topicId:"pages",choice:"A" as const,value:"One scrolling page",status:"confirmed" as const,at:"2026-12-11" },
+    { itemId:"menu",topicId:"menu",choice:"A" as const,value:"Simple navigation",status:"confirmed" as const,at:"2026-12-11" },
+    { itemId:"deadline",topicId:"deadline",choice:"B" as const,value:"Within three to four weeks",status:"confirmed" as const,at:"2026-12-11" },
+  ]};
+  const estimate = estimateDefaults({amount:1000,currency:"INR"});
+  estimate.overrides = {
+    "pages:A": {hours:[5,10], pricing:"fixed",fixed:4000,reviewed:true},
+    "pages:B": {hours:[100,200], pricing:"fixed",fixed:999999,reviewed:true},
+    "menu:A": {hours:[2,3],reviewed:true},
+    "deadline:B": {hours:[10,20],pricing:"fixed",fixed:9000,reviewed:true},
+  };
+  const rows = estimateRows(inspectBrief(state),state,estimate);
+  expect(monetaryTotal(rows,estimate.rate).amount).toEqual([6000,7000]);
+  expect(monetaryTotal(rows,null).amount).toEqual([4000,4000]);
+  expect(monetaryTotal(rows,null).unestimated.map(r=>r.key)).toContain("menu:A");
+  expect(linePrice(rows.find(r=>r.key==="deadline:B")!,estimate.rate)).toBeNull();
+  estimate.overrides["menu:A"] = {hours:[2,3],pricing:"fixed",fixed:0,reviewed:true};
+  expect(monetaryTotal(estimateRows(inspectBrief(state),state,estimate),null).amount).toEqual([4000,4000]);
+  expect(estimateSchema.safeParse({...estimate,overrides:{"menu:A":{hours:null,pricing:"fixed",fixed:-1,reviewed:true}}}).success).toBe(false);
+  const record = {id:"fixed",title:"Fixed",encoded,importedAt:"2026-12-11",estimate:{...estimate,rate:null,currency:"INR" as const}};
+  expect(readImportedBrief(serializeImportedBrief(record))).toEqual(record);
+});

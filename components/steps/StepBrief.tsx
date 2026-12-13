@@ -26,12 +26,13 @@ import { EMPTY_STATES, ERROR_STATES, STEP_INTROS, SUCCESS_TOASTS, pickCopy } fro
 import { briefToMarkdown, buildBrief, getQuestion, hasDraftEstimates as hasDraftEstimatesForAnswers, questionsToText } from '@/lib/engine';
 import type { Brief, BriefSection, Question } from '@/lib/schemas';
 import { encodeShareState } from '@/lib/share';
+import { createBriefArchive, createBriefDocument, type BriefPreviewImage } from '@/lib/brief-document';
 import { useRheaStore } from '@/lib/store';
 import { useDesignStore } from '@/lib/studio/store';
 import { VisualDirectionSection } from '@/components/studio/VisualDirectionSection';
 import { appendOpenedAiBriefSections } from './aiBrief';
 
-type BriefAction = 'link' | 'brief' | 'json' | 'markdown';
+type BriefAction = 'link' | 'brief' | 'json' | 'markdown' | 'docx';
 
 export function StepBrief() {
   const prefersReduced = useReducedMotion();
@@ -50,6 +51,8 @@ export function StepBrief() {
   const changeRequests = useRheaStore((s) => s.changeRequests);
   const decisionLog = useRheaStore((s) => s.boardLog);
 
+  const [exportingWord, setExportingWord] = useState(false);
+  const wordPending = useRef(false);
   const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null);
   const [completedAction, setCompletedAction] = useState<{ action: BriefAction; attempt: number } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -137,7 +140,7 @@ export function StepBrief() {
   }
 
   function actionIcon(action: BriefAction) {
-    const downloading = action === 'json' || action === 'markdown';
+    const downloading = action === 'json' || action === 'markdown' || action === 'docx';
     const done = completedAction?.action === action;
     if (downloading) {
       return <DownloadFeedbackIcon sequence={done ? completedAction.attempt : 0} className="h-3.5 w-3.5" />;
@@ -179,9 +182,8 @@ export function StepBrief() {
     copyFeedbackTimer.current = setTimeout(() => setCopiedFormat(null), 1600);
   }
 
-  async function handleCopyLink() {
-    const attempt = startAction();
-    const basePayload = {
+  function briefPayload() {
+    return {
       v: 4 as const,
       projectType,
       text,
@@ -191,9 +193,13 @@ export function StepBrief() {
       changeRequests,
       decisionLog,
     };
+  }
 
+  async function handleCopyLink() {
+    const attempt = startAction();
+    const basePayload = briefPayload();
     let encoded = encodeShareState(
-      designDoc ? { ...basePayload, design: designDoc } : basePayload,
+      designDoc && !designSkipped ? { ...basePayload, design: designDoc } : basePayload,
     );
     let omittedDesign = false;
 
@@ -203,29 +209,28 @@ export function StepBrief() {
     }
 
     if (encoded.length > 6000) {
-      showToastMessage('This brief is too long for a chat link—use Download .json.', true);
+      showToastMessage('This brief is too long for a chat link—download the Word or JSON brief.', true);
       return;
     }
 
     const url = `${window.location.origin}/b#d=${encoded}`;
     const msg = omittedDesign
-      ? 'The design is too large for a link. Download design.json.'
+      ? 'The design is too large for a link. Download the Word or JSON brief to include it.'
       : 'Share link copied—this URL contains the request text.';
     if (await copyToClipboard(url, msg)) acknowledgeAction('link', attempt);
   }
 
   function handleDownloadJson() {
     const attempt = startAction();
-    const payload = JSON.stringify({
-      v: 3,
-      projectType,
-      text,
-      answers: answers.filter((answer) => answer.origin !== 'ai'),
-      aiAnswers: answers.filter((answer): answer is typeof answer & { origin: 'ai'; status: 'confirmed'; snapshot: NonNullable<typeof answer.snapshot>; choice: 'A' | 'B' | 'C' | 'custom' } => answer.origin === 'ai' && answer.status === 'confirmed' && answer.snapshot !== undefined && answer.choice !== 'suggested').map((answer) => ({ ...answer, origin: 'ai' as const })),
-      briefEdits: editedBriefValues,
-      changeRequests,
-      decisionLog,
-    }, null, 2);
+    let payload: string;
+    try {
+      const state = createBriefArchive({ ...briefPayload(), ...(designDoc && !designSkipped ? { design: designDoc } : {}) }).state;
+      payload = JSON.stringify(state);
+      if (new TextEncoder().encode(payload).byteLength > 500_000) throw new Error('The brief is too large to export.');
+    } catch (error) {
+      showToastMessage(error instanceof Error ? error.message : 'Could not export brief.', true);
+      return;
+    }
     const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
     const anchor = document.createElement('a');
     anchor.href = url;
@@ -236,6 +241,40 @@ export function StepBrief() {
     URL.revokeObjectURL(url);
     acknowledgeAction('json', attempt);
     showToastMessage('JSON download started.');
+  }
+
+  async function handleDownloadDocx() {
+    if (!liveBrief || wordPending.current) return;
+    wordPending.current = true;
+    setExportingWord(true);
+    const attempt = startAction();
+    try {
+      const snapshot = createBriefArchive({ ...briefPayload(), ...(designDoc && !designSkipped ? { design: designDoc } : {}) }).state;
+      const markdown = briefToMarkdown(liveBrief, { hasDraftEstimates }) + '\n## Questions to clarify before work\n' + (openQuestions.length ? questionsToText(openQuestions,'list') : 'No open checklist questions.');
+      let previews: BriefPreviewImage[] = [];
+      let previewWarning = false;
+      if (snapshot.v === 4 && snapshot.design) {
+        try { previews = await (await import('@/components/studio/captureBriefDesign')).captureBriefDesign(snapshot.design); }
+        catch { previewWarning = true; }
+      }
+      let blob: Blob;
+      try { blob = await createBriefDocument(snapshot, markdown, previews); }
+      catch (error) {
+        if (!previews.length) throw error;
+        previewWarning = true;
+        blob = await createBriefDocument(snapshot, markdown);
+      }
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `rhea-${projectType}-brief.docx`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      acknowledgeAction('docx', attempt);
+      showToastMessage(previewWarning ? 'Word brief saved without rendered images. The design specification and interactive Rhea data are included.' : 'Word brief download started.', previewWarning);
+    } catch (error) { showToastMessage(error instanceof Error ? error.message : 'Could not export Word brief.', true); } finally { wordPending.current = false; setExportingWord(false); }
   }
 
   async function handleCopyBrief() {
@@ -353,6 +392,9 @@ export function StepBrief() {
           >
             {actionIcon('link')}
             <span>Copy link</span>
+          </button>
+          <button type="button" onClick={() => void handleDownloadDocx()} disabled={exportingWord} className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer">
+            {actionIcon('docx')}<span>{exportingWord ? "Preparing Word brief…" : "Download .docx"}</span>
           </button>
           <button
             type="button"
@@ -539,7 +581,7 @@ export function StepBrief() {
 
       <YourSiteSoFar analysis={analysis} answers={answers} readOnly />
       {designDoc?.savedAt ? (
-        <VisualDirectionSection doc={designDoc} answers={answers} />
+        <VisualDirectionSection doc={designDoc} answers={answers} requestText={text} briefEdits={editedBriefValues} />
       ) : designSkipped ? (
         <section className="mt-6 rounded-2xl border border-forest/15 bg-creamSoft/50 p-5 space-y-3">
           <h2 className="font-display text-lg font-semibold text-forestDeep">
@@ -556,7 +598,7 @@ export function StepBrief() {
           </Link>
         </section>
       ) : designDoc ? (
-        <VisualDirectionSection doc={designDoc} answers={answers} />
+        <VisualDirectionSection doc={designDoc} answers={answers} requestText={text} briefEdits={editedBriefValues} />
       ) : null}
       {hasDraftEstimates && (
         <p className="mt-4 text-xs text-forestDeep/70">Some estimates are drafts.</p>

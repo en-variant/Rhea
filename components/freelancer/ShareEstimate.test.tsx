@@ -29,11 +29,11 @@ describe("client estimate sharing", () => {
     const input = await screen.findByLabelText("Client estimate link") as HTMLInputElement;
     expect(readEstimateReference(new URL(input.value).hash)).toEqual(reference);
     expect(screen.getByRole("link", { name: /Open client view/ })).toHaveAttribute("href", input.value);
-    rerender(<ShareEstimate reference={{ ...reference, rate: { ...reference.rate, amount: 2000 } }} disabled={false} />);
+    rerender(<ShareEstimate reference={{ ...reference, rate: { ...reference.rate!, amount: 2000 } }} disabled={false} />);
     expect(screen.queryByLabelText("Client estimate link")).not.toBeInTheDocument();
     expect(screen.getByText(/estimate has changed/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Copy estimate link" }));
-    expect(readEstimateReference(new URL((await screen.findByLabelText("Client estimate link") as HTMLInputElement).value).hash).rate.amount).toBe(2000);
+    expect(readEstimateReference(new URL((await screen.findByLabelText("Client estimate link") as HTMLInputElement).value).hash).rate!.amount).toBe(2000);
     rerender(<ShareEstimate reference={null} disabled={false} />);
     expect(screen.getByRole("button", { name: "Copy estimate link" })).toBeDisabled();
   });
@@ -51,4 +51,14 @@ describe("client estimate sharing", () => {
     fireEvent(window, new Event("hashchange"));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Estimate unavailable"));
   });
+});
+
+it("renders fixed-only shared estimates with no fabricated hourly rate", async () => {
+  const fixed: EstimateReference={...reference,rate:null,currency:"INR",groups:[{topic:"Pages",options:[{title:"Homepage",hours:[2,4],pricing:"fixed",fixed:4000,confirmed:true,reviewed:true,broad:false},{title:"Navigation",hours:[5,8],pricing:"fixed",fixed:0,confirmed:true,reviewed:true,broad:false}]}]};
+  window.history.replaceState(null,"",new URL(makeEstimateReferenceLink(window.location.origin,fixed)).hash);
+  render(<EstimateReferencePage/>);
+  expect(await screen.findByTestId("reference-total")).toHaveTextContent("₹4,000 – ₹4,000");
+  expect(screen.getByText("Fixed price · Reviewed")).toBeInTheDocument();
+  expect(screen.getByText("Included at no extra charge · Reviewed")).toBeInTheDocument();
+  expect(screen.queryByText(/Hourly rate:/)).not.toBeInTheDocument();
 });

@@ -144,6 +144,24 @@ describe('AuthScreen workspace availability', () => {
     expect(loginWithCredentials).not.toHaveBeenCalled();
   });
 
+  it('explains password length before submit and rejects short or mismatched passwords specifically', async () => {
+    render(<AuthScreen onSuccess={() => undefined} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Create account' }));
+    fireEvent.change(await screen.findByLabelText('Your name'), { target: { value: 'Rhea User' } });
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: user.email } });
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(/Use 10–64 characters/);
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'short123' } });
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'short123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'workspace terms of use' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Rhea Notebook Terms of Use' })).getByRole('button', { name: 'I Agree' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Password must be at least 10 characters.');
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'StrongPass1!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Passwords do not match.');
+    expect(registerAccount).not.toHaveBeenCalled();
+  });
+
   it('validates required registration fields inline before calling the real handler', async () => {
     render(<AuthScreen onSuccess={() => undefined} />);
 

@@ -11,12 +11,20 @@ import {
   readImportedBrief,
   serializeImportedBrief,
   type ImportedBrief,
+  PROJECT_STATUSES, PROJECT_STATUS_LABELS, type ProjectStatus,
 } from "@/lib/freelancer";
-import { decodeShareState } from "@/lib/share";
+import { decodeBriefArchive } from "@/lib/share";
+import { createExternalBrief, extractExternalBriefText } from "@/lib/external-brief";
+import { parseBriefFile } from "@/lib/brief-document";
+import { designScopeWarnings } from "@/lib/studio/scope-warnings";
+import { ReadOnlyStudio } from "@/components/studio/ReadOnlyStudio";
+import { VisualDirectionSection } from "@/components/studio/VisualDirectionSection";
+import { FreelancerProfileCard } from "./FreelancerProfileCard";
+import { CheckCircle2, FolderOpen, Inbox, Upload } from "lucide-react";
 import { OptionContent } from "@/components/stage/OptionContent";
 
 import { EstimateStudio } from "./EstimateStudio";
-import type { Estimate } from "@/lib/freelancer-estimate";
+import { estimateRows, monetaryTotal, moneyRange, linePriceText, type Estimate } from "@/lib/freelancer-estimate";
 
 const surface = "rounded-2xl border border-forest/15 bg-cream p-5 shadow-sm";
 const btn =
@@ -41,10 +49,18 @@ export function FreelancerDashboard({
   user: AuthUser;
   onLogout: () => Promise<void>;
 }) {
-  const { authFetch } = useAuth();
+  const { authFetch, setUser } = useAuth();
+  const [profileUser, setProfileUser] = useState(user);
+  const [workspaceSection, setWorkspaceSection] = useState<"projects"|"profile">("projects");
+  const [projectFilter, setProjectFilter] = useState<"all" | "open" | ProjectStatus>("open");
   const [records, setRecords] = useState<ImportedBrief[]>([]);
+  const [completionChecks, setCompletionChecks] = useState([false,false,false]);
+  const [confirmCompletion, setConfirmCompletion] = useState(false);
+  const [projectNotice, setProjectNotice] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [link, setLink] = useState("");
+  const [externalText, setExternalText] = useState("");
+  const [externalType, setExternalType] = useState<"website" | "branding">("website");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -112,11 +128,17 @@ export function FreelancerDashboard({
       setError(cause instanceof Error ? cause.message : "Invalid link.");
       return;
     }
+    await saveImported(parsed);
+  }
+
+  async function saveImported(parsed: ReturnType<typeof parseBriefLink>) {
+    if (pending.current || loading) return;
     const existing = records.find(
       (record) => record.encoded === parsed.encoded,
     );
     if (existing) {
       setSelected(existing.id);
+      setProjectFilter((existing.status ?? "reviewing") === "completed" ? "completed" : "open");
       setFilter("all");
       setTab("brief");
       setLink("");
@@ -134,7 +156,11 @@ export function FreelancerDashboard({
         (parsed.state.projectType === "website"
           ? "Website · "
           : "Branding · ") +
-        parsed.state.text.trim().replace(/\s+/g, " ").slice(0, 95);
+        (() => {
+          const first = parsed.state.text.trim().split(/\r?\n/)[0].trim();
+          const text = first.replace(/\s+/g, " ");
+          return text.length > 72 ? text.slice(0, 69).trimEnd() + "…" : text;
+        })();
       const state = { kind: "freelancer-import-v1", encoded: parsed.encoded };
       let saved: ImportedBrief | null;
       if (user.guest) {
@@ -168,6 +194,7 @@ export function FreelancerDashboard({
       }
       setRecords((previous) => [saved!, ...previous]);
       setSelected(saved.id);
+      setProjectFilter("open");
       setFilter("all");
       setTab("brief");
       setLink("");
@@ -182,10 +209,42 @@ export function FreelancerDashboard({
     }
   }
 
+  async function importFile(file: File) {
+    if (pending.current || loading) return;
+    setError(""); setNotice("");
+    pending.current = true; setBusy(true);
+    let parsed: Awaited<ReturnType<typeof parseBriefFile>> | undefined;
+    try { parsed = await parseBriefFile(file); }
+    catch (error) { setError(error instanceof Error ? error.message : "Could not read brief."); }
+    finally { pending.current = false; setBusy(false); }
+    if (parsed) await saveImported(parsed);
+  }
+
+  async function readExternalFile(file: File) {
+    if (pending.current || loading) return;
+    setError(""); setNotice(""); pending.current = true; setBusy(true);
+    try {setExternalText(await extractExternalBriefText(file));}
+    catch (cause) {setError(cause instanceof Error ? cause.message : "Could not read this file.");}
+    finally {pending.current = false; setBusy(false);}
+  }
+
+  async function analyzeExternal() {
+    try {setError("");setNotice("");await saveImported(createExternalBrief(externalText,externalType));}
+    catch(cause){setError(cause instanceof Error?cause.message:"Could not analyze request.");}
+  }
+
+  async function saveProfile(patch: Parameters<React.ComponentProps<typeof FreelancerProfileCard>["onSave"]>[0]) {
+    const res = await authFetch("/api/auth/profile", { method: "PATCH", headers: {"Content-Type":"application/json"}, body: JSON.stringify(patch) });
+    const data = await res.json();
+    if (!res.ok || data.user?.id !== user.id || data.user?.role !== "freelancer") throw new Error(data.message || "Could not save profile.");
+    setProfileUser(data.user);
+    setUser?.(data.user);
+  }
+
   const projectViews = useMemo(
     () =>
       records.map((record) => {
-        const snapshot = decodeShareState(record.encoded);
+        const snapshot = decodeBriefArchive(record.encoded);
         return { record, snapshot, summary: inspectBrief(snapshot) };
       }),
     [records],
@@ -197,12 +256,12 @@ export function FreelancerDashboard({
   const snapshot = currentProject?.snapshot;
   const view = currentProject?.summary;
 
-  async function saveEstimate(estimate: Estimate) {
+  async function persistProject(changes: Partial<Pick<ImportedBrief, "estimate" | "status" | "completedAt">>) {
     if (!current || pending.current) throw new Error("Another save is in progress.");
     pending.current = true;
     setSavingEstimate(true);
     try {
-      let updated = { ...current, estimate };
+      let updated = { ...current, ...changes };
       if (user.guest) {
         sessionStorage.setItem(storageKey, JSON.stringify([updated, ...records.filter(r => r.id !== updated.id)].map(serializeImportedBrief)));
       } else {
@@ -214,14 +273,58 @@ export function FreelancerDashboard({
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || "Could not save estimate.");
         const stored = readImportedBrief(data.brief);
-        if (!stored?.estimate || stored.id !== current.id) throw new Error("Could not verify saved estimate. Refresh to retry.");
-        updated = { ...stored, estimate: stored.estimate };
+        if (!stored || stored.id !== current.id || (changes.estimate && !stored.estimate) || (changes.status && stored.status !== changes.status) || (changes.completedAt && stored.completedAt !== changes.completedAt)) throw new Error("Could not verify saved project. Refresh to retry.");
+        updated = stored;
       }
       setRecords(previous => [updated, ...previous.filter(r => r.id !== updated.id)]);
     } finally {
       pending.current = false;
       setSavingEstimate(false);
     }
+  }
+
+  async function saveEstimate(estimate: Estimate) { await persistProject({ estimate }); }
+  async function changeStatus(status: ProjectStatus) {
+    setError(""); setNotice(""); setProjectNotice("");
+    if (status === "completed") { setConfirmCompletion(true); setCompletionChecks([false,false,false]); return; }
+    try { await persistProject({ status, completedAt: undefined }); setProjectFilter("open"); setProjectNotice("Project status updated."); }
+    catch (cause) { setProjectNotice(cause instanceof Error ? cause.message : "Could not update project status."); }
+  }
+
+  async function completeProject() {
+    if (!completionChecks.every(Boolean) || !current || busy || savingEstimate) return;
+    try {
+      await persistProject({ status: "completed", completedAt: new Date().toISOString() });
+      setConfirmCompletion(false); setSelected(null); setProjectFilter("open"); setTab("brief");
+      setNotice("Project completed and archived. Find it under Completed projects.");
+    } catch (cause) { setProjectNotice(cause instanceof Error ? cause.message : "Could not complete project."); }
+  }
+  function downloadFinalRecord(format: "json" | "txt") {
+    if (!current || !snapshot || !view) return;
+    const data = { title: current.title, completedAt: current.completedAt ?? null, clientBrief: snapshot, estimate: current.estimate ?? null, requirements: view.requirements.map(({topic,label,value,quote})=>({topic,label,value,quote})) };
+    const estimate = current.estimate;
+    const pricedRows = estimate ? estimateRows(view,snapshot,estimate).filter(row => row.confirmed && !row.category) : [];
+    const estimateCurrency = estimate?.rate?.currency ?? estimate?.currency ?? "INR";
+    const totals = estimate ? monetaryTotal(pricedRows,estimate.rate) : null;
+    const summary = [
+      current.title, "Completion recorded: " + (current.completedAt ?? "Not recorded"), "Freelancer-marked completion; not a signed agreement.",
+      "", "ORIGINAL CLIENT REQUEST", snapshot.text, "", "REQUIREMENTS",
+      ...view.requirements.map(item => item.topic + ": " + item.label + " — " + (item.value ?? item.question ?? "To be confirmed") + (item.quote ? " | Source: " + item.quote.text : "")),
+      "", "CHANGES SINCE AGREEMENT", ...snapshot.changeRequests.map(change => change.title + " (" + change.status + "): " + change.description + " | " + change.impact),
+      "", "ESTIMATE", ...(estimate && totals ? [
+        totals.priced ? moneyRange(totals.amount,estimateCurrency) + " · saved estimate, not a quote; " + totals.unestimated.length + " unpriced decisions" : "No priced decisions saved.",
+        ...(estimate.rate ? ["Hourly rate: " + estimate.rate.amount + " " + estimateCurrency + "/h"] : []),
+        ...pricedRows.map(row => row.title + " — " + linePriceText(row,estimate.rate,estimateCurrency) + " (" + (row.pricing === "fixed" ? "fixed" : "hourly") + ", " + (row.reviewed ? "reviewed" : "draft") + ")")
+      ] : ["No estimate saved."]),
+      "", "The original structured brief, client prototype and freelancer design proposal are preserved in the separate JSON record."
+    ].join("\n");
+    const url = URL.createObjectURL(new Blob([format === "json" ? JSON.stringify(data,null,2) : summary], {type:format === "json" ? "application/json" : "text/plain;charset=utf-8"}));
+    const a = document.createElement("a"); a.href=url; a.download="rhea-final-project-record." + format; a.click(); setTimeout(()=>URL.revokeObjectURL(url), 1000);
+  }
+  const designWarnings = snapshot?.v === 4 && snapshot.design ? designScopeWarnings(snapshot.design, snapshot.text, snapshot.answers, snapshot.briefEdits) : [];
+  const visibleProjects = projectViews.filter(({record}) => projectFilter === "all" || (projectFilter === "open" ? record.status !== "completed" : (record.status ?? "reviewing") === projectFilter));
+  function chooseProjectFilter(next: typeof projectFilter) {
+    setProjectFilter(next); setSelected(null); setConfirmCompletion(false); setProjectNotice("");
   }
 
   return (
@@ -232,7 +335,7 @@ export function FreelancerDashboard({
             <Logo variant="light" width={100} />
           </Link>
           <div className="flex items-center gap-3 text-sm">
-            <span>{user.name}</span>
+            <span>{profileUser.name}</span>
             {!user.guest && (
               <Link href="/account" className={secondary}>
                 Account
@@ -258,10 +361,10 @@ export function FreelancerDashboard({
             Freelancer / Workspace
           </p>
           <h1 className="mt-2 font-display text-4xl font-semibold">
-            Project briefs
+            Freelancer workspace
           </h1>
           <p className="mt-2 text-forestDeep/75">
-            Review what your clients need before estimating the work.
+            Manage your profile, client briefs and project estimates.
           </p>
         </div>
         {user.guest && (
@@ -270,14 +373,33 @@ export function FreelancerDashboard({
             Sign in for account-backed storage.
           </p>
         )}
+        <nav className="flex flex-wrap gap-2 border-b border-forest/15 pb-3" aria-label="Freelancer navigation">
+          <button type="button" aria-pressed={workspaceSection === "projects"} onClick={()=>setWorkspaceSection("projects")} className={workspaceSection === "projects"?btn:secondary}>Projects</button>
+          <button type="button" aria-pressed={workspaceSection === "profile"} onClick={()=>setWorkspaceSection("profile")} className={workspaceSection === "profile"?btn:secondary}>My profile</button>
+        </nav>
+        <div hidden={workspaceSection !== "profile"} className={workspaceSection === "profile"?"contents":"hidden"}>
+          <FreelancerProfileCard user={profileUser} onSave={saveProfile} completed={records.filter(record=>record.status==="completed").length}/>
+        </div>
+        <div hidden={workspaceSection !== "projects"} className={workspaceSection === "projects"?"contents":"hidden"}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Project summary">
+          {([{status:"reviewing", label:"Under review", Icon:Inbox}, {status:"active",label:"Active projects",Icon:FolderOpen}, {status:"completed",label:"Completed projects",Icon:CheckCircle2}] as const).map(({status,label,Icon}) => (
+            <button type="button" key={status} aria-pressed={projectFilter === status} onClick={() => chooseProjectFilter(projectFilter === status ? "open" : status)} className={surface + " flex items-center gap-4 text-left " + (projectFilter === status ? "ring-2 ring-forest" : "")}>
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-forest/10 text-forest"><Icon size={21}/></span>
+              <span><span className="block text-xs text-forestDeep/70">{label}</span><span className="font-display text-3xl font-semibold">{loading ? "–" : records.filter(record => (record.status ?? "reviewing") === status).length}</span></span>
+            </button>
+          ))}
+        </div>
         <form className={surface} onSubmit={importBrief}>
           <label htmlFor="freelancer-link" className="font-semibold">
             Import a client brief
           </label>
           <p className="mb-3 mt-1 text-sm text-forestDeep/70">
-            Paste the share link your client copied from their Rhea brief.
-            Import saves a snapshot, not a live connection.
+            Upload a Rhea-exported Word or JSON brief, or paste a share link. Imports are read-only snapshots.
           </p>
+          <label className={secondary + " mb-3 flex cursor-pointer items-center justify-center gap-2 border-dashed bg-white/50"}>
+            <Upload size={18} aria-hidden="true"/> Upload brief (.docx or .json)
+            <input type="file" aria-label="Upload Rhea brief file" className="sr-only" accept=".docx,.json" disabled={loading || busy || savingEstimate} onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void importFile(file); }}/>
+          </label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
               id="freelancer-link"
@@ -292,6 +414,24 @@ export function FreelancerDashboard({
               {busy ? "Importing…" : "Import brief"}
             </button>
           </div>
+          <details className="mt-4 border-t border-forest/15 pt-4">
+            <summary className="cursor-pointer font-semibold text-sm">Client not using Rhea? Analyze their request</summary>
+            <p className="mt-2 text-xs text-forestDeep/75">Upload an ordinary Word or text file, or paste the client's message. Review the extracted text before analyzing. For PDFs, copy the relevant text here.</p>
+            <label className={secondary + " mt-3 inline-flex cursor-pointer items-center gap-2"}>
+              <Upload size={16}/> Upload external document
+              <input type="file" aria-label="Upload external client document" accept=".docx,.txt,.md" className="sr-only" disabled={loading||busy||savingEstimate} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void readExternalFile(file);}}/>
+            </label>
+            <label className="mt-3 block text-sm font-medium">Project type
+              <select className="ml-2 rounded-lg border border-forest/25 bg-white px-3 py-2" value={externalType} onChange={e=>setExternalType(e.target.value as "website"|"branding")}>
+                <option value="website">Website</option><option value="branding">Branding</option>
+              </select>
+            </label>
+            <label className="mt-3 block text-sm font-medium">Client request
+              <textarea className="mt-1 w-full rounded-xl border border-forest/25 bg-white p-3" rows={5} value={externalText} onChange={e=>setExternalText(e.target.value)} placeholder="Paste the client's original requirements…"/>
+            </label>
+            <p className="text-xs text-forestDeep/70">{externalText.length} / 8,000 characters · Only text is analyzed; no client decisions are assumed.</p>
+            <button type="button" className={btn+" mt-3"} disabled={busy||loading||savingEstimate||!externalText.trim()||externalText.length>8000} onClick={()=>void analyzeExternal()}>Analyze client request</button>
+          </details>
           {error && (
             <p role="alert" className="mt-3 text-sm text-coralInk">
               {error}
@@ -308,7 +448,7 @@ export function FreelancerDashboard({
             <h2 className="font-display text-xl font-semibold">
               Your projects{" "}
               <span className="text-sm font-sans font-normal">
-                ({records.length})
+                ({visibleProjects.length})
               </span>
             </h2>
             {loading ? (
@@ -317,11 +457,13 @@ export function FreelancerDashboard({
               </p>
             ) : records.length === 0 ? (
               <p className="mt-4 text-sm text-forestDeep/70">
-                No briefs yet. Import a client link to get started.
+                No briefs yet. Upload a file or import a client link to get started.
               </p>
             ) : (
               <div className="mt-4 grid gap-2">
-                {projectViews.map(({ record, summary }) => {
+                {projectFilter !== "open" && <button type="button" className={secondary} onClick={() => chooseProjectFilter("open")}>Back to open projects</button>}
+                {visibleProjects.length === 0 && <p className="text-sm">No projects in this status.</p>}
+                {visibleProjects.map(({ record, summary }) => {
                   return (
                     <button
                       key={record.id}
@@ -329,17 +471,17 @@ export function FreelancerDashboard({
                       aria-pressed={selected === record.id}
                       disabled={savingEstimate || busy}
                       onClick={() => {
-                        setSelected(record.id);
+                        setSelected(record.id); setConfirmCompletion(false); setProjectNotice("");
                         setFilter("all");
                         setTab("brief");
                       }}
                       className={`rounded-xl border p-3 text-left ${selected === record.id ? "border-forest bg-forest/5" : "border-forest/15"}`}
                     >
                       <span className="block break-words text-sm font-semibold">
-                        {record.title}
+                        {record.title.length > 75 ? record.title.slice(0,72).trimEnd()+"…" : record.title}
                       </span>
                       <span className="mt-2 block text-xs text-forestDeep/70">
-                        {summary.resolved}/{summary.total} confirmed ·{" "}
+                        {PROJECT_STATUS_LABELS[record.status ?? "reviewing"]} · {summary.resolved}/{summary.total} confirmed ·{" "}
                         {summary.quoteReady
                           ? "Quote-ready"
                           : summary.blocking.length + " blockers"}
@@ -360,8 +502,22 @@ export function FreelancerDashboard({
                   Client brief / Read-only snapshot
                 </p>
                 <h2 className="mt-2 break-words font-display text-2xl font-semibold">
-                  {current?.title}
+                  {current.title.length > 95 ? current.title.slice(0,92).trimEnd()+"…" : current.title}
                 </h2>
+                <label className="mt-3 flex flex-wrap items-center gap-2 text-sm font-medium">Project status
+                  <select className="rounded-lg border border-forest/25 bg-white px-3 py-2" value={current.status ?? "reviewing"} disabled={busy || savingEstimate} onChange={e => void changeStatus(e.target.value as ProjectStatus)}>
+                    {PROJECT_STATUSES.map(status => <option key={status} value={status}>{PROJECT_STATUS_LABELS[status]}</option>)}
+                  </select>
+                </label>
+                {projectNotice && <p role="status" className="mt-2 text-sm">{projectNotice}</p>}
+                {confirmCompletion && <div className="mt-4 rounded-xl border border-forest/25 bg-white/70 p-4" aria-label="Confirm project completion">
+                  <h3 className="font-semibold">Complete and archive this project?</h3>
+                  <p className="mt-1 text-sm">The record stays available in Completed projects and can be reopened. Save any draft estimate or design before continuing.</p>
+                  {(!view.quoteReady || snapshot.changeRequests.some(change=>change.status==="proposed")) && <p className="mt-2 rounded-lg bg-gold/20 p-2 text-sm">Warning: the brief still contains open blockers or proposed changes. Only archive if they have been resolved outside this snapshot.</p>}
+                  {["Agreed deliverables have been delivered", "Outstanding changes have been resolved", "Final handoff has been completed"].map((label,i)=><label key={label} className="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" checked={completionChecks[i]} onChange={e=>setCompletionChecks(old=>old.map((v,j)=>j===i?e.target.checked:v))}/>{label}</label>)}
+                  <div className="mt-4 flex flex-wrap gap-2"><button type="button" className={btn} disabled={!completionChecks.every(Boolean)||busy||savingEstimate} onClick={()=>void completeProject()}>Complete &amp; archive</button><button type="button" className={secondary} onClick={()=>setConfirmCompletion(false)}>Cancel</button></div>
+                </div>}
+                {current.status === "completed" && <div className="mt-4 rounded-xl bg-forest/10 p-4"><p className="font-semibold">Archived project</p><p className="text-sm">{current.completedAt ? "Completed " + new Date(current.completedAt).toLocaleDateString() : "Completion date not recorded."}</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" className={secondary} disabled={busy||savingEstimate} onClick={()=>void changeStatus("active")}>Reopen project</button><button type="button" className={secondary} onClick={()=>downloadFinalRecord("txt")}>Download summary</button><button type="button" className={secondary} onClick={()=>downloadFinalRecord("json")}>Download full record (.json)</button></div></div>}
                 <div className="mt-4 flex flex-wrap gap-3 text-sm">
                   <span className="rounded-full bg-forest/10 px-3 py-1.5">
                     {view.resolved} of {view.total} confirmed
@@ -376,7 +532,7 @@ export function FreelancerDashboard({
                 </div>
                 <progress
                   aria-label="Requirements confirmed"
-                  className="mt-4 w-full accent-forest"
+                  className="mt-4 h-2 w-full overflow-hidden rounded-full accent-forest [&::-webkit-progress-bar]:bg-forest/10 [&::-webkit-progress-value]:bg-forest [&::-moz-progress-bar]:bg-forest"
                   max={Math.max(1, view.total)}
                   value={view.resolved}
                 />
@@ -388,16 +544,22 @@ export function FreelancerDashboard({
                   <div className="mt-4 rounded-xl border border-forest/15 bg-white/50 p-4">
                     <p className="font-semibold">Client’s shared design</p>
                     <p className="mt-1 text-sm text-forestDeep/75">
-                      View the exact read-only Studio design attached to this brief. Your separate design playground does not modify it.
+                      View the read-only layout, styling and content attached to this brief. Stock reference photos are excluded from portable snapshots. Your separate design playground does not modify it.
                     </p>
-                    <a
+                    {designWarnings.length > 0 && <div className="mt-3 rounded-lg border border-gold/50 bg-gold/15 p-3 text-sm"><p className="font-semibold">Prototype differences · not agreed scope</p><ul className="mt-1 list-disc pl-5">{designWarnings.map(warning=><li key={warning}>{warning}</li>)}</ul></div>}
+                    {current.encoded.length <= 6000 && <a
                       href={"/b#" + new URLSearchParams({ d: current.encoded }).toString()}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="mt-3 inline-flex rounded-lg border border-forest/25 px-3 py-2 text-sm font-semibold hover:bg-forest/5"
                     >
                       Open client design ↗
-                    </a>
+                    </a>}
+                    <details className="mt-3" key={current.id}>
+                      <summary className="cursor-pointer text-sm font-semibold">Preview design here</summary>
+                      <VisualDirectionSection doc={snapshot.design} answers={snapshot.answers}/>
+                      <ReadOnlyStudio doc={snapshot.design} answers={snapshot.answers}/>
+                    </details>
                   </div>
                 )}
               </div>
@@ -407,7 +569,7 @@ export function FreelancerDashboard({
                 {snapshot.projectType === "website" && <button type="button" aria-pressed={tab === "design"} className={tab === "design" ? btn : secondary} onClick={() => setTab("design")}>Design playground</button>}
               </div>
               <div hidden={tab === "brief"}>
-                <EstimateStudio section={tab === "design" ? "design" : "estimate"} key={current.id} snapshot={snapshot} view={view} saved={current.estimate} defaultRate={records.find(r => r.estimate?.rate)?.estimate?.rate ?? user.hourlyRate} onSave={saveEstimate} disabled={savingEstimate || busy} />
+                <EstimateStudio section={tab === "design" ? "design" : "estimate"} key={current.id} snapshot={snapshot} view={view} saved={current.estimate} defaultRate={profileUser.hourlyRate ?? records.find(r => r.estimate?.rate)?.estimate?.rate} onSave={saveEstimate} disabled={savingEstimate || busy || current.status === "completed"} />
               </div>
               <div hidden={tab !== "brief"} className="space-y-5">
               <section className={surface}>
@@ -449,9 +611,10 @@ export function FreelancerDashboard({
                         </div>
                         {item.value && (
                           <p className="mt-2 break-words text-sm">
-                            {snapshot.briefEdits[item.topicId] || item.value}
+                            {item.value}
                           </p>
                         )}
+                        {item.edited && <p className="mt-1 text-xs font-medium">Client-edited brief value</p>}
                         {item.quote && (
                           <p className="mt-2 break-words text-xs text-forestDeep/70">
                             Original wording: “{item.quote.text}”
@@ -496,6 +659,21 @@ export function FreelancerDashboard({
                   </p>
                 )}
               </section>
+              {snapshot.changeRequests.length > 0 && (
+                <section className={surface}>
+                  <h3 className="font-display text-xl font-semibold">Changes since agreement</h3>
+                  <p className="mt-1 text-xs text-forestDeep/70">Recorded in the client’s imported snapshot. Live approvals are not connected yet.</p>
+                  <div className="mt-3 divide-y divide-forest/10">
+                    {snapshot.changeRequests.map(change => <article key={change.id} className="py-3">
+                      <div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold break-words">{change.title}</h4><span className="rounded-full bg-forest/10 px-2 py-1 text-xs capitalize">{change.status}</span></div>
+                      <p className="mt-1 whitespace-pre-wrap break-words text-sm">{change.description}</p>
+                      {change.impact && <p className="mt-1 text-xs">Impact: {change.impact}</p>}
+                      {change.clientAgreed && <p className="mt-1 text-xs">Client: {change.clientAgreed.name} · {change.clientAgreed.at}</p>}
+                      {change.freelancerAgreed && <p className="mt-1 text-xs">Freelancer: {change.freelancerAgreed.name} · {change.freelancerAgreed.at}</p>}
+                    </article>)}
+                  </div>
+                </section>
+              )}
               {snapshot.aiAnswers.length > 0 && (
                 <section className={surface}>
                   <h3 className="font-display text-xl font-semibold">
@@ -509,10 +687,10 @@ export function FreelancerDashboard({
                       <p className="font-semibold">{answer.snapshot.topic}</p>
                       <p className="text-sm">{answer.snapshot.question}</p>
                       <p className="mt-1 break-words text-sm">
-                        {answer.snapshot.optionTitle}
+                        {snapshot.briefEdits[answer.topicId] === undefined ? answer.snapshot.optionTitle : snapshot.briefEdits[answer.topicId].trim() || "To be confirmed"}
                       </p>
                       <p className="text-xs text-forestDeep/70">
-                        Client confirmed
+                        {snapshot.briefEdits[answer.topicId] === undefined ? "Client confirmed" : "Client-edited brief value"}
                         {snapshot.text.includes(answer.snapshot.quote) &&
                         answer.snapshot.quote.trim()
                           ? " · Original wording: “" +
@@ -536,6 +714,7 @@ export function FreelancerDashboard({
               </p>
             </div>
           )}
+        </div>
         </div>
       </main>
     </div>

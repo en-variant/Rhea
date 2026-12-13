@@ -4,7 +4,7 @@ import { ALLOWED_CURRENCIES } from "@/lib/auth/types";
 import type { HourlyRate } from "@/lib/auth/types";
 import type { inspectBrief } from "@/lib/freelancer";
 import type { EstimateRow } from "@/lib/freelancer-estimate";
-import { prioritizeQuestions } from "@/lib/freelancer-estimate";
+import { monetaryTotal, prioritizeQuestions } from "@/lib/freelancer-estimate";
 
 const hoursSchema = z.tuple([z.number().min(0).max(10000), z.number().min(0).max(10000)])
   .refine(([low, high]) => low <= high);
@@ -12,20 +12,24 @@ const text = z.string().min(1).max(800);
 const optionSchema = z.object({
   title: text,
   hours: hoursSchema.nullable(),
+  pricing: z.enum(["hourly", "fixed"]).optional(),
+  fixed: z.number().min(0).max(100000000).nullable().optional(),
   confirmed: z.boolean(),
   reviewed: z.boolean(),
   broad: z.boolean(),
+  category: z.enum(["excluded", "constraint"]).optional(),
 });
 const referenceSchema = z.object({
   v: z.literal(1),
   projectType: z.enum(["website", "branding"]),
-  rate: z.object({ amount: z.number().min(1).max(100000), currency: z.enum(ALLOWED_CURRENCIES) }),
+  rate: z.object({ amount: z.number().min(1).max(100000), currency: z.enum(ALLOWED_CURRENCIES) }).nullable(),
+  currency: z.enum(ALLOWED_CURRENCIES).optional(),
   groups: z.array(z.object({
     topic: text,
     options: z.array(optionSchema).max(10),
   })).max(100),
   questions: z.array(z.object({ topic: text, text, blocking: z.boolean() })).max(100),
-});
+}).refine(value => (!!value.rate || !!value.currency) && (!value.rate || !value.currency || value.rate.currency === value.currency), "A consistent currency is required");
 export type EstimateReference = z.infer<typeof referenceSchema>;
 const MAX_LINK_DATA = 12000;
 
@@ -39,7 +43,8 @@ export function buildEstimateReference(
   projectType: EstimateReference["projectType"],
   view: ReturnType<typeof inspectBrief>,
   rows: EstimateRow[],
-  rate: HourlyRate,
+  rate: HourlyRate | null,
+  currency?: HourlyRate["currency"],
 ): EstimateReference {
   const groups = new Map<string, EstimateReference["groups"][number]>();
   for (const row of rows) {
@@ -49,14 +54,14 @@ export function buildEstimateReference(
       groups.set(row.topicId, group);
     }
     group.options.push({
-      title: excerpt(row.title), hours: row.hours,
-      confirmed: row.confirmed, reviewed: row.reviewed, broad: !!row.broad,
+      title: excerpt(row.title), hours: row.hours, ...(row.pricing ? { pricing: row.pricing } : {}), ...(row.fixed !== undefined ? { fixed: row.fixed } : {}),
+      confirmed: row.confirmed, reviewed: row.reviewed, broad: !!row.broad, ...(row.category ? { category: row.category } : {}),
     });
   }
   return {
-    v: 1, projectType, rate,
+    v: 1, projectType, rate, ...(currency ? { currency } : {}),
     groups: [...groups.values()],
-    questions: prioritizeQuestions(view, rows).map(({ item, question }) => ({
+    questions: prioritizeQuestions(view, rows, rate).map(({ item, question }) => ({
       topic: excerpt(item.topic), text: excerpt(question), blocking: item.blocksWork,
     })),
   };
@@ -64,14 +69,13 @@ export function buildEstimateReference(
 
 export function referenceTotal(reference: EstimateReference) {
   const confirmed = reference.groups.flatMap(group => group.options
-    .filter(option => option.confirmed)
+    .filter(option => option.confirmed && !option.category)
     .map(option => ({ ...option, topic: group.topic })));
-  const priced = confirmed.filter(option => option.hours !== null);
+  const priced = confirmed.filter(option => option.pricing !== "fixed" && option.hours !== null);
   const hours = priced.reduce<[number, number]>((sum, option) =>
     [sum[0] + option.hours![0], sum[1] + option.hours![1]], [0, 0]);
-  return { confirmed, hours, priced: priced.length,
-    drafts: priced.filter(option => !option.reviewed).length,
-    unpriced: confirmed.filter(option => option.hours === null) };
+  const total = monetaryTotal(confirmed, reference.rate);
+  return { confirmed, hours, ...total, unpriced: total.unestimated };
 }
 
 export function makeEstimateReferenceLink(origin: string, reference: EstimateReference) {

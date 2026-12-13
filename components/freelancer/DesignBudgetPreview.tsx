@@ -4,16 +4,17 @@ import { ProposalEditor } from "./ProposalEditor";
 import { enhancementBreakdown, enhancementHours, type DesignContext, type StudioProposal } from "@/lib/design-proposal";
 import { BudgetIllustration } from "@/components/stage/examples/BudgetIllustration";
 import { illustrationFrames } from "@/lib/preview/illustrations";
-import { DESIGN_LEVELS, designScenario, priceRange, type DesignLevel, type EstimateRow } from "@/lib/freelancer-estimate";
+import { DESIGN_LEVELS, designScenario, priceRange, monetaryTotal, moneyRange, linePrice, type DesignLevel, type EstimateRow } from "@/lib/freelancer-estimate";
 import type { HourlyRate } from "@/lib/auth/types";
 import type { inspectBrief } from "@/lib/freelancer";
 import { formatHours } from "@/lib/cost";
 
-export function DesignBudgetPreview({ view, rows, level, rate, onChange, disabled, proposal, onProposal, context, save }: {
+export function DesignBudgetPreview({ view, rows, level, rate, currency = rate?.currency ?? "INR", onChange, disabled, proposal, onProposal, context, save }: {
   view: ReturnType<typeof inspectBrief>;
   rows: EstimateRow[];
   level: DesignLevel;
   rate: HourlyRate | null;
+  currency?: HourlyRate["currency"];
   onChange: (level: DesignLevel) => void;
   disabled: boolean;
   proposal: StudioProposal;
@@ -28,7 +29,7 @@ export function DesignBudgetPreview({ view, rows, level, rate, onChange, disable
   if (!option) return null;
   const frame = level === 1 ? { label: "Scope", graphic: "layout" as const, heading: "Refined website", items: ["Styled layouts", "Coordinated visuals", "Refined typography"] } : illustrationFrames(topic, option)[0];
   if (!frame) return null;
-  const { hours, total, base } = designScenario(rows, level);
+  const { hours, total } = designScenario(rows, level);
   const essential = designScenario(rows, 0).hours;
   const tailored = designScenario(rows, 2).hours;
   const inverted = essential && tailored && (tailored[0] < essential[0] || tailored[1] < essential[1]);
@@ -37,9 +38,20 @@ export function DesignBudgetPreview({ view, rows, level, rate, onChange, disable
   const originalLevel = budget?.option?.id === "B" ? 2 : budget?.option?.id === "A" ? 0 : null;
   const adjusted = hours ? [hours[0] + extra[0], hours[1] + extra[1]] as [number, number] : null;
   const adjustedTotal = total ? [total[0] + extra[0], total[1] + extra[1]] as [number, number] : null;
-  const cost = adjusted ? rate ? priceRange(adjusted, rate) : adjusted.map(formatHours).join("–") + " h" : "Not estimated";
+  const hourlyCost = adjusted ? rate ? priceRange(adjusted, rate) : adjusted.map(formatHours).join("–") + " h" : "Not estimated";
   const extraCost = rate ? priceRange(extra, rate) : extra.map(formatHours).join("–") + " h";
-  const scenarioCost = adjustedTotal ? rate ? priceRange(adjustedTotal, rate) : adjustedTotal.map(formatHours).join("–") + " h" : "Not estimated";
+  const basePrice = monetaryTotal(rows.filter(row => row.topicId !== "budget"), rate);
+  const tierPrice = (tier: DesignLevel) => {
+    const a = rows.find(row => row.key === "budget:A");
+    const b = rows.find(row => row.key === "budget:B");
+    const low = a && linePrice(a, rate), high = b && linePrice(b, rate);
+    return tier === 0 ? low : tier === 2 ? high : low && high ? [(low[0]+high[0])/2,(low[1]+high[1])/2] as [number,number] : null;
+  };
+  const tierAmount = tierPrice(level);
+  const extraAmount = rate ? [extra[0]*rate.amount,extra[1]*rate.amount] : extra[1] === 0 ? [0,0] : null;
+  const designAmount = tierAmount && extraAmount ? [tierAmount[0]+extraAmount[0],tierAmount[1]+extraAmount[1]] as [number,number] : null;
+  const scenarioCost = designAmount ? moneyRange([basePrice.amount[0]+designAmount[0],basePrice.amount[1]+designAmount[1]],currency) : adjustedTotal && !rate && !rows.some(r => r.pricing === "fixed") ? adjustedTotal.map(formatHours).join("–") + " h" : "Not estimated";
+  const cost = designAmount ? moneyRange(designAmount,currency) : rows.some(r => r.topicId === "budget" && r.pricing === "fixed") ? "Not estimated" : hourlyCost;
   return (
     <section className="overflow-hidden rounded-2xl border border-forest/20 bg-cream shadow-sm" aria-label="Design budget preview">
       <div className="p-5 sm:p-6">
@@ -62,7 +74,7 @@ export function DesignBudgetPreview({ view, rows, level, rate, onChange, disable
             const scenario = designScenario(rows, index as DesignLevel);
             return <button type="button" key={name} disabled={disabled} aria-pressed={level === index} onClick={() => { if (level !== index) onChange(index as DesignLevel); }} className={`rounded-xl border px-2 py-2 text-left text-xs transition-colors ${level === index ? "border-forest bg-forest text-cream" : "border-forest/15 hover:bg-forest/5"}`}>
               <span className="block font-semibold">{name}</span>
-              <span className="mt-1 block break-words">{scenario.hours ? rate ? priceRange(scenario.hours, rate) : scenario.hours.map(formatHours).join("–") + " h" : "Not estimated"}</span>
+              <span className="mt-1 block break-words">{tierPrice(index as DesignLevel) ? moneyRange(tierPrice(index as DesignLevel)!,currency) : scenario.hours && !rate && !rows.some(r => r.topicId === "budget" && r.pricing === "fixed") ? scenario.hours.map(formatHours).join("–") + " h" : "Not estimated"}</span>
             </button>;
           })}
         </div>
@@ -75,11 +87,11 @@ export function DesignBudgetPreview({ view, rows, level, rate, onChange, disable
         <details className="mt-4"><summary className="cursor-pointer text-sm">View tier reference example</summary><BudgetIllustration frame={frame} custom={level === 2} refined={level === 1} /></details>
       </div>
       <div className="space-y-4 p-4 sm:p-5">
-        <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-forest/15 bg-white p-4"><p className="text-xs uppercase tracking-wide">Starting tier · draft</p><p className="mt-2 font-display text-xl font-semibold">{hours ? rate ? priceRange(hours, rate) : hours.join("–") + " h" : "Not estimated"}</p></div><div className="rounded-xl border border-forest/20 bg-forest/5 p-4"><p className="text-xs uppercase tracking-wide">Additional enhancements</p><p className="mt-2 font-display text-xl font-semibold" data-testid="design-extra">{extraCost}</p><p className="mt-1 text-xs">{extra.join("–")} h · draft incremental effort</p></div></div>
+        <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-forest/15 bg-white p-4"><p className="text-xs uppercase tracking-wide">Starting tier · draft</p><p className="mt-2 font-display text-xl font-semibold">{tierAmount ? moneyRange(tierAmount,currency) : hours && !rate && !rows.some(r => r.topicId === "budget" && r.pricing === "fixed") ? hours.join("–") + " h" : "Not estimated"}</p></div><div className="rounded-xl border border-forest/20 bg-forest/5 p-4"><p className="text-xs uppercase tracking-wide">Additional enhancements</p><p className="mt-2 font-display text-xl font-semibold" data-testid="design-extra">{extraCost}</p><p className="mt-1 text-xs">{extra.join("–")} h · draft incremental effort</p></div></div>
         {extras.length > 0 && <div className="rounded-xl border border-forest/15 bg-white p-3"><p className="mb-2 text-sm font-semibold">Enhancement breakdown</p>{extras.map(item => <div key={item.key} className="flex justify-between gap-3 border-t border-forest/10 py-2 text-xs"><span>{item.label}</span><span className="shrink-0 font-medium">{rate ? priceRange(item.hours, rate) : item.hours.join("–") + " h"}</span></div>)}</div>}
         <div className="flex flex-wrap items-center justify-between gap-3">
         <div><p className="text-xs font-medium uppercase tracking-wide">With this design option</p><p className="mt-1 font-display text-xl font-semibold" data-testid="scenario-total">{scenarioCost}</p></div>
-        <p className="max-w-[16rem] text-xs text-forestDeep/75">Draft scenario replaces the budget line only and adds incremental visual effort. Refined is the midpoint of the two catalog ranges. Simpler variants have no tier refund. {base.unestimated.length} other confirmed decisions without hours excluded. Review overlapping work before quoting; additions or removals are proposals only.</p>
+        <p className="max-w-[16rem] text-xs text-forestDeep/75">Draft scenario replaces the budget line only and adds incremental visual effort. Refined is the midpoint of the two catalog ranges. Simpler variants have no tier refund. {basePrice.unestimated.length} other confirmed decisions without prices excluded. Enhancements use hourly effort and need a rate. Review overlapping work before quoting; additions or removals are proposals only.</p>
         </div>
       </div>
     </section>

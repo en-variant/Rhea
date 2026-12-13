@@ -130,7 +130,7 @@ export default function SharedBriefPage() {
       {analysis && state && <YourSiteSoFar analysis={analysis} answers={state.answers} readOnly />}
       {state?.v === 4 && state.design ? (
         <>
-          <VisualDirectionSection doc={state.design} answers={state.answers} />
+          <VisualDirectionSection doc={state.design} answers={state.answers} requestText={state.text} briefEdits={state.briefEdits} />
           <ReadOnlyStudio doc={state.design} answers={state.answers} />
         </>
       ) : null}

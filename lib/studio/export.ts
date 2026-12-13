@@ -1,3 +1,4 @@
+import { BLOCK_CATALOG_MAP } from './blocks';
 import type { Answer } from '@/lib/schemas';
 import { compareDesignToAnswers } from './compare';
 import { tokensToCssVars } from './cssVars';
@@ -114,7 +115,7 @@ export function generateDesignSummaryMd(
     '',
     '## Pages',
     ...doc.pages.map(
-      (p) => `- ${p.name}: ${p.blocks.map((b) => b.type).join(', ')}`,
+      (p) => `- ${p.name}: ${p.blocks.map((b) => BLOCK_CATALOG_MAP[b.type]?.label ?? b.type).join(', ')}`,
     ),
     '',
   );

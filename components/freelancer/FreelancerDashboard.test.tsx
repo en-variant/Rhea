@@ -18,6 +18,7 @@ const authFetch = vi.hoisted(() => vi.fn());
 vi.mock("@/components/auth/AuthProvider", () => ({
   useAuth: () => ({ authFetch }),
 }));
+vi.mock("@/components/studio/ReadOnlyStudio", () => ({ ReadOnlyStudio: () => <p>Client prototype preview</p> }));
 vi.mock("@/components/stage/OptionContent", () => ({
   OptionContent: () => <p>Option preview</p>,
 }));
@@ -68,7 +69,7 @@ describe("freelancer dashboard", () => {
       <FreelancerDashboard user={guest} onLogout={vi.fn()} />,
     );
     await screen.findByText(
-      "No briefs yet. Import a client link to get started.",
+      "No briefs yet. Upload a file or import a client link to get started.",
     );
     importLink(link);
     await screen.findByText("Client brief imported.");
@@ -88,7 +89,7 @@ describe("freelancer dashboard", () => {
   it("rejects malformed links without saving them", async () => {
     render(<FreelancerDashboard user={guest} onLogout={vi.fn()} />);
     await screen.findByText(
-      "No briefs yet. Import a client link to get started.",
+      "No briefs yet. Upload a file or import a client link to get started.",
     );
     importLink("https://rhea.example/b#d=invalid");
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -114,7 +115,7 @@ describe("freelancer dashboard", () => {
     });
     render(<FreelancerDashboard user={user} onLogout={vi.fn()} />);
     await screen.findByText(
-      "No briefs yet. Import a client link to get started.",
+      "No briefs yet. Upload a file or import a client link to get started.",
     );
     importLink(link);
     await screen.findByText("Client brief imported.");
@@ -137,7 +138,7 @@ describe("estimate studio", () => {
   });
   it("updates prices immediately and restores saved hours and rate after refresh and another import", async () => {
     const { unmount } = render(<FreelancerDashboard user={guest} onLogout={vi.fn()} />);
-    await screen.findByText("No briefs yet. Import a client link to get started.");
+    await screen.findByText("No briefs yet. Upload a file or import a client link to get started.");
     importLink(chosenLink);
     await screen.findByText("Client brief imported.");
     fireEvent.click(screen.getByRole("button", { name: "Project estimate" }));
@@ -150,7 +151,7 @@ describe("estimate studio", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy estimate link" }));
     const sharedLink = (await screen.findByLabelText("Client estimate link") as HTMLInputElement).value;
     const reference = readEstimateReference(new URL(sharedLink).hash);
-    expect(priceRange(referenceTotal(reference).hours, reference.rate)).toBe(screen.getByTestId("project-total").textContent);
+    expect(priceRange(referenceTotal(reference).hours, reference.rate!)).toBe(screen.getByTestId("project-total").textContent);
     fireEvent.change(low, { target: { value: "9" } });
     expect(screen.getByRole("button", { name: "Save estimate" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Copy estimate link" })).toBeDisabled();
@@ -209,7 +210,7 @@ it("copies the prioritized open questions", async () => {
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
   try {
     render(<FreelancerDashboard user={guest} onLogout={vi.fn()} />);
-    await screen.findByText("No briefs yet. Import a client link to get started.");
+    await screen.findByText("No briefs yet. Upload a file or import a client link to get started.");
     importLink(link);
     await screen.findByText("Client brief imported.");
     fireEvent.click(screen.getByRole("button", { name: "Project estimate" }));
@@ -225,7 +226,7 @@ it("copies the prioritized open questions", async () => {
 it("changes the design preview and hypothetical price with the slider, preserving and restoring the original choice", async () => {
   const selected = { ...state, answers: [{ itemId: "budget", topicId: "budget", choice: "B" as const, value: "Full custom build with tailored design and polish", status: "confirmed" as const, at: "2026-12-11" }] };
   const { unmount } = render(<FreelancerDashboard user={guest} onLogout={vi.fn()} />);
-  await screen.findByText("No briefs yet. Import a client link to get started.");
+  await screen.findByText("No briefs yet. Upload a file or import a client link to get started.");
   importLink("https://rhea.example/b#d=" + encodeURIComponent(encodeShareState(selected)));
   await screen.findByText("Client brief imported.");
   fireEvent.click(screen.getByRole("button", { name: "Design playground" }));
@@ -261,7 +262,7 @@ it("changes the design preview and hypothetical price with the slider, preservin
 
 it("persists component designs separately from the imported client brief and confirmed estimate", async () => {
   const { unmount } = render(<FreelancerDashboard user={guest} onLogout={vi.fn()} />);
-  await screen.findByText("No briefs yet. Import a client link to get started.");
+  await screen.findByText("No briefs yet. Upload a file or import a client link to get started.");
   importLink("https://rhea.example/b#d=" + encodeURIComponent(encoded));
   await screen.findByText("Client brief imported.");
   fireEvent.click(screen.getByRole("button", { name: "Design playground" }));
@@ -295,7 +296,7 @@ it("preserves and opens the client's Studio design from a v4 brief without chang
   };
   const encodedV4 = encodeShareState(shared);
   render(<FreelancerDashboard user={guest} onLogout={vi.fn()} />);
-  await screen.findByText("No briefs yet. Import a client link to get started.");
+  await screen.findByText("No briefs yet. Upload a file or import a client link to get started.");
   importLink("https://rhea.example/b#" + new URLSearchParams({ d: encodedV4 }).toString());
   await screen.findByText("Client brief imported.");
   const designLink = screen.getByRole("link", { name: /Open client design/ });
@@ -303,4 +304,112 @@ it("preserves and opens the client's Studio design from a v4 brief without chang
   expect(target.pathname).toBe("/b");
   expect(decodeShareState(new URLSearchParams(target.hash.slice(1)).get("d")!)).toEqual(shared);
   expect(screen.getByText(state.text)).toBeInTheDocument();
+});
+
+it("imports a JSON document and persists project status changes", async () => {
+  const { unmount } = render(<FreelancerDashboard user={guest} onLogout={vi.fn()} />);
+  await screen.findByText(/No briefs yet/);
+  const file = new File([JSON.stringify(state)], "rhea-brief.json", { type:"application/json" });
+  // jsdom File support varies across versions; supply the browser File API contract.
+  Object.defineProperty(file, "arrayBuffer", {value: async () => new TextEncoder().encode(JSON.stringify(state)).buffer});
+  fireEvent.change(screen.getByLabelText("Upload Rhea brief file"), { target: { files: [file] } });
+  await screen.findByText("Client brief imported.");
+  fireEvent.change(screen.getByLabelText("Project status"), {target:{value:"active"}});
+  await screen.findByText("Project status updated.");
+  expect(screen.getByRole("button",{name:/Active projects/})).toHaveTextContent("1");
+  fireEvent.change(screen.getByLabelText("Project status"), {target:{value:"completed"}});
+  expect(screen.getByRole("button",{name:"Complete & archive"})).toBeDisabled();
+  for (const name of ["Agreed deliverables have been delivered", "Outstanding changes have been resolved", "Final handoff has been completed"]) fireEvent.click(screen.getByLabelText(name));
+  fireEvent.click(screen.getByRole("button",{name:"Complete & archive"}));
+  await waitFor(()=>expect(screen.getByRole("button",{name:/Completed projects/})).toHaveTextContent("1"));
+  expect(screen.queryByLabelText("Project status")).not.toBeInTheDocument();
+  unmount();
+  render(<FreelancerDashboard user={guest} onLogout={vi.fn()} />);
+  await waitFor(()=>expect(screen.getByRole("button",{name:/Completed projects/})).toHaveTextContent("1"));
+  fireEvent.click(screen.getByRole("button",{name:/Completed projects/}));
+  fireEvent.click(screen.getByRole("button",{name:/Website ·/}));
+  expect(screen.getByText("Archived project")).toBeInTheDocument();
+  expect(screen.getByText(/^Completed [0-9]/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Reopen project"}));
+  await waitFor(()=>expect(screen.getByRole("button",{name:/Active projects/})).toHaveTextContent("1"));
+});
+
+it("edits an account-backed professional profile and uses its saved rate", async () => {
+  const account = {...guest, guest:false, id:"profile-user", name:"Raziq"};
+  authFetch.mockResolvedValueOnce({ok:true,json:async()=>({briefs:[]})});
+  authFetch.mockImplementationOnce(async (url,init)=>{
+    expect(url).toBe("/api/auth/profile");
+    expect(init.method).toBe("PATCH");
+    const payload=JSON.parse(init.body);
+    expect(payload.freelancerProfile.skills).toEqual(["React","UI design"]);
+    expect(payload.name).toBe("Raziq K");
+    expect(payload.freelancerProfile).toMatchObject({published:true, completedProjects:12, portfolioProjects:[{title:"Cafe website"}]});
+    expect(payload.hourlyRate).toEqual({amount:800,currency:"INR"});
+    return {ok:true,json:async()=>({user:{...account,...payload}})};
+  });
+  render(<FreelancerDashboard user={account} onLogout={vi.fn()} />);
+  await screen.findByText(/No briefs yet/);
+  fireEvent.click(screen.getByRole("button",{name:"My profile"}));
+  fireEvent.click(screen.getByRole("button",{name:"Edit professional profile"}));
+  fireEvent.change(screen.getByLabelText("Display name"),{target:{value:"Raziq K"}});
+  fireEvent.change(screen.getByLabelText("About you"),{target:{value:"I build accessible websites."}});
+  fireEvent.change(screen.getByLabelText("Completed career projects (self-reported)"),{target:{value:"12"}});
+  fireEvent.click(screen.getByRole("button",{name:"Add project"}));
+  fireEvent.change(screen.getByLabelText("Project 1 title"),{target:{value:"Cafe website"}});
+  fireEvent.click(screen.getByRole("checkbox",{name:/Publish profile for clients/}));
+  fireEvent.change(screen.getByLabelText("Professional headline"),{target:{value:"Frontend developer"}});
+  fireEvent.change(screen.getByLabelText("Skills (comma separated)"),{target:{value:"React, UI design"}});
+  fireEvent.change(screen.getByLabelText("Standard hourly rate"),{target:{value:"800"}});
+  fireEvent.click(screen.getByRole("button",{name:"Save professional profile"}));
+  await screen.findByText("Professional profile saved.");
+  expect(screen.getByText("Frontend developer")).toBeInTheDocument();
+  expect(screen.getByText("₹800/hr")).toBeInTheDocument();
+  expect(screen.getByText("12 projects")).toBeInTheDocument();
+  expect(screen.getByText("Cafe website")).toBeInTheDocument();
+  expect(screen.getByRole("link",{name:"View client profile"})).toHaveAttribute("href","/freelancer/profile/profile-user");
+});
+
+it("shows guests a sign-in prompt instead of an editable profile", async () => {
+  render(<FreelancerDashboard user={guest} onLogout={vi.fn()} />);
+  await screen.findByText(/No briefs yet/);
+  fireEvent.click(screen.getByRole("button",{name:"My profile"}));
+  expect(screen.getByRole("heading",{name:"Create your professional profile"})).toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Edit professional profile"})).not.toBeInTheDocument();
+});
+
+it("analyzes external requests without inventing confirmed decisions", async () => {
+  render(<FreelancerDashboard user={guest} onLogout={vi.fn()} />);
+  await screen.findByText(/No briefs yet/);
+  fireEvent.click(screen.getByText("Client not using Rhea? Analyze their request"));
+  fireEvent.change(screen.getByLabelText("Client request"),{target:{value:"Build a modern website quickly. Include a contact form."}});
+  fireEvent.click(screen.getByRole("button",{name:"Analyze client request"}));
+  await screen.findByText("Client brief imported.");
+  expect(screen.getByText(/blocking requirements open/)).toBeInTheDocument();
+  expect(screen.getByText("Original client request")).toBeInTheDocument();
+});
+
+it("supports fixed-only estimates, shares them without a rate, and reloads the saved price", async () => {
+  const chosen = "https://rhea.example/b#d=" + encodeShareState({...state, answers:[{itemId:"pages",topicId:"pages",choice:"A",value:"One scrolling page",status:"confirmed",at:"2026-12-11"}]});
+  const {unmount} = render(<FreelancerDashboard user={guest} onLogout={vi.fn()}/>);
+  await screen.findByText("No briefs yet. Upload a file or import a client link to get started.");
+  importLink(chosen);
+  await screen.findByText("Client brief imported.");
+  fireEvent.click(screen.getByRole("button",{name:"Project estimate"}));
+  fireEvent.change(screen.getByLabelText("Your hourly rate"),{target:{value:""}});
+  fireEvent.change(screen.getByLabelText("One scrolling page pricing method"),{target:{value:"fixed"}});
+  fireEvent.change(screen.getByLabelText("One scrolling page fixed price"),{target:{value:"4500"}});
+  expect(screen.getByTestId("project-total")).toHaveTextContent("₹4,500 – ₹4,500");
+  fireEvent.click(screen.getByRole("button",{name:"Copy estimate link"}));
+  const ref = readEstimateReference(new URL((await screen.findByLabelText("Client estimate link") as HTMLInputElement).value).hash);
+  expect(ref.rate).toBeNull();
+  expect(referenceTotal(ref).amount).toEqual([4500,4500]);
+  fireEvent.click(screen.getByRole("button",{name:"Save estimate"}));
+  await screen.findByText("Estimate saved with this brief.");
+  unmount();
+  render(<FreelancerDashboard user={guest} onLogout={vi.fn()}/>);
+  await screen.findByText("(1)");
+  fireEvent.click(screen.getByRole("button",{name:/Website · Build a website/}));
+  fireEvent.click(screen.getByRole("button",{name:"Project estimate"}));
+  expect(screen.getByLabelText("One scrolling page fixed price")).toHaveValue(4500);
+  expect(screen.getByTestId("project-total")).toHaveTextContent("₹4,500 – ₹4,500");
 });

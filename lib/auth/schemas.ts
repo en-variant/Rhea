@@ -47,12 +47,39 @@ export const LoginSchema = z
   })
   .strict();
 
+const PortfolioUrlSchema = z.string().trim().max(500).refine(value => {
+  if (!value) return true;
+  try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password; }
+  catch { return false; }
+}, 'Enter a valid http or https portfolio link.');
+
+export const FreelancerProfileSchema = z.object({
+  headline: z.string().trim().max(100),
+  bio: z.string().trim().max(1200),
+  skills: z.array(z.string().trim().min(1).max(40)).max(15)
+    .transform(skills => Array.from(new Map(skills.map(skill => [skill.toLowerCase(), skill])).values())),
+  experienceYears: z.number().int().min(0).max(70),
+  availability: z.enum(['available', 'limited', 'unavailable']),
+  portfolioUrl: PortfolioUrlSchema,
+  avatar: z.string().max(16000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/).optional(),
+  completedProjects: z.number().int().min(0).max(100000).optional(),
+  portfolioProjects: z.array(z.object({
+    title: z.string().trim().min(1).max(80),
+    description: z.string().trim().max(300),
+    url: PortfolioUrlSchema,
+  }).strict()).max(5).optional(),
+  published: z.boolean().optional(),
+}).strict().refine(profile => !profile.published || (!!profile.headline && !!profile.bio && profile.skills.length > 0), {
+  message: 'Add a headline, bio and at least one skill before publishing.',
+});
+
 export const ProfilePatchSchema = z
   .object({
     name: z.string().trim().min(2).max(60).optional(),
     business: z.string().trim().min(1).max(80).nullable().optional(),
     focus: FocusSchema.nullable().optional(),
     hourlyRate: HourlyRateSchema.nullable().optional(),
+    freelancerProfile: FreelancerProfileSchema.optional(),
   })
   .strict()
   .refine(
@@ -60,7 +87,7 @@ export const ProfilePatchSchema = z
       data.name !== undefined ||
       data.business !== undefined ||
       data.focus !== undefined ||
-      data.hourlyRate !== undefined,
+      data.hourlyRate !== undefined || data.freelancerProfile !== undefined,
     { message: 'Provide at least one field to update.' },
   );
 

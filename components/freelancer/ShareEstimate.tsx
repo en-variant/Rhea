@@ -36,7 +36,7 @@ export function ShareEstimate({ reference, disabled }: { reference: EstimateRefe
         <button type="button" disabled={disabled || !reference} onClick={() => void share()} className="rounded-xl border border-forest px-4 py-2.5 text-sm font-semibold text-forest hover:bg-forest/5 disabled:opacity-50">Copy estimate link</button>
       </div>
       <p className="mt-2 text-xs text-forestDeep/70">Anyone with the link can view the shared figures and decision text. It is not an accepted quote and does not change the brief. Changes made later require a new link.</p>
-      {!reference && <p className="mt-2 text-xs text-coralInk">Enter a valid rate and price at least one confirmed decision first.</p>}
+      {!reference && <p className="mt-2 text-xs text-coralInk">Price at least one confirmed decision (fixed price or hours with a valid rate) first.</p>}
       {shared && !link && <p className="mt-2 text-xs text-coralInk">The estimate has changed. Generate a new link to share the latest version.</p>}
       {feedback && (!shared || link) && <p role="status" className="mt-2 text-xs">{feedback}</p>}
       {link && <div className="mt-3 flex flex-wrap items-center gap-2">

@@ -37,7 +37,11 @@ export async function PATCH(request: NextRequest) {
     return authError(400, 'invalid_input', firstIssue);
   }
 
+  if (parsed.data.freelancerProfile !== undefined && user.role !== 'freelancer') {
+    return authError(403, 'unauthorized', 'Only freelancer accounts can update a freelancer profile.');
+  }
   const updated = await repo.updateUserProfile(user.id, {
+    freelancerProfile: parsed.data.freelancerProfile,
     name: parsed.data.name,
     business: parsed.data.business,
     focus: parsed.data.focus,
