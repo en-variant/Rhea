@@ -72,8 +72,9 @@ describe('project-specific sample requests', () => {
 
   it('keeps branding selected for every branding sample and reviews branding requirements', async () => {
     render(<StepPaste />);
-    const branding = screen.getByRole('radio', { name: 'Logo and branding' });
-    fireEvent.keyDown(screen.getByRole('radio', { name: 'Website' }), { key: 'ArrowRight' });
+    const branding = screen.getByRole('button', { name: 'Logo and branding' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Website' }), { key: 'ArrowRight' });
+    await screen.findByRole('button', { name: 'Fairly clear branding' });
     const request = screen.getByLabelText('Client project request');
     for (const [label, phrase] of [
       ['Vague request', 'modern logo and branding'],
@@ -81,7 +82,7 @@ describe('project-specific sample requests', () => {
       ["With negations ('no tagline')", 'no tagline'],
     ]) {
       fireEvent.click(screen.getByRole('button', { name: label }));
-      expect(branding).toHaveAttribute('aria-checked', 'true');
+      expect(branding).toHaveAttribute('aria-pressed', 'true');
       expect(useRheaStore.getState().projectType).toBe('branding');
       expect((request as HTMLTextAreaElement).value).toContain(phrase);
     }
@@ -97,11 +98,12 @@ describe('project-specific sample requests', () => {
     expect(analysis?.items.some((item) => item.topicId === 'logo_variations')).toBe(true);
   });
 
-  it('still offers the original website samples when switching back', () => {
+  it('still offers the original website samples when switching back', async () => {
     render(<StepPaste />);
-    fireEvent.keyDown(screen.getByRole('radio', { name: 'Website' }), { key: 'ArrowRight' });
-    const website = screen.getByRole('radio', { name: 'Website' });
-    fireEvent.keyDown(screen.getByRole('radio', { name: 'Logo and branding' }), { key: 'ArrowLeft' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Website' }), { key: 'ArrowRight' });
+    const website = screen.getByRole('button', { name: 'Website' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Logo and branding' }), { key: 'ArrowLeft' });
+    await screen.findByRole('button', { name: 'Fairly clear website' });
     const request = screen.getByLabelText('Client project request');
     for (const [label, phrase] of [
       ['Vague request', 'Build a modern website quickly.'],
@@ -109,7 +111,7 @@ describe('project-specific sample requests', () => {
       ["With negations ('no blog')", 'no blog'],
     ]) {
       fireEvent.click(screen.getByRole('button', { name: label }));
-      expect(website).toHaveAttribute('aria-checked', 'true');
+      expect(website).toHaveAttribute('aria-pressed', 'true');
       expect(useRheaStore.getState().projectType).toBe('website');
       expect((request as HTMLTextAreaElement).value).toContain(phrase);
     }
@@ -117,23 +119,79 @@ describe('project-specific sample requests', () => {
 });
 
 describe('stationary review actions', () => {
-  it('uses the direction-aware fill on confirmed and missing cards only', () => {
-    useRheaStore.getState().setText('Build a website with a menu and a contact form.');
+  it('uses status-specific hover fills and dark ink on every review card', () => {
+    useRheaStore.getState().setText('Build a modern website quickly. It should have a menu and a contact form.');
     useRheaStore.getState().runAnalysis();
     const analysis = useRheaStore.getState().analysis!;
-    const expectedConfirmed = analysis.items.filter((item) => item.label === 'confirmed').length;
-    const expectedMissing = analysis.items.filter((item) => item.label === 'missing').length;
     const { container } = render(<StepReview />);
     const cards = [...container.querySelectorAll<HTMLElement>('.hfc')];
 
-    expect(cards.filter((card) => card.style.getPropertyValue('--hfc-fill') === '#1f4d3a')).toHaveLength(expectedConfirmed);
-    expect(cards.filter((card) => card.style.getPropertyValue('--hfc-fill') === '#9f3b2a')).toHaveLength(expectedMissing);
-    expect(cards).toHaveLength(expectedConfirmed + expectedMissing);
-    expect(cards.every((card) => card.style.getPropertyValue('--hfc-ink') === '#f6f1e4')).toBe(true);
+    expect(screen.getByRole('heading', { name: /Confirmed by your words/ })).toBeInTheDocument();
+    expect(cards).toHaveLength(analysis.items.length);
+    expect(cards.every((card) => card.style.getPropertyValue('--hfc-ink') === '#14352A')).toBe(true);
     expect(cards.every((card) => card.style.getPropertyValue('--hfc-pad') === '16px')).toBe(true);
+
+    const expectedHoverStyles = {
+      confirmed: {
+        fill: 'rgba(31,77,58,0.12)',
+        card: ['bg-[#1F4D3A]/12', 'border-[#1F4D3A]/65', 'hover:bg-[#1F4D3A]/12', 'hover:border-[#1F4D3A]/65'],
+        quote: ['bg-[#F7F1E3]', 'border-[#1F4D3A]/30', 'group-hover:bg-[#F7F1E3]', 'group-hover:border-[#1F4D3A]/30'],
+      },
+      unclear: {
+        fill: 'rgba(254,240,138,0.75)',
+        card: ['bg-[#FEF08A]/75', 'border-[#D9A441]', 'hover:bg-[#FEF08A]/75', 'hover:border-[#D9A441]'],
+        quote: ['bg-[#F7F1E3]', 'border-[#D9A441]/50', 'group-hover:bg-[#F7F1E3]', 'group-hover:border-[#D9A441]/50'],
+      },
+      missing: {
+        fill: 'rgba(255,111,89,0.15)',
+        card: ['bg-[#FF6F59]/15', 'border-[#FF6F59]', 'hover:bg-[#FF6F59]/15', 'hover:border-[#FF6F59]'],
+        quote: ['bg-[#F7F1E3]', 'border-[#FF6F59]/40', 'group-hover:bg-[#F7F1E3]', 'group-hover:border-[#FF6F59]/40'],
+      },
+    } as const;
+
+    for (const [label, expected] of Object.entries(expectedHoverStyles)) {
+      const item = analysis.items.find((analysisItem) => analysisItem.label === label);
+      if (!item) throw new Error(`Expected a ${label} review item in the sample analysis.`);
+
+      act(() => useRheaStore.getState().setHoveredItemId(item.id));
+      const card = container.querySelector<HTMLElement>(`#review-card-${item.id}`);
+      if (!card) throw new Error(`Expected the ${label} review card to be rendered.`);
+      expect(card.style.getPropertyValue('--hfc-fill')).toBe(expected.fill);
+      expect(card).toHaveClass(...expected.card, 'text-[#14352A]', 'motion-reduce:transition-none');
+
+      if (item.quote) {
+        const quote = card.querySelector('[data-review-quote]');
+        if (!quote) throw new Error(`Expected the ${label} review card to include its quote.`);
+        expect(quote).toHaveAttribute('data-review-quote', label);
+        expect(quote).toHaveClass(...expected.quote, 'text-[#14352A]');
+      }
+    }
+
+    const confirmedFlag = container.querySelector<HTMLButtonElement>('[data-status-flag="confirmed"]');
+    if (!confirmedFlag) throw new Error('Expected the confirmed status flag to be rendered.');
+    expect(confirmedFlag).toHaveStyle({ color: '#14352A' });
+    expect(confirmedFlag).toHaveClass(
+      'shrink-0',
+      'whitespace-nowrap',
+      'bg-[#1F4D3A]/12',
+      'border-[#1F4D3A]/70',
+      'text-[#14352A]',
+      'group-hover:bg-[#1F4D3A]/18',
+      'group-hover:border-[#1F4D3A]',
+    );
+    const unclearFlag = container.querySelector<HTMLButtonElement>('[data-status-flag="tbc"]');
+    if (!unclearFlag) throw new Error('Expected the to-be-confirmed status flag to be rendered.');
+    expect(unclearFlag).toHaveClass('shrink-0', 'whitespace-nowrap', 'no-underline');
+
+    const linkedItem = analysis.items.find((item) => item.quote);
+    if (!linkedItem) throw new Error('Expected the sample request to include a quoted item.');
+    const linkedCard = container.querySelector<HTMLElement>(`#review-card-${linkedItem.id}`);
+    if (!linkedCard) throw new Error('Expected the linked review card to be rendered.');
+    fireEvent.pointerEnter(linkedCard, { pointerType: 'mouse', clientX: 10, clientY: 10 });
+    expect(linkedCard).toHaveAttribute('data-state', 'open');
   });
 
-  it('skips delegated pointer and press effects while retaining navigation', () => {
+  it('skips delegated pointer and press effects while retaining navigation', async () => {
     useRheaStore.getState().setText('Build a website.');
     useRheaStore.getState().runAnalysis();
     render(<><InteractiveEffects /><StepReview /></>);
@@ -152,10 +210,12 @@ describe('stationary review actions', () => {
     }
 
     fireEvent.click(decide);
-    expect(useRheaStore.getState().currentStep).toBe(3);
+    expect(decide).toBeDisabled();
+    await waitFor(() => expect(useRheaStore.getState().currentStep).toBe(3), { timeout: 1000 });
     expect(decide).not.toHaveAttribute('data-interactive-clicked');
     fireEvent.click(edit);
-    expect(useRheaStore.getState().currentStep).toBe(1);
+    expect(edit).toBeDisabled();
+    await waitFor(() => expect(useRheaStore.getState().currentStep).toBe(1), { timeout: 1000 });
     expect(edit).not.toHaveAttribute('data-interactive-clicked');
   });
 });

@@ -6,33 +6,26 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
   CheckCircle2,
-  Copy,
-  Mail,
-  MessageSquare,
-  Puzzle,
-  ListOrdered,
   Sparkles,
   TriangleAlert,
 } from 'lucide-react';
-import { DownloadFeedbackIcon } from '@/components/anim/DownloadFeedbackIcon';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
+import { BriefActionBar } from '@/components/brief/BriefActionBar';
 import { BriefCard, BriefPoint } from '@/components/brief/BriefKit';
 import { BriefPackCard } from '@/components/brief/BriefPackCard';
 import { ChangeRequestPanel } from '@/components/ChangeRequestPanel';
 import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
 import { DeliveryCheck } from '@/components/DeliveryCheck';
-import { EMPTY_STATES, ERROR_STATES, STEP_INTROS, SUCCESS_TOASTS, pickCopy } from '@/lib/copy';
-import { briefToMarkdown, buildBrief, getQuestion, hasDraftEstimates as hasDraftEstimatesForAnswers, questionsToText } from '@/lib/engine';
+import { EMPTY_STATES, ERROR_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
+import { briefToMarkdown, buildBrief, getQuestion, hasDraftEstimates as hasDraftEstimatesForAnswers } from '@/lib/engine';
 import type { Brief, BriefSection, Question } from '@/lib/schemas';
 import { encodeShareState } from '@/lib/share';
 import { useRheaStore } from '@/lib/store';
 import { useDesignStore } from '@/lib/studio/store';
 import { VisualDirectionSection } from '@/components/studio/VisualDirectionSection';
 import { appendOpenedAiBriefSections } from './aiBrief';
-
-type BriefAction = 'link' | 'brief' | 'json' | 'markdown';
 
 export function StepBrief() {
   const prefersReduced = useReducedMotion();
@@ -52,19 +45,9 @@ export function StepBrief() {
   const decisionLog = useRheaStore((s) => s.boardLog);
 
   const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null);
-  const [completedAction, setCompletedAction] = useState<{ action: BriefAction; attempt: number } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const actionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const actionAttempt = useRef(0);
-  const [copiedFormat, setCopiedFormat] = useState<'email' | 'chat' | 'list' | null>(null);
-  const copyFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const copyAttempt = useRef(0);
   useEffect(() => () => {
-    copyAttempt.current++;
-    actionAttempt.current++;
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    if (actionTimer.current) clearTimeout(actionTimer.current);
-    if (copyFeedbackTimer.current) clearTimeout(copyFeedbackTimer.current);
   }, []);
 
   const baseBrief = useMemo(() => {
@@ -103,17 +86,18 @@ export function StepBrief() {
   const openQuestions: Question[] = useMemo(() => {
     if (!analysis || !liveBrief) return [];
     const unresolvedTopics = new Set(
-      liveBrief.sections.filter((s) => s.value === null).map((s) => s.topicId)
+      liveBrief.sections.filter((section) => section.value === null).map((section) => section.topicId),
     );
     const checklistQuestions = analysis.items
       .filter((item) => unresolvedTopics.has(item.topicId))
       .map((item) => getQuestion(item, analysis.projectType))
-      .filter((q): q is Question => q !== null);
-    const aiOpenQuestions = aiQuestions.filter((question) => openedAiQuestionIds.includes(question.topicId) &&
-      !answers.some((answer) => answer.topicId === question.topicId && answer.status === 'confirmed'));
+      .filter((question): question is Question => question !== null);
+    const aiOpenQuestions = aiQuestions.filter((question) =>
+      openedAiQuestionIds.includes(question.topicId)
+      && !answers.some((answer) => answer.topicId === question.topicId && answer.status === 'confirmed'),
+    );
     return [...checklistQuestions, ...aiOpenQuestions];
   }, [analysis, answers, aiQuestions, openedAiQuestionIds, liveBrief]);
-
   if (!analysis || !liveBrief) return null;
 
   const confirmedSectionsCount = liveBrief.sections.filter((s) => s.value !== null).length;
@@ -125,44 +109,9 @@ export function StepBrief() {
     toastTimer.current = setTimeout(() => setToast(null), 2600);
   }
 
-  function startAction() {
-    if (actionTimer.current) clearTimeout(actionTimer.current);
-    setCompletedAction(null);
-    return ++actionAttempt.current;
-  }
-
-  function acknowledgeAction(action: BriefAction, attempt: number) {
-    if (attempt !== actionAttempt.current) return;
-    setCompletedAction({ action, attempt });
-    actionTimer.current = setTimeout(() => setCompletedAction(null), 1400);
-  }
-
-  function actionIcon(action: BriefAction) {
-    const downloading = action === 'json' || action === 'markdown';
-    const done = completedAction?.action === action;
-    if (downloading) {
-      return <DownloadFeedbackIcon sequence={done ? completedAction.attempt : 0} className="h-3.5 w-3.5" />;
-    }
-    const Icon = done ? CheckCircle2 : Copy;
-    return (
-      <span className="relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center" aria-hidden="true">
-        <AnimatePresence initial={false}>
-          <motion.span key={done ? `copied-${completedAction.attempt}` : 'idle'} className="absolute inset-0 inline-flex"
-            initial={prefersReduced ? false : { scale: 0.72, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: prefersReduced ? 1 : 0.72, opacity: 0 }}
-            transition={{ duration: prefersReduced ? 0 : 0.18, ease: 'easeOut' }}>
-            <Icon className="h-3.5 w-3.5" />
-          </motion.span>
-        </AnimatePresence>
-      </span>
-    );
-  }
-
-  async function copyToClipboard(content: string, successMessage: string) {
+  async function copyToClipboard(content: string) {
     try {
       await navigator.clipboard.writeText(content);
-      showToastMessage(successMessage);
       return true;
     } catch {
       showToastMessage(ERROR_STATES[3], true);
@@ -170,20 +119,9 @@ export function StepBrief() {
     }
   }
 
-  async function copyQuestionFormat(format: 'email' | 'chat' | 'list') {
-    const attempt = ++copyAttempt.current;
-    if (copyFeedbackTimer.current) clearTimeout(copyFeedbackTimer.current);
-    setCopiedFormat(null);
-    const success = await copyToClipboard(questionsToText(openQuestions, format), SUCCESS_TOASTS[2]);
-    if (!success || attempt !== copyAttempt.current) return;
-    setCopiedFormat(format);
-    copyFeedbackTimer.current = setTimeout(() => setCopiedFormat(null), 1600);
-  }
-
-  async function handleCopyLink() {
-    const attempt = startAction();
-    const basePayload = {
-      v: 4 as const,
+  async function handleCopyLink(): Promise<boolean> {
+    const encoded = encodeShareState({
+      v: 3,
       projectType,
       text,
       answers: answers.filter((answer) => answer.origin !== 'ai'),
@@ -204,50 +142,25 @@ export function StepBrief() {
     }
 
     if (encoded.length > 6000) {
-      showToastMessage('This brief is too long for a chat link—use Download .json.', true);
-      return;
+      showToastMessage('This brief is too long for a chat link—use Download .md.', true);
+      return false;
     }
 
     const url = `${window.location.origin}/b#d=${encoded}`;
-    const msg = omittedDesign
-      ? 'The design is too large for a link. Download design.json.'
-      : 'Share link copied—this URL contains the request text.';
-    if (await copyToClipboard(url, msg)) acknowledgeAction('link', attempt);
+    const success = await copyToClipboard(url);
+    if (success) showToastMessage('Share link copied to clipboard.');
+    return success;
   }
 
-  function handleDownloadJson() {
-    const attempt = startAction();
-    const payload = JSON.stringify({
-      v: 3,
-      projectType,
-      text,
-      answers: answers.filter((answer) => answer.origin !== 'ai'),
-      aiAnswers: answers.filter((answer): answer is typeof answer & { origin: 'ai'; status: 'confirmed'; snapshot: NonNullable<typeof answer.snapshot>; choice: 'A' | 'B' | 'C' | 'custom' } => answer.origin === 'ai' && answer.status === 'confirmed' && answer.snapshot !== undefined && answer.choice !== 'suggested').map((answer) => ({ ...answer, origin: 'ai' as const })),
-      briefEdits: editedBriefValues,
-      changeRequests,
-      decisionLog,
-    }, null, 2);
-    const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `rhea-${projectType}-brief.json`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
-    acknowledgeAction('json', attempt);
-    showToastMessage('JSON download started.');
-  }
-
-  async function handleCopyBrief() {
-    if (!liveBrief) return;
-    const attempt = startAction();
-    if (await copyToClipboard(briefToMarkdown(liveBrief, { hasDraftEstimates }), SUCCESS_TOASTS[1])) acknowledgeAction('brief', attempt);
+  async function handleCopyBrief(): Promise<boolean> {
+    if (!liveBrief) return false;
+    const success = await copyToClipboard(briefToMarkdown(liveBrief, { hasDraftEstimates }));
+    if (success) showToastMessage('Brief copied as clean Markdown.');
+    return success;
   }
 
   function handleDownloadMarkdown() {
     if (!liveBrief) return;
-    const attempt = startAction();
     const md = briefToMarkdown(liveBrief, { hasDraftEstimates });
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -258,8 +171,7 @@ export function StepBrief() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    acknowledgeAction('markdown', attempt);
-    showToastMessage(SUCCESS_TOASTS[3]);
+    showToastMessage(`Downloading rhea-${liveBrief.projectType}-brief.md.`);
   }
 
   return (
@@ -269,16 +181,23 @@ export function StepBrief() {
       transition={{ duration: 0.35 }}
       className="mx-auto w-full max-w-6xl px-4 py-8"
     >
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 rounded-2xl bg-forestDeep text-cream px-4 py-3 text-xs font-medium shadow-xl border border-forest/30 flex items-center gap-2"
-        >
-          {toast.error ? <TriangleAlert className="w-4 h-4 text-gold shrink-0" aria-hidden="true" /> : <CheckCircle2 className="w-4 h-4 text-coral shrink-0" aria-hidden="true" />}
-          <span>{toast.message}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={toast.message}
+            role="status"
+            aria-live="polite"
+            initial={prefersReduced ? false : { opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-2xl border border-forest/30 bg-forestDeep px-4 py-3 text-xs font-medium text-cream shadow-xl"
+          >
+            {toast.error ? <TriangleAlert className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4 shrink-0 text-coral" aria-hidden="true" />}
+            <span>{toast.message}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="background-media-scope mb-6 rounded-2xl p-4">
         <BackgroundMedia />
@@ -315,75 +234,11 @@ export function StepBrief() {
         </div>
       </div>
 
-      {/* Action Toolbar */}
-      <div className="paper-card rounded-2xl border border-forest/15 p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-mono text-forestDeep/70 mr-1">Copy open questions:</span>
-          {([
-            { format: 'email', label: 'Email', Icon: Mail },
-            { format: 'chat', label: 'Chat', Icon: MessageSquare },
-            { format: 'list', label: 'List', Icon: ListOrdered },
-          ] as const).map(({ format, label, Icon }) => {
-            const copied = copiedFormat === format;
-            return (
-              <button
-                key={format}
-                type="button"
-                aria-label={label}
-                data-interactive-motion-surface=""
-                onClick={() => void copyQuestionFormat(format)}
-                className={`inline-flex min-w-[96px] items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${copied ? 'border-forest bg-forest text-cream' : 'border-forest/20 bg-cream text-forestDeep hover:border-forest hover:bg-creamSoft'}`}
-              >
-                {copied ? (
-                  <motion.span initial={prefersReduced ? false : { scale: 0.75 }} animate={{ scale: 1 }} transition={{ duration: 0.18 }}>
-                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  </motion.span>
-                ) : <Icon className="w-3.5 h-3.5" aria-hidden="true" />}
-                <span>{copied ? 'Copied!' : label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void handleCopyLink()}
-            data-interactive-motion-surface=""
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
-          >
-            {actionIcon('link')}
-            <span>Copy link</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadJson}
-            data-interactive-motion-surface=""
-            className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
-          >
-            {actionIcon('json')}
-            <span>Download .json</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleCopyBrief()}
-            data-interactive-motion-surface=""
-            className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-forestDeep cursor-pointer"
-          >
-            {actionIcon('brief')}
-            <span>Copy brief</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadMarkdown}
-            data-interactive-motion-surface=""
-            className="inline-flex items-center gap-1.5 rounded-xl bg-coral px-4 py-2 text-xs font-medium text-white hover:bg-coral/90 cursor-pointer"
-          >
-            {actionIcon('markdown')}
-            <span>Download .md</span>
-          </button>
-        </div>
-      </div>
+      <BriefActionBar
+        onCopyLink={handleCopyLink}
+        onCopyBrief={handleCopyBrief}
+        onDownloadMarkdown={handleDownloadMarkdown}
+      />
 
       {/* Main Layout: Editable Brief Sections + Deliverables Checklist */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -446,6 +301,9 @@ export function StepBrief() {
                   id={`brief-${section.topicId}`}
                   rows={2}
                   value={rawTextValue}
+                  spellCheck={false}
+                  data-gramm="false"
+                  data-enable-grammarly="false"
                   readOnly={section.origin === 'ai'}
                   onChange={(e) => setEditedBriefValue(section.topicId, e.target.value)}
                   className={`mt-2 w-full rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed focus:outline-none focus:ring-2 ${

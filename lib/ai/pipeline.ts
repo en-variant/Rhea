@@ -1,4 +1,4 @@
-import { AiClientError, aiConfigured, chatJson } from './client';
+import { AiClientError, aiConfigured, aiModel, chatJson } from './client';
 import { reviewQuestions } from './critic';
 import { QUESTION_SYSTEM_PROMPT, questionUserPrompt, retryUserPrompt } from './prompts';
 import { type AiQuestion } from './schemas';
@@ -39,7 +39,7 @@ export async function generateAiQuestions(input: {
   existingTopics: Array<{ id: string; topic: string; question: string }>;
 }): Promise<AiPipelineResult> {
   const startedAt = Date.now();
-  const model = process.env.AI_MODEL?.trim() || null;
+  const model = aiModel();
   const debug: AiPipelineResult['debug'] = { raw: [], validation: [], critic: [] };
   const empty = (
     status: AiFeatureStatus,
@@ -53,8 +53,8 @@ export async function generateAiQuestions(input: {
     meta: { model, ms: Date.now() - startedAt, critic: 'skipped' },
     debug,
   });
-  if (!aiConfigured()) return empty('disabled', 'disabled');
-  if (!supportedLanguage(input.request)) return empty('unsupported_language', 'unsupported_language');
+  if (!supportedLanguage(input.request)) return empty('unsupported_language');
+  if (!aiConfigured()) return empty('disabled');
 
   const user = questionUserPrompt(input);
   let questions: AiQuestion[] = [];
@@ -120,9 +120,7 @@ export async function generateAiQuestions(input: {
             ? `provider_http_${error.statusCode}`
             : 'provider_http_500';
       const reason = error instanceof AiClientError ? error.code : 'provider_error';
-      return empty('failed', stageReason, [
-        { index: -1, stage: 'generate', reason },
-      ]);
+      return { ...empty('failed'), dropped: [{ index: -1, stage: 'generate', reason: error instanceof Error ? `${reason}: ${error.message}` : reason }] };
     }
   }
 
@@ -133,6 +131,19 @@ export async function generateAiQuestions(input: {
       dropped.length ? dropped : [{ index: -1, stage: 'validate', reason: 'fewer_than_three_valid_questions' }],
     );
   }
+5 conflicting files
+route.ts
+app/api/ai/questions/route.ts
+AppHeader.tsx
+components/AppHeader.tsx
+StepBrief.tsx
+components/steps/StepBrief.tsx
+StepReview.tsx
+components/steps/StepReview.tsx
+pipeline.ts
+lib/ai/pipeline.ts
+components/steps/StepReview.tsx
+
   let critic: 'passed' | 'skipped' = 'skipped';
   try {
     const verdicts = await reviewQuestions(input.request, input.existingTopics, questions);

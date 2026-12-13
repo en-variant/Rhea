@@ -53,15 +53,37 @@
 }
 
 .hfc__ink [data-review-quote] {
-  background: rgb(247 241 227 / 16%);
-  border: 1px solid rgb(247 241 227 / 28%);
+  background: rgb(247 241 227 / 100%);
   color: var(--hfc-ink, #f6f1e4);
 }
 
+.hfc__ink [data-review-quote='confirmed'] {
+  border-color: rgb(31 77 58 / 30%);
+}
+
+.hfc__ink [data-review-quote='unclear'] {
+  border-color: rgb(217 164 65 / 50%);
+}
+
+.hfc__ink [data-review-quote='missing'] {
+  border-color: rgb(255 111 89 / 40%);
+}
+
 .hfc__ink [data-status-badge] {
-  background: rgb(247 241 227 / 18%);
-  border-color: rgb(247 241 227 / 42%);
+  background: rgb(255 255 255 / 70%);
+  border-color: rgb(234 179 8 / 50%);
   color: var(--hfc-ink, #f6f1e4);
+}
+
+.hfc__ink [data-status-flag='confirmed'] {
+  background: rgb(31 77 58 / 12%);
+  border-color: rgb(31 77 58 / 70%);
+  color: #14352a;
+}
+
+.hfc[data-state='open'] .hfc__ink [data-status-flag='confirmed'] {
+  background: rgb(31 77 58 / 18%);
+  border-color: rgb(31 77 58 / 100%);
 }
 
 .hfc[data-side='left'] .hfc__fill {

@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, CheckCircle2, CircleDashed, FileText, LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react';
-import Link from 'next/link';
+import { FileText } from 'lucide-react';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { CountUp } from '@/components/anim/CountUp';
 import { CursorTooltip } from '@/components/anim/CursorTooltip';
@@ -12,6 +11,8 @@ import { SplitText } from '@/components/anim/SplitText';
 import HoverFillCard from '@/components/HoverFillCard';
 import { StatusFlag } from '@/components/StatusFlag';
 import { StatusBadge } from '@/components/StatusBadge';
+import { AiQuestionsPanel } from '@/components/steps/AiQuestionsPanel';
+import { ReviewHeaderActions } from '@/components/steps/ReviewHeaderActions';
 import { STEP_INTROS, pickCopy } from '@/lib/copy';
 import type { Item, Label } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
@@ -58,10 +59,34 @@ function buildHighlightedSegments(originalText: string, items: Item[]): TextSegm
 }
 
 const GROUP_ORDER: { label: Label; heading: string }[] = [
-  { label: 'confirmed', heading: 'Confirmed from your words' },
+  { label: 'confirmed', heading: 'Confirmed by your words' },
   { label: 'unclear', heading: 'Unclear wording flagged' },
   { label: 'missing', heading: 'Missing (not mentioned)' },
 ];
+
+const CARD_HOVER_STYLES: Record<
+  Label,
+  { fill: string; hover: string; active: string; quoteActive: string }
+> = {
+  confirmed: {
+    fill: 'rgba(31,77,58,0.12)',
+    hover: 'hover:bg-[#1F4D3A]/12 hover:border-[#1F4D3A]/65',
+    active: 'bg-[#1F4D3A]/12 border-[#1F4D3A]/65',
+    quoteActive: 'border-[#1F4D3A]/30 bg-[#F7F1E3]',
+  },
+  unclear: {
+    fill: 'rgba(254,240,138,0.75)',
+    hover: 'hover:bg-[#FEF08A]/75 hover:border-[#D9A441]',
+    active: 'bg-[#FEF08A]/75 border-[#D9A441]',
+    quoteActive: 'border-[#D9A441]/50 bg-[#F7F1E3]',
+  },
+  missing: {
+    fill: 'rgba(255,111,89,0.15)',
+    hover: 'hover:bg-[#FF6F59]/15 hover:border-[#FF6F59]',
+    active: 'bg-[#FF6F59]/15 border-[#FF6F59]',
+    quoteActive: 'border-[#FF6F59]/40 bg-[#F7F1E3]',
+  },
+};
 
 export function StepReview() {
   const prefersReduced = useReducedMotion();
@@ -108,7 +133,7 @@ export function StepReview() {
     if (!analysis) return;
     if (!aiEnabled || !startAiQuestions(currentAiHash, true)) return;
     void fetchAiQuestions(analysis, currentAiHash).then((result) => {
-      completeAiQuestions(currentAiHash, result.status, result.questions);
+      completeAiQuestions(currentAiHash, result.status, result.questions, result.source, result.message);
     });
   }
 
@@ -132,63 +157,28 @@ export function StepReview() {
             <p className="text-sm text-forestDeep/80 mt-1">{pickCopy(STEP_INTROS.review, 0)}</p>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setCurrentStep(1)}
-              data-interactive-motion-surface=""
-              className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft active:bg-forest/10 transition-colors! duration-150! motion-reduce:transition-none! cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Edit request</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCurrentStep(openCount > 0 ? 3 : 4)}
-              data-interactive-motion-surface=""
-              className="inline-flex items-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-coral/90 active:bg-coral/80 transition-colors! duration-150! motion-reduce:transition-none! focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest cursor-pointer"
-            >
-              <span>
-                {openCount > 0 ? 'Ask me the right questions' : 'Build confirmed brief'}
-              </span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
+          <ReviewHeaderActions
+            continueLabel={openCount > 0 ? 'Ask me the right questions' : 'Build confirmed brief'}
+            onEditRequest={() => setCurrentStep(1)}
+            onAskQuestions={() => setCurrentStep(openCount > 0 ? 3 : 4)}
+          />
         </div>
       </div>
 
       {(aiConsent === 'unset' || (aiConsent === 'accepted' && aiEnabled && aiStateIsCurrent)) && (
-        <section aria-label="Extra AI questions" className="mb-6 rounded-2xl border border-forest/20 bg-creamSoft/90 p-4 sm:p-5">
-          {aiConsent === 'unset' ? (
-            <>
-              <div className="flex items-start gap-3">
-                <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-forest" aria-hidden="true" />
-                <p className="text-sm leading-relaxed text-forestDeep">Get a few extra questions about your business? Your request, with emails and phone numbers hidden, is sent to an AI service.</p>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2 pl-8">
-                <button type="button" onClick={() => setAiConsent('accepted')} className="rounded-xl bg-forest px-4 py-2 text-sm font-medium text-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Yes, ask the AI</button>
-                <button type="button" onClick={() => setAiConsent('declined')} className="rounded-xl border border-forest/25 bg-cream px-4 py-2 text-sm font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">No thanks</button>
-              </div>
-              <Link href="/privacy" className="mt-3 inline-block pl-8 text-xs text-forestDeep underline underline-offset-2">Read the AI privacy notice</Link>
-            </>
-          ) : aiQuestions.status === 'idle' ? (
-            <p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CircleDashed className="h-4 w-4" aria-hidden="true" />AI questions status: Not requested</p>
-          ) : aiQuestions.status === 'loading' ? (
-            <p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />Preparing extra questions…</p>
-          ) : aiQuestions.status === 'ready' && aiQuestions.questions.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CheckCircle2 className="h-4 w-4 text-forest" aria-hidden="true" />{aiQuestions.questions.length} extra question{aiQuestions.questions.length === 1 ? '' : 's'} ready</p>
-              {aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</button>}
-            </div>
-          ) : aiQuestions.status === 'ready' ? (
-            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CircleDashed className="h-4 w-4" aria-hidden="true" />AI questions status: No questions available</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</button>}</div>
-          ) : aiQuestions.status === 'failed' ? (
-            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><TriangleAlert className="h-4 w-4 text-coral" aria-hidden="true" />No extra questions this time.</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Try again</button>}</div>
-          ) : aiQuestions.status === 'disabled' ? (
-            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="inline-flex items-center gap-2 text-sm text-forestDeep"><CircleDashed className="h-4 w-4" aria-hidden="true" />AI questions are unavailable right now</p>{aiRegeneratedHash !== currentAiHash && !decisionSessionStarted && <button type="button" onClick={regenerateAiQuestions} className="rounded-lg border border-forest/25 px-3 py-1.5 text-xs font-medium text-forestDeep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest">Regenerate once</button>}</div>
-          ) : null}
-        </section>
+        <AiQuestionsPanel
+          consent={aiConsent === 'unset' ? 'unset' : 'accepted'}
+          status={aiQuestions.status}
+          questions={aiQuestions.questions}
+          source={aiQuestions.source ?? null}
+          message={aiQuestions.message ?? null}
+          canRegenerate={aiRegeneratedHash !== currentAiHash && (
+            !decisionSessionStarted || aiQuestions.status === 'failed' || aiQuestions.status === 'disabled'
+          )}
+          onAccept={() => setAiConsent('accepted')}
+          onDecline={() => setAiConsent('declined')}
+          onRegenerate={regenerateAiQuestions}
+        />
       )}
 
       {/* Count-up Summary Strip */}
@@ -285,13 +275,6 @@ export function StepReview() {
             const groupItems = analysis.items.filter((i) => i.label === label);
             if (groupItems.length === 0) return null;
 
-            const fillColor =
-              label === 'confirmed'
-                ? '#1f4d3a'
-                : label === 'unclear'
-                  ? '#7d5612'
-                  : '#9f3b2a';
-
             return (
               <div key={label} className="space-y-3">
                 <h2 className="font-display text-lg font-semibold text-forestDeep flex items-center gap-2">
@@ -304,6 +287,7 @@ export function StepReview() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {groupItems.map((item, idx) => {
                     const isHovered = hoveredItemId === item.id;
+                    const hoverStyles = CARD_HOVER_STYLES[item.label];
                     const activateCard = () => {
                       setHoveredItemId(item.id);
                       if (label === 'confirmed' && item.quote) {
@@ -339,17 +323,17 @@ export function StepReview() {
                         onMouseLeave={() => setHoveredItemId(null)}
                         onFocus={() => setHoveredItemId(item.id)}
                         onBlur={() => setHoveredItemId(null)}
-                        fill={fillColor}
-                        ink="#fdf8ec"
+                        fill={hoverStyles.fill}
+                        ink="#14352A"
                         padding="16px"
-                        className={`rounded-2xl border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-forest ${
+                        className={`group rounded-2xl border text-[#14352A] transition-colors duration-200 motion-reduce:transition-none cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest hover:text-[#14352A] ${hoverStyles.hover} ${
                           isHovered
-                            ? 'bg-cream border-forest shadow-md'
-                            : 'bg-cream/85 border-forest/15'
+                            ? `${hoverStyles.active} text-[#14352A] shadow-md`
+                            : 'bg-[#F7F1E3]/70 border-[#14352A]/12 text-[#14352A]'
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-2 mb-2">
-                          <h3 className="font-display text-base font-semibold text-forestDeep leading-snug">
+                        <div className="mb-2 flex items-start justify-between gap-3">
+                          <h3 className="min-w-0 flex-1 font-display text-base font-semibold leading-snug text-[#14352A]">
                             {item.topic}
                           </h3>
                           {item.label === 'confirmed' ? (
@@ -363,8 +347,14 @@ export function StepReview() {
 
                         {item.quote ? (
                           <div
-                            data-review-quote=""
-                            className="rounded-xl bg-creamSoft px-2.5 py-1.5 mb-2 font-mono text-xs text-forestDeep"
+                            data-review-quote={item.label}
+                            className={`mb-2 rounded-xl border px-2.5 py-1.5 font-mono text-xs text-[#14352A] transition-colors duration-200 ${
+                              item.label === 'confirmed'
+                                ? 'bg-[#EFE6D0]/75 border-transparent group-hover:bg-[#F7F1E3] group-hover:border-[#1F4D3A]/30'
+                                : item.label === 'unclear'
+                                  ? 'bg-[#EFE6D0]/75 border-transparent group-hover:bg-[#F7F1E3] group-hover:border-[#D9A441]/50'
+                                  : 'bg-[#EFE6D0]/75 border-transparent group-hover:bg-[#F7F1E3] group-hover:border-[#FF6F59]/40'
+                            } ${isHovered ? hoverStyles.quoteActive : ''}`}
                           >
                             &ldquo;{item.quote.text}&rdquo;
                           </div>

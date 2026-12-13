@@ -80,48 +80,52 @@ function renderBrief() {
 }
 
 describe('Brief feedback', () => {
-  it('acknowledges successful copying without changing the Copy brief label', async () => {
+  it('shows only the three retained action buttons in a uniform toolbar', () => {
+    renderBrief();
+
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy brief' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download .md' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Email' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'List' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy questions' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Download .json' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Copy open questions:/)).not.toBeInTheDocument();
+
+    for (const name of ['Copy link', 'Copy brief', 'Download .md']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toHaveClass('h-10', 'shrink-0', 'whitespace-nowrap', 'rounded-xl');
+      expect(button).toHaveClass('focus-visible:ring-2');
+    }
+  });
+
+  it('copies the formatted brief with an animated check state', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     renderBrief();
     const button = screen.getByRole('button', { name: 'Copy brief' });
     fireEvent.click(button);
-    await waitFor(() => expect(button.querySelector('.lucide-circle-check')).toBeInTheDocument());
+    await waitFor(() => expect(button.querySelector('.lucide-check')).toBeInTheDocument());
+    expect(button).toHaveAccessibleName('Brief copied');
     expect(writeText).toHaveBeenCalledOnce();
-    expect(await screen.findByText(/Brief copied as clean Markdown/)).toBeInTheDocument();
-  });
+    expect(writeText.mock.calls[0][0]).toContain('# Project Brief');
+    expect(await screen.findByText('Brief copied as clean Markdown.')).toBeInTheDocument();
+  }, 15_000);
 
-  it('starts a real JSON download and keeps the toolbar label stable', async () => {
-    const create = vi.fn().mockReturnValue('blob:brief');
-    const revoke = vi.fn();
-    vi.stubGlobal('URL', class extends URL { static createObjectURL = create; static revokeObjectURL = revoke; });
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    renderBrief();
-    const button = screen.getByRole('button', { name: 'Download .json' });
-    fireEvent.click(button);
-    expect(create).toHaveBeenCalledWith(expect.any(Blob));
-    expect(click).toHaveBeenCalledOnce();
-    expect(revoke).toHaveBeenCalledWith('blob:brief');
-    expect(button).toHaveAccessibleName('Download .json');
-    const arrow = button.querySelector('.rhea-download-arrow');
-    expect(arrow).toBeInTheDocument();
-    fireEvent.click(button);
-    expect(button.querySelector('.rhea-download-arrow')).not.toBe(arrow);
-    expect(click).toHaveBeenCalledTimes(2);
-    expect(await screen.findByText('JSON download started.')).toBeInTheDocument();
-  });
-
-  it('shows the Copy link check only after the clipboard resolves', async () => {
+  it('shows the Copy link stamp only after the clipboard resolves', async () => {
     let finish!: () => void;
     const writeText = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     renderBrief();
     const button = screen.getByRole('button', { name: 'Copy link' });
     fireEvent.click(button);
-    expect(button.querySelector('.lucide-circle-check')).not.toBeInTheDocument();
+    expect(button.querySelector('.lucide-check')).not.toBeInTheDocument();
     finish();
-    await waitFor(() => expect(button.querySelector('.lucide-circle-check')).toBeInTheDocument());
-    expect(button).toHaveAccessibleName('Copy link');
+    await waitFor(() => expect(button.querySelector('.lucide-check')).toBeInTheDocument());
+    expect(button).toHaveAccessibleName('Link copied!');
+    expect(await screen.findByText('Ready to paste')).toBeInTheDocument();
+    expect(await screen.findByText('Share link copied to clipboard.')).toBeInTheDocument();
   });
 
   it('shows a warning rather than a success check when copying fails', async () => {
@@ -131,7 +135,22 @@ describe('Brief feedback', () => {
     fireEvent.click(button);
     const message = await screen.findByText(/Clipboard permission was blocked/);
     expect(message.parentElement?.querySelector('.lucide-triangle-alert')).toBeInTheDocument();
-    expect(message.parentElement?.querySelector('.lucide-circle-check')).not.toBeInTheDocument();
-    expect(button.querySelector('.lucide-copy')).toBeInTheDocument();
+    expect(message.parentElement?.querySelector('.lucide-check')).not.toBeInTheDocument();
+    expect(button.querySelector('.lucide-link-2')).toBeInTheDocument();
+  });
+
+  it('starts a real Markdown download with the same save feedback', async () => {
+    const create = vi.fn().mockReturnValue('blob:markdown');
+    const revoke = vi.fn();
+    vi.stubGlobal('URL', class extends URL { static createObjectURL = create; static revokeObjectURL = revoke; });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    renderBrief();
+    const button = screen.getByRole('button', { name: 'Download .md' });
+    fireEvent.click(button);
+    expect(create).toHaveBeenCalledWith(expect.any(Blob));
+    expect(click).toHaveBeenCalledOnce();
+    expect(revoke).toHaveBeenCalledWith('blob:markdown');
+    expect(button).toHaveAccessibleName('Saved!');
+    expect(await screen.findByText(/Downloading rhea-website-brief\.md/)).toBeInTheDocument();
   });
 });
