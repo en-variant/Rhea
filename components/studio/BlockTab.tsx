@@ -797,7 +797,7 @@ export function BlockTab({
             label="Delete"
             variant="danger"
             className="min-h-10 px-2 py-1.5 text-xs"
-            actionDelayMs={280}
+            actionDelayMs={0}
             onClick={onDelete}
           />
         </div>

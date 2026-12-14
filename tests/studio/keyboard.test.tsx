@@ -79,7 +79,7 @@ describe('Studio keyboard-only workflow', () => {
 
     // 4. Delete with Delete key
     fireEvent.keyDown(textWrap, { key: 'Delete' });
-    expect(live.textContent).toBe('Text section removed. Use Undo to bring it back.');
+    await waitFor(() => expect(live.textContent).toBe('Text section removed. Use Undo to bring it back.'));
     expect(
       useDesignStore
         .getState()

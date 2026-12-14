@@ -84,9 +84,9 @@ export function AddSectionButton({
           </svg>
         </motion.span>
 
-        <span className="whitespace-nowrap">{visibleLabel}</span>
+        <span className="min-w-0 overflow-hidden whitespace-nowrap">{visibleLabel}</span>
 
-        <span className="relative h-5 w-5 shrink-0" aria-hidden="true">
+        <span className="relative h-5 w-5 shrink-0 overflow-hidden" aria-hidden="true">
           <motion.span
             initial={false}
             animate={{

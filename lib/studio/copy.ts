@@ -13,7 +13,7 @@ export const STEP_PRIMARY_LABELS: Record<StudioStep, string> = {
   0: 'Looks good, start',
   1: 'Next: choose pages and sections',
   2: 'Next: check and save',
-  3: 'Save & Stamp Design',
+  3: 'Save my design',
 };
 
 export const COACH_DEFAULTS: Record<StudioStep, string> = {

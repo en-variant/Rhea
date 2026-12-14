@@ -63,9 +63,20 @@ describe('Spec 4 A: Design gate, skip, and knowledge level', () => {
     const radios = screen.getAllByRole('radio');
     expect(radios).toHaveLength(3);
     expect(radios[0].getAttribute('aria-checked')).toBe('true');
+    expect(radios[0].className).toContain('bg-[#1A3C2B]');
+    expect(radios[0].querySelector('svg')).not.toBeNull();
 
     fireEvent.keyDown(radios[0], { key: 'ArrowDown' });
     expect(radios[1].getAttribute('aria-checked')).toBe('true');
+    expect(radios[0].className).toContain('hover:border-[#1A3C2B]/50');
+    expect(radios[0].className).toContain('focus-visible:ring-2');
+    expect(radios[0].querySelector('svg')).toBeNull();
+    expect(radios[1].className).toContain('border-[#1A3C2B]');
+    expect(radios[1].className).toContain('bg-[#1A3C2B]');
+    expect(radios[1].querySelector('svg')).not.toBeNull();
+    expect(
+      screen.getByText('A short tour of the main parts.').className,
+    ).toContain('text-[#DCE5DF]');
 
     fireEvent.click(screen.getByRole('button', { name: 'Start designing' }));
     expect(
@@ -129,11 +140,33 @@ describe('Spec 4 A: Design gate, skip, and knowledge level', () => {
   });
 
   it('Decide later navigates to Brief without setting designSkipped', () => {
+    vi.useFakeTimers();
     render(<DesignGate />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Decide later from the brief page' }),
-    );
+    const decideLater = screen.getByRole('button', {
+      name: 'Decide later from the brief page',
+    });
+
+    fireEvent.click(decideLater);
+    expect(decideLater.getAttribute('aria-busy')).toBe('true');
+    expect(
+      decideLater.querySelector('.decide-later-link__highlight'),
+    ).not.toBeNull();
+    expect(
+      decideLater.querySelector(
+        '.decide-later-link__character--animating',
+      ),
+    ).not.toBeNull();
     expect(useRheaStore.getState().designSkipped).toBe(false);
+    expect(pushMock).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(419);
+    });
+    expect(pushMock).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(pushMock).toHaveBeenCalledWith('/workspace');
   });
 

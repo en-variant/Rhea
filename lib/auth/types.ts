@@ -35,6 +35,16 @@ export interface FreelancerProfile {
   published?: boolean;
 }
 
+export const EMPTY_FREELANCER_PROFILE: FreelancerProfile = {
+  headline: '',
+  bio: '',
+  skills: [],
+  experienceYears: 0,
+  availability: 'available',
+  portfolioUrl: '',
+  published: false,
+};
+
 export interface AuthUser {
   id: string;
   email: string;
