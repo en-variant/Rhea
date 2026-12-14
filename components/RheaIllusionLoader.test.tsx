@@ -50,4 +50,18 @@ describe('RheaIllusionLoader', () => {
 
     await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1));
   });
+
+  it('renders inline without locking page scrolling', () => {
+    render(
+      <RheaIllusionLoader
+        variant="inline"
+        compact
+        label="Preparing an export"
+      />,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('Preparing an export');
+    expect(document.body.style.overflow).toBe('');
+    expect(screen.queryByRole('button', { name: 'Skip intro' })).toBeNull();
+  });
 });

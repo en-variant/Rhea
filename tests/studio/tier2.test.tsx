@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockRenderer } from '@/components/studio/blocks/BlockRenderer';
 import type { BlockRenderContext } from '@/components/studio/blocks/types';
 import { ExportMenu } from '@/components/studio/ExportMenu';
+import { LoadingProvider } from '@/components/LoadingProvider';
 import { createDefaultBlock } from '@/lib/studio/blocks';
 import { tokensToCssVars } from '@/lib/studio/cssVars';
 import { generateDesignJson, generateTokensCss } from '@/lib/studio/export';
@@ -97,7 +98,9 @@ describe('Tier 2 Studio blocks and exports', () => {
 
     render(
       <div>
-        <ExportMenu doc={doc} answers={[]} onAnnounce={() => {}} />
+        <LoadingProvider>
+          <ExportMenu doc={doc} answers={[]} onAnnounce={() => {}} />
+        </LoadingProvider>
       </div>,
     );
 

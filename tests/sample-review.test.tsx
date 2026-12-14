@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import '@testing-library/jest-dom/vitest';
 import { StepPaste } from '@/components/steps/StepPaste';
 import { StepReview } from '@/components/steps/StepReview';
+import { LoadingProvider } from '@/components/LoadingProvider';
 import { InteractiveEffects } from '@/components/InteractiveEffects';
 import { useRheaStore } from '@/lib/store';
 
@@ -125,7 +126,11 @@ describe('stationary review actions', () => {
     useRheaStore.getState().setText('Build a modern website quickly. It should have a menu and a contact form.');
     useRheaStore.getState().runAnalysis();
     const analysis = useRheaStore.getState().analysis!;
-    const { container } = render(<StepReview />);
+    const { container } = render(
+      <LoadingProvider>
+        <StepReview />
+      </LoadingProvider>,
+    );
     const cards = [...container.querySelectorAll<HTMLElement>('.hfc')];
 
     expect(screen.getByRole('heading', { name: /Confirmed by your words/ })).toBeInTheDocument();
@@ -196,7 +201,12 @@ describe('stationary review actions', () => {
   it('skips delegated pointer and press effects while retaining navigation', async () => {
     useRheaStore.getState().setText('Build a website.');
     useRheaStore.getState().runAnalysis();
-    render(<><InteractiveEffects /><StepReview /></>);
+    render(
+      <LoadingProvider>
+        <InteractiveEffects />
+        <StepReview />
+      </LoadingProvider>,
+    );
     const edit = screen.getByRole('button', { name: 'Edit request' });
     const decide = screen.getByRole('button', { name: 'Ask me the right questions' });
 

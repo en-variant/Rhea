@@ -135,6 +135,11 @@ html.intro-exiting .intro-content {
   animation: signout-backdrop-in 180ms ease-out;
 }
 
+.freelancer-signout-dialog::backdrop {
+  background: rgb(21 48 34 / 40%);
+  backdrop-filter: blur(2px);
+}
+
 .signout-dialog[open] .signout-dialog__panel {
   animation: signout-dialog-in 180ms ease-out;
 }

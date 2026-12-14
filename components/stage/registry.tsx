@@ -4,10 +4,16 @@ import dynamic from 'next/dynamic';
 import type { ComponentType } from 'react';
 import type { PreviewComponent } from '@/lib/schemas';
 import type { PreviewProps } from './examples/types';
-import { LoadingMessage } from '@/components/anim/LoadingMessage';
+import { RheaIllusionLoader } from '@/components/RheaIllusionLoader';
 
 function ExampleLoading() {
-  return <LoadingMessage />;
+  return (
+    <RheaIllusionLoader
+      variant="inline"
+      label="Loading site example…"
+      className="min-h-[18rem] p-6"
+    />
+  );
 }
 
 const NavPreview = dynamic<PreviewProps>(() => import('./examples/Nav').then((module) => module.Nav), { loading: ExampleLoading });

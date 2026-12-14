@@ -14,6 +14,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { AiQuestionsPanel } from '@/components/steps/AiQuestionsPanel';
 import { ReviewHeaderActions } from '@/components/steps/ReviewHeaderActions';
 import { STEP_INTROS, pickCopy } from '@/lib/copy';
+import { useLoading } from '@/components/LoadingProvider';
 import type { Item, Label } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
 import { aiRequestHash } from '@/lib/ai/requestHash';
@@ -90,6 +91,7 @@ const CARD_HOVER_STYLES: Record<
 
 export function StepReview() {
   const prefersReduced = useReducedMotion();
+  const { withLoader } = useLoading();
   const analysis = useRheaStore((s) => s.analysis);
   const hoveredItemId = useRheaStore((s) => s.hoveredItemId);
   const setHoveredItemId = useRheaStore((s) => s.setHoveredItemId);
@@ -133,7 +135,16 @@ export function StepReview() {
   function regenerateAiQuestions() {
     if (!analysis) return;
     if (!aiEnabled || !startAiQuestions(currentAiHash, true)) return;
-    void fetchAiQuestions(analysis, currentAiHash).then((result) => {
+    void withLoader(
+      () => fetchAiQuestions(analysis, currentAiHash),
+      [
+        'Redacting private details',
+        'Reviewing unanswered gaps',
+        'Drafting tailored questions',
+      ],
+      500,
+      'inline',
+    ).then((result) => {
       completeAiQuestions(currentAiHash, result.status, result.questions, result.source, result.message);
     });
   }

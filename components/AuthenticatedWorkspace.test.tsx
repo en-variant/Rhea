@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { useRheaStore } from '@/lib/store';
+import { LoadingProvider } from '@/components/LoadingProvider';
 import AuthenticatedWorkspace from './AuthenticatedWorkspace';
 
 vi.mock('@/components/AppHeader', () => ({ AppHeader: () => null }));
@@ -71,7 +72,11 @@ describe('authenticated AI questions consent flow', () => {
       throw new Error(`Unexpected fetch: ${url}`);
     });
     vi.stubGlobal('fetch', fetchMock);
-    render(<AuthenticatedWorkspace user={user} onLogout={vi.fn().mockResolvedValue(undefined)} />);
+    render(
+      <LoadingProvider>
+        <AuthenticatedWorkspace user={user} onLogout={vi.fn().mockResolvedValue(undefined)} />
+      </LoadingProvider>,
+    );
 
     expect(fetchMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Use AI to generate extra questions' }));
@@ -97,7 +102,11 @@ describe('authenticated AI questions consent flow', () => {
     prepareReview();
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    render(<AuthenticatedWorkspace user={user} onLogout={vi.fn().mockResolvedValue(undefined)} />);
+    render(
+      <LoadingProvider>
+        <AuthenticatedWorkspace user={user} onLogout={vi.fn().mockResolvedValue(undefined)} />
+      </LoadingProvider>,
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'No thanks' }));
 

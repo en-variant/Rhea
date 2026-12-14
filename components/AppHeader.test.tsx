@@ -98,6 +98,28 @@ describe('AppHeader sign-out confirmation', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
+  it('renders each guest menu action once in the requested order', () => {
+    renderHeader(vi.fn().mockResolvedValue(undefined), {
+      user: { id: 'guest-1', name: 'Guest', email: '', role: 'client', guest: true },
+    });
+
+    const menu = openMenu();
+    const labels = within(menu)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
+
+    expect(menu).toHaveClass('bg-cream');
+    expect(labels).toEqual([
+      'Guest account',
+      'Find freelancers',
+      'Inbox & chat',
+      'Sign in',
+      'Create account',
+      'Preferences',
+      'Exit guest',
+    ]);
+  });
+
   it('confirms guest exit before invoking the logout handler', async () => {
     const onLogout = vi.fn().mockResolvedValue(undefined);
     renderHeader(onLogout, {
