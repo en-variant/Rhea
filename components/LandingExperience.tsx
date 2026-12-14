@@ -324,7 +324,7 @@ export function LandingExperience({
         onChooseRole={chooseRole}
         onOpenSignIn={openSignIn}
         modalOpen={false}
-        onDemo={onDemo ?? (() => undefined)}
+        onDemo={onDemo}
         entering={entering}
         demoLoading={demoLoading}
         demoError={demoError}

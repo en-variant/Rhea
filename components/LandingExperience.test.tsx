@@ -252,7 +252,7 @@ describe('LandingExperience', () => {
     expect(clientCard.style.getPropertyValue('--reveal-opacity')).toBe(revealOpacity);
     expect(clientCard.style.getPropertyValue('--card-pointer-events')).toBe(pointerEvents);
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Try the demo' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Try the demo' })).not.toBeInTheDocument();
   });
 
   it('opens and closes the auth modal repeatedly without changing page scroll styles', async () => {
@@ -382,7 +382,7 @@ describe('LandingExperience', () => {
     expect(routerPushMock).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toHaveClass('max-w-5xl');
     expect(screen.getByRole('heading', { name: 'Freelancer sign in' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Continue as guest/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Continue as guest/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close freelancer sign in' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(document.activeElement).toBe(freelancer);

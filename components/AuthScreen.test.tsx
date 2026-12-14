@@ -13,7 +13,6 @@ vi.mock('@/lib/rhea-motion', () => ({
   },
 }));
 import {
-  continueAsGuest,
   loginWithCredentials,
   registerAccount,
 } from '@/lib/auth-client';
@@ -33,7 +32,6 @@ vi.mock('@/lib/auth-client', () => ({
   },
   loginWithCredentials: vi.fn(),
   registerAccount: vi.fn(),
-  continueAsGuest: vi.fn(),
 }));
 
 const user = { id: 'user-1', email: 'example@example.test', name: 'Example', role: 'client' as const };
@@ -78,12 +76,12 @@ afterEach(() => {
 });
 
 describe('AuthScreen workspace availability', () => {
-  it('offers client-only sign-in, registration, and guest access', async () => {
+  it('offers client-only sign-in and registration without guest access', async () => {
     render(<AuthScreen onSuccess={() => undefined} />);
 
     expect(screen.queryByText(/Accounts are unavailable right now/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Freelancer/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Continue as guest/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Continue as guest/ })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Email address')).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password');
     fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
@@ -93,21 +91,10 @@ describe('AuthScreen workspace availability', () => {
     expect(await screen.findByRole('button', { name: 'Create account' })).toBeInTheDocument();
   });
 
-  it('starts a freelancer guest session when the freelancer role is selected', async () => {
-    const freelancer = { ...user, role: 'freelancer' as const, guest: true };
-    vi.mocked(continueAsGuest).mockResolvedValue(freelancer);
-    const onSuccess = vi.fn();
-    render(<AuthScreen onSuccess={onSuccess} role="freelancer" />);
-    fireEvent.click(screen.getByRole('button', { name: /Continue as guest/ }));
-    await waitFor(() => expect(continueAsGuest).toHaveBeenCalledExactlyOnceWith('freelancer'));
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledExactlyOnceWith(freelancer));
-  });
-
   it('keeps auth controls enabled without the unavailable banner when accounts are down', async () => {
     vi.mocked(loginWithCredentials).mockRejectedValue(
-      new Error('Accounts are unavailable right now. You can continue as a guest.'),
+      new Error('Accounts are unavailable right now. Please try again later.'),
     );
-    vi.mocked(continueAsGuest).mockResolvedValue({ ...user, guest: true });
     const onSuccess = vi.fn();
     render(<AuthScreen onSuccess={onSuccess} accountsAvailable={false} />);
 
@@ -125,12 +112,10 @@ describe('AuthScreen workspace availability', () => {
     await screen.findByRole('button', { name: 'Sign in' });
     const submit = submitForm();
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Accounts are unavailable right now. You can continue as a guest.',
+      'Accounts are unavailable right now. Please try again later.',
     );
     expect(loginWithCredentials).toHaveBeenCalledOnce();
     expect(submit).not.toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: /Continue as guest/ }));
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
   });
 
   it('shows inline sign-in validation instead of silently blocking empty required fields', async () => {
@@ -208,16 +193,6 @@ describe('sign-in acknowledgement', () => {
     const submit = submitForm();
     await waitFor(() => expect(onSuccess).toHaveBeenCalledExactlyOnceWith(user));
     expect(submit).not.toHaveAttribute('data-auth-handoff');
-  });
-
-  it('keeps guest access on its existing direct handoff', async () => {
-    vi.mocked(continueAsGuest).mockResolvedValue({ ...user, guest: true });
-    vi.mocked(registerAccount).mockResolvedValue(user);
-    const onSuccess = vi.fn();
-    const { container } = render(<AuthScreen onSuccess={onSuccess} />);
-    fireEvent.click(screen.getByRole('button', { name: /Continue as guest/ }));
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledExactlyOnceWith({ ...user, guest: true }));
-    expect(container.querySelector('[data-auth-handoff]')).toBeNull();
   });
 
   it('preserves registration confirmation and terms before creating an account', async () => {

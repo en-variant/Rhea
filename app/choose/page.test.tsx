@@ -55,20 +55,9 @@ vi.mock('@/components/LandingExperience', () => ({
       >
         Simulate sign in
       </button>
-      <button
-        type="button"
-        disabled={props.entering || props.demoLoading}
-        onClick={() => props.onDemo?.('client')}
-      >
-        {props.demoLoading ? 'Opening demo…' : 'Try the demo'}
-      </button>
       <span data-testid="entry-state">{String(props.entering)}</span>
     </div>
   ),
-}));
-
-vi.mock('@/lib/auth-client', () => ({
-  continueAsGuest: loginMock,
 }));
 
 vi.mock('@/lib/store', () => ({
@@ -115,19 +104,19 @@ describe('ChoosePage transition recovery', () => {
     await screen.findByRole('button', { name: 'Simulate sign in' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Simulate sign in' }));
-    expect(screen.getByRole('button', { name: 'Try the demo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Simulate sign in' })).toBeDisabled();
     expect(startTransitionMock).toHaveBeenCalledOnce();
 
     usePathnameMock.mockReturnValue('/workspace');
     rerender(<ChoosePage />);
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Try the demo' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'Simulate sign in' })).toBeEnabled(),
     );
 
     usePathnameMock.mockReturnValue('/choose');
     rerender(<ChoosePage />);
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Try the demo' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'Simulate sign in' })).toBeEnabled(),
     );
     expect(globalThis.fetch).toHaveBeenCalledTimes(2);
   });
@@ -137,7 +126,7 @@ describe('ChoosePage transition recovery', () => {
     await screen.findByRole('button', { name: 'Simulate sign in' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Simulate sign in' }));
-    expect(screen.getByRole('button', { name: 'Try the demo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Simulate sign in' })).toBeDisabled();
 
     const pageShow = new Event('pageshow');
     Object.defineProperty(pageShow, 'persisted', { value: true });
@@ -146,48 +135,7 @@ describe('ChoosePage transition recovery', () => {
     });
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Try the demo' })).toBeEnabled(),
-    );
-  });
-
-  it('blocks duplicate demo requests only while the request is pending', async () => {
-    let finishLogin: ((user: AuthUser) => void) | undefined;
-    loginMock.mockImplementation(
-      () =>
-        new Promise<AuthUser>((resolve) => {
-          finishLogin = resolve;
-        }),
-    );
-    render(<ChoosePage />);
-    await screen.findByRole('button', { name: 'Try the demo' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Try the demo' }));
-    const pendingButton = screen.getByRole('button', { name: 'Opening demo…' });
-    expect(pendingButton).toBeDisabled();
-    fireEvent.click(pendingButton);
-    expect(loginMock).toHaveBeenCalledOnce();
-
-    await act(async () => {
-      finishLogin?.({
-        id: 'guest-1',
-        email: 'guest@rhea.local',
-        name: 'Guest (Client)',
-        role: 'client',
-        guest: true,
-      });
-    });
-
-    await waitFor(() => expect(startTransitionMock).toHaveBeenCalledOnce());
-    expect(screen.getByTestId('entry-state')).toHaveTextContent('true');
-  });
-
-  it('uses the client guest session for the demo', async () => {
-    render(<ChoosePage />);
-    await screen.findByRole('button', { name: 'Try the demo' });
-    fireEvent.click(screen.getByRole('button', { name: 'Try the demo' }));
-
-    await waitFor(() =>
-      expect(loginMock).toHaveBeenCalledWith('client'),
+      expect(screen.getByRole('button', { name: 'Simulate sign in' })).toBeEnabled(),
     );
   });
 

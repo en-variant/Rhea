@@ -6,7 +6,6 @@ import { LandingExperience } from '@/components/LandingExperience';
 import { PageTwoBackdrop } from '@/components/PageTwoBackdrop';
 import { useWorkspaceTransition } from '@/components/TransitionProvider';
 import type { AuthUser } from '@/lib/auth';
-import { continueAsGuest } from '@/lib/auth-client';
 import { useRheaStore } from '@/lib/store';
 
 export default function ChoosePage() {
@@ -18,24 +17,16 @@ export default function ChoosePage() {
   const setAuthChecked = useRheaStore((state) => state.setAuthChecked);
   const [sessionReady, setSessionReady] = useState(false);
   const [entering, setEntering] = useState(false);
-  const [demoLoading, setDemoLoading] = useState(false);
-  const [demoError, setDemoError] = useState<string | null>(null);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [accountsAvailable, setAccountsAvailable] = useState(true);
   const authenticatedInThisPage = useRef(false);
   const enteringRef = useRef(false);
-  const demoRequestRef = useRef(false);
-  const demoRequestIdRef = useRef(0);
   const sessionRequestIdRef = useRef(0);
   const previousPathnameRef = useRef(pathname);
 
   const resetEntryFlags = useCallback(() => {
     enteringRef.current = false;
-    demoRequestRef.current = false;
-    demoRequestIdRef.current += 1;
     setEntering(false);
-    setDemoLoading(false);
-    setDemoError(null);
   }, []);
 
   const refreshSession = useCallback(async () => {
@@ -135,31 +126,6 @@ export default function ChoosePage() {
     [setAuthChecked, setUser, startWorkspaceTransition],
   );
 
-  const handleDemo = useCallback(async () => {
-    if (enteringRef.current || demoRequestRef.current) return;
-    demoRequestRef.current = true;
-    const requestId = ++demoRequestIdRef.current;
-    setDemoError(null);
-    setDemoLoading(true);
-    try {
-      const demoUser = await continueAsGuest('client');
-      if (requestId !== demoRequestIdRef.current) return;
-      handleAuthSuccess(demoUser);
-    } catch (cause) {
-      if (requestId !== demoRequestIdRef.current) return;
-      setDemoError(
-        cause instanceof Error
-          ? cause.message
-          : 'Could not open the demo. Please try again.',
-      );
-    } finally {
-      if (requestId === demoRequestIdRef.current) {
-        demoRequestRef.current = false;
-        setDemoLoading(false);
-      }
-    }
-  }, [handleAuthSuccess]);
-
   if (!sessionReady) {
     return (
       <div
@@ -194,10 +160,7 @@ export default function ChoosePage() {
       )}
       <LandingExperience
         onSuccess={handleAuthSuccess}
-        onDemo={handleDemo}
         entering={entering}
-        demoLoading={demoLoading}
-        demoError={demoError}
         accountsAvailable={accountsAvailable}
       />
     </>

@@ -518,15 +518,17 @@ export function EditorialOverview({
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => onDemo?.()}
-                disabled={demoLoading}
-                className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-coral/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream cursor-pointer"
-              >
-                <span>Start the 3-minute tour</span>
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-              </button>
+              {onDemo && (
+                <button
+                  type="button"
+                  onClick={() => onDemo()}
+                  disabled={demoLoading}
+                  className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-coral px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-coral/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream cursor-pointer"
+                >
+                  <span>Start the 3-minute tour</span>
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </button>
+              )}
               <Link
                 href="/freelancers"
                 onClick={() => {

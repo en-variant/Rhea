@@ -4,7 +4,6 @@ import { NextRequest } from 'next/server';
 import { POST as registerPost } from '@/app/api/auth/register/route';
 import { POST as loginPost } from '@/app/api/auth/login/route';
 import { POST as refreshPost } from '@/app/api/auth/refresh/route';
-import { POST as guestPost } from '@/app/api/auth/guest/route';
 import { GET as publicProfileGet } from '@/app/api/freelancers/[id]/route';
 import { PATCH as profilePatch } from '@/app/api/auth/profile/route';
 import { GET as briefsGet, POST as briefsPost } from '@/app/api/briefs/route';
@@ -277,12 +276,7 @@ describe('Auth routes & security invariants', () => {
   }, 15_000);
 
   it('prevents guests from calling profile or briefs routes', async () => {
-    const guestRes = await guestPost(
-      jsonRequest('http://localhost:3000/api/auth/guest', 'POST', { role: 'client' }),
-    );
-    expect(guestRes.status).toBe(200);
-    const guestAt = extractCookie(guestRes, getAccessCookieName())!;
-    expect(extractCookie(guestRes, getRefreshCookieName())).toBeUndefined();
+    const guestAt = await signAccessToken({ sub: 'guest:test-1', role: 'client', guest: true });
 
     const profileRes = await profilePatch(
       jsonRequest(
@@ -325,7 +319,7 @@ describe('Auth routes & security invariants', () => {
     expect(await res.json()).toMatchObject({ ok: false, code: 'unauthorized' });
   });
 
-  it('returns disabled when MONGODB_URI is missing while guest mode still works', async () => {
+  it('returns disabled when MONGODB_URI is missing', async () => {
     setAuthRepoForTests(null);
     vi.stubEnv('MONGODB_URI', '');
 
@@ -337,11 +331,6 @@ describe('Auth routes & security invariants', () => {
     );
     expect(loginRes.status).toBe(503);
     expect(await loginRes.json()).toMatchObject({ ok: false, code: 'disabled' });
-
-    const guestRes = await guestPost(
-      jsonRequest('http://localhost:3000/api/auth/guest', 'POST', { role: 'client' }),
-    );
-    expect(guestRes.status).toBe(200);
     vi.unstubAllEnvs();
   });
 });

@@ -5,7 +5,7 @@ import { useReducedMotion } from 'framer-motion';
 import { AuthShell, type AuthMode, type AuthValues } from '@/components/auth/AuthShell';
 import { Logo } from '@/components/Logo';
 import type { AuthUser, UserRole } from '@/lib/auth';
-import { continueAsGuest, loginWithCredentials, registerAccount } from '@/lib/auth-client';
+import { loginWithCredentials, registerAccount } from '@/lib/auth-client';
 import { ERROR_STATES } from '@/lib/copy';
 
 interface AuthScreenProps {
@@ -80,15 +80,10 @@ export function AuthScreen({
     );
   }
 
-  function handleGuest() {
-    return runAuthAction(() => continueAsGuest(role));
-  }
-
   return (
     <AuthShell
       initialMode="signin"
       logo={<Logo variant="light" width={132} />}
-      onGuest={handleGuest}
       onSubmit={handleSubmit}
       embedded={embedded}
       entering={entering}
