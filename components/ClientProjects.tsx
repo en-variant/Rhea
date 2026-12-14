@@ -8,7 +8,7 @@ import type { BriefSnapshotRecord } from '@/lib/snapshots/schema';
 import { useRheaStore } from '@/lib/store';
 import { useDesignStore } from '@/lib/studio/store';
 import { Logo } from '@/components/Logo';
-import { ThreeBackdrop } from '@/components/anim/ThreeBackdrop';
+import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { Button } from '@/components/ui/AuthPrimitives';
 import AuthenticatedWorkspace from './AuthenticatedWorkspace';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -116,8 +116,8 @@ export default function ClientProjects({ user, onLogout }: { user: AuthUser; onL
     .filter(s => !projects.some(p => p._id === s.briefKey || p._id === 'client-snapshot-' + s.id));
   return (
     <>
-    <ThreeBackdrop step={1} />
-    <main className="relative min-h-dvh bg-cream/85 text-forestDeep">
+    <main className="background-media-scope relative min-h-dvh bg-cream/85 text-forestDeep">
+      <BackgroundMedia videoEnabled />
       <header className="relative z-10 border-b border-forest/15 bg-cream/75 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5">
           <Logo variant="light" width={120} />
