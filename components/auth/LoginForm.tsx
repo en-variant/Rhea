@@ -14,10 +14,8 @@ import {
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { Button } from '@/components/ui/AuthPrimitives';
-import type { AuthUser, UserRole } from '@/lib/auth';
+import type { AuthUser } from '@/lib/auth';
 import { LoginSchema } from '@/lib/auth/schemas';
-import { continueAsGuest } from '@/lib/auth-client';
-import { SemanticActionButton } from '@/components/anim/SemanticActionButton';
 
 export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
   const router = useRouter();
@@ -31,7 +29,6 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [summaryErrors, setSummaryErrors] = useState<AuthErrorItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
-  const [guestPending, setGuestPending] = useState<string | null>(null);
   const [accountsDisabled, setAccountsDisabled] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
@@ -144,9 +141,9 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
         setAccountsDisabled(true);
         setSummaryErrors([
           {
-            fieldId: 'login-guest-btn',
+            fieldId: 'login-email',
             message:
-              'Accounts are unavailable right now. You can continue as a guest.',
+              'Accounts are unavailable right now. Please try again later.',
           },
         ]);
         focusSummary();
@@ -178,29 +175,6 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
       focusSummary();
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function handleGuest(role: UserRole, label: string) {
-    setGuestPending(label);
-    try {
-      const guestUser = await continueAsGuest(role);
-      setUser(guestUser);
-      router.push(role === 'freelancer' ? '/freelancer' : '/workspace');
-      router.refresh();
-    } catch (cause) {
-      setSummaryErrors([
-        {
-          fieldId: 'login-guest-btn',
-          message:
-            cause instanceof Error
-              ? cause.message
-              : 'Could not start guest mode.',
-        },
-      ]);
-      focusSummary();
-    } finally {
-      setGuestPending(null);
     }
   }
 
@@ -318,43 +292,13 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
           </Button>
         </form>
 
-        <div className="mt-8 border-t border-forest/15 pt-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link
-              href="/register"
-              className="text-sm font-semibold text-forestDeep underline underline-offset-4 hover:text-forest focus-visible:outline-2 focus-visible:outline-forest"
-            >
-              Create an account
-            </Link>
-            <SemanticActionButton
-              id="login-guest-btn"
-              kind="go"
-              variant="secondary"
-              disabled={guestPending !== null}
-              onClick={() => void handleGuest('client', 'guest')}
-              label={guestPending === 'guest' ? 'Opening guest…' : 'Continue as guest'}
-              className="min-h-11! px-4! text-sm!"
-            />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <SemanticActionButton
-              kind="try"
-              variant="secondary"
-              disabled={guestPending !== null}
-              onClick={() => void handleGuest('client', 'client')}
-              label={guestPending === 'client' ? 'Opening…' : 'Try demo as Client'}
-              className="w-full min-h-11! px-4! text-sm!"
-            />
-            <SemanticActionButton
-              kind="try"
-              variant="secondary"
-              disabled={guestPending !== null}
-              onClick={() => void handleGuest('freelancer', 'freelancer')}
-              label={guestPending === 'freelancer' ? 'Opening…' : 'Try demo as Freelancer'}
-              className="w-full min-h-11! px-4! text-sm!"
-            />
-          </div>
+        <div className="mt-8 border-t border-forest/15 pt-6">
+          <Link
+            href="/register"
+            className="text-sm font-semibold text-forestDeep underline underline-offset-4 hover:text-forest focus-visible:outline-2 focus-visible:outline-forest"
+          >
+            Create an account
+          </Link>
         </div>
       </motion.div>
     </AuthLayout>

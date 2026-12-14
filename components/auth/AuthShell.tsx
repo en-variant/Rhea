@@ -42,7 +42,6 @@ type AuthShellProps = {
   initialMode?: AuthMode;
   /** Run your real sign in / sign up here. Throw an Error to show a message. */
   onSubmit: (mode: AuthMode, values: AuthValues) => Promise<void> | void;
-  onGuest?: () => Promise<void> | void;
   onModeChange?: (mode: AuthMode) => void;
   /** Your existing <Logo /> goes here. */
   logo?: ReactNode;
@@ -71,7 +70,6 @@ const COPY: Record<AuthMode, { title: string; sub: string; cta: string }> = {
 export function AuthShell({
   initialMode = "signin",
   onSubmit,
-  onGuest,
   onModeChange,
   logo,
   embedded = false,
@@ -207,19 +205,6 @@ export function AuthShell({
     setStatus("loading");
     try {
       await onSubmit(mode, clean);
-      setStatus("done");
-    } catch (err) {
-      setStatus("idle");
-      fail(err instanceof Error && err.message ? err.message : "That did not work. Try again.");
-    }
-  }
-
-  async function handleGuest() {
-    if (!onGuest || status !== "idle" || entering) return;
-    setError(null);
-    setStatus("loading");
-    try {
-      await onGuest();
       setStatus("done");
     } catch (err) {
       setStatus("idle");
@@ -413,19 +398,6 @@ export function AuthShell({
                     rm={rm}
                   />
                 </motion.div>
-
-                {onGuest && (
-                  <motion.div variants={item} className="pt-4 text-center">
-                    <button
-                      type="button"
-                      onClick={() => void handleGuest()}
-                      className="text-sm underline decoration-wavy decoration-[#FF6F59] underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF6F59]"
-                      style={{ color: "#1F4D3A", fontFamily: SANS }}
-                    >
-                      Continue as guest
-                    </button>
-                  </motion.div>
-                )}
               </motion.form>
             </AnimatePresence>
           </motion.div>

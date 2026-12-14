@@ -506,8 +506,10 @@ export default function StudioClient() {
         actionSeq: useDesignStore.getState().lastActionSeq,
       });
       setCoachMessage(COACH_MESSAGES.saved);
+      setCurrentStep(4);
+      router.push('/workspace');
     }
-  }, [saveDesign, appendBoardLog, setCoachMessage, toastContextKey]);
+  }, [saveDesign, appendBoardLog, setCoachMessage, toastContextKey, setCurrentStep, router]);
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -936,28 +938,16 @@ export default function StudioClient() {
                 Undo
               </Button>
             ) : visibleToast.kind === 'saved' ? (
-              <>
-                <Button
-                  variant="secondary"
-                  className="min-h-10! px-3! py-1.5! text-xs!"
-                  onClick={() => {
-                    setCurrentStep(3);
-                    router.push('/workspace');
-                  }}
-                >
-                  Back to questions
-                </Button>
-                <Button
-                  variant="primary"
-                  className="min-h-10! px-3! py-1.5! text-xs! border-cream/30"
-                  onClick={() => {
-                    setCurrentStep(4);
-                    router.push('/workspace');
-                  }}
-                >
-                  View brief
-                </Button>
-              </>
+              <Button
+                variant="primary"
+                className="min-h-10! px-3! py-1.5! text-xs! border-cream/30"
+                onClick={() => {
+                  setCurrentStep(4);
+                  router.push('/workspace');
+                }}
+              >
+                View brief
+              </Button>
             ) : visibleToast.kind === 'ai_ready' && pendingAiPlan ? (
               <Button
                 variant="secondary"

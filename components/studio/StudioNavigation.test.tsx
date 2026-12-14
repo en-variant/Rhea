@@ -12,8 +12,22 @@ const mocks = vi.hoisted(() => ({
   reducedMotion: { value: false },
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => '/studio',
+}));
+
 vi.mock('@/components/auth/AuthProvider', () => ({
-  useOptionalAuth: () => mocks.auth,
+  useAuth: () => ({
+    ...mocks.auth,
+    authFetch: vi.fn().mockResolvedValue({ ok: true, json: async () => ({ notifications: [], unreadCount: 0 }) }),
+    logout: vi.fn(),
+  }),
+  useOptionalAuth: () => ({
+    ...mocks.auth,
+    authFetch: vi.fn().mockResolvedValue({ ok: true, json: async () => ({ notifications: [], unreadCount: 0 }) }),
+    logout: vi.fn(),
+  }),
 }));
 
 vi.mock('@/components/TransitionProvider', () => ({
@@ -22,6 +36,7 @@ vi.mock('@/components/TransitionProvider', () => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push }),
+  usePathname: () => '/studio',
 }));
 
 vi.mock('framer-motion', async (importOriginal) => ({
@@ -39,7 +54,7 @@ afterEach(() => {
 });
 
 describe('StudioNavigation', () => {
-  it('exposes workspace navigation and messaging for a signed-in user', () => {
+  it('renders the client navbar with progress steps for a signed-in client', () => {
     mocks.auth.user = {
       id: 'client-1',
       email: 'client@example.test',
@@ -49,9 +64,10 @@ describe('StudioNavigation', () => {
 
     render(<StudioNavigation />);
 
-    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Workspace' })).toHaveAttribute('href', '/workspace');
-    expect(screen.getByRole('link', { name: 'Messages' })).toHaveAttribute('href', '/inbox');
+    expect(screen.getByRole('navigation', { name: 'Workflow steps' })).toBeInTheDocument();
+    expect(screen.getByText('Puzzle board')).toBeInTheDocument();
+    expect(screen.getByText(/Brief/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Find freelancers' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
   });
 

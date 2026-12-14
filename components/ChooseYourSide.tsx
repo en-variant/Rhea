@@ -33,7 +33,7 @@ interface ChooseYourSideProps {
   onChooseRole: (role: SideRole, trigger: HTMLButtonElement) => void;
   onOpenSignIn: (trigger: HTMLButtonElement) => void;
   modalOpen: boolean;
-  onDemo: () => void;
+  onDemo?: () => void;
   entering: boolean;
   demoLoading: boolean;
   demoError: string | null;
@@ -161,7 +161,7 @@ export function ChooseYourSide({
   const transitionActive = useWorkspaceTransitionActive();
 
   function launchDemo(button: HTMLButtonElement) {
-    if (demoAnimationActiveRef.current || entering || demoLoading) return;
+    if (!onDemo || demoAnimationActiveRef.current || entering || demoLoading) return;
     demoAnimationActiveRef.current = true;
     void RM.rocket(button, { onLaunch: onDemo }).finally(() => {
       demoAnimationActiveRef.current = false;
@@ -874,14 +874,16 @@ export function ChooseYourSide({
             >
               Sign in
             </button>
-            <button
-              type="button"
-              className={styles.demoButton}
-              onClick={(event) => launchDemo(event.currentTarget)}
-              disabled={entering || demoLoading}
-            >
-              {demoLoading ? 'Opening demo…' : 'Try the demo'}
-            </button>
+            {onDemo && (
+              <button
+                type="button"
+                className={styles.demoButton}
+                onClick={(event) => launchDemo(event.currentTarget)}
+                disabled={entering || demoLoading}
+              >
+                {demoLoading ? 'Opening demo…' : 'Try the demo'}
+              </button>
+            )}
           </div>
           {demoError && (
             <p className={styles.demoError} role="alert">

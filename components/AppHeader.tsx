@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import Link from 'next/link';
 import { ChevronRight, FileText, LogIn, LogOut, MessageSquare, RotateCcw, SlidersHorizontal, Sparkles, UserCircle2, UserPlus, Users } from 'lucide-react';
 import { Logo, LogoIcon } from '@/components/Logo';
@@ -66,7 +66,7 @@ export function AppHeader({
       cancelled = true;
       window.clearInterval(id);
     };
-  }, [authFetch, user.guest]);
+  }, [user.guest]);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const logoutLabel = user.guest ? 'Exit guest' : 'Sign out';
   const logoutPendingLabel = user.guest ? 'Exiting guest mode…' : 'Signing out…';

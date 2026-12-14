@@ -32,7 +32,6 @@ import { evaluatePassword } from '@/lib/auth/password-policy';
 import { RegisterSchema } from '@/lib/auth/schemas';
 import {
   AuthClientError,
-  continueAsGuest,
   registerAccount,
 } from '@/lib/auth-client';
 
@@ -69,7 +68,6 @@ export function RegisterForm({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [summaryErrors, setSummaryErrors] = useState<AuthErrorItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
-  const [guestLoading, setGuestLoading] = useState(false);
   const [accountsDisabled, setAccountsDisabled] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
 
@@ -244,29 +242,6 @@ export function RegisterForm({
       focusSummary();
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function handleGuest() {
-    setGuestLoading(true);
-    try {
-      const guestUser = await continueAsGuest(role);
-      setUser(guestUser);
-      router.push(role === 'freelancer' ? '/freelancer' : '/workspace');
-      router.refresh();
-    } catch (cause) {
-      setSummaryErrors([
-        {
-          fieldId: 'reg-guest-btn',
-          message:
-            cause instanceof Error
-              ? cause.message
-              : 'Could not start guest mode.',
-        },
-      ]);
-      focusSummary();
-    } finally {
-      setGuestLoading(false);
     }
   }
 
@@ -713,7 +688,7 @@ export function RegisterForm({
           )}
         </AnimatePresence>
 
-        <div className="mt-8 border-t border-forest/15 pt-6 space-y-4">
+        <div className="mt-8 border-t border-forest/15 pt-6">
           <p className="text-sm text-forestDeep">
             Already have an account?{' '}
             <Link
@@ -723,15 +698,6 @@ export function RegisterForm({
               Sign in
             </Link>
           </p>
-          <Button
-            id="reg-guest-btn"
-            variant="secondary"
-            disabled={guestLoading}
-            onClick={() => void handleGuest()}
-            className="w-full"
-          >
-            {guestLoading ? 'Starting guest session…' : 'Continue as guest'}
-          </Button>
         </div>
       </div>
     </AuthLayout>

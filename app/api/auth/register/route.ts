@@ -24,13 +24,21 @@ import {
   signAccessToken,
   signRefreshToken,
 } from '@/lib/auth/tokens';
-import {
-  EMPTY_FREELANCER_PROFILE,
-  toPublicUser,
-  type Currency,
-} from '@/lib/auth/types';
+import { toPublicUser, type Currency, type FreelancerProfile } from '@/lib/auth/types';
 import { upsertFreelancerProfile } from '@/lib/freelancers/repo';
 import type { FREELANCER_CURRENCIES } from '@/lib/freelancers/schema';
+
+const EMPTY_FREELANCER_PROFILE: FreelancerProfile = {
+  headline: '',
+  bio: '',
+  skills: [],
+  experienceYears: 0,
+  availability: 'available',
+  portfolioUrl: '',
+  completedProjects: 0,
+  portfolioProjects: [],
+  published: false,
+};
 
 export async function POST(request: NextRequest) {
   const originError = validateOriginAndContentType(request);

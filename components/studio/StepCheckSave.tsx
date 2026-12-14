@@ -84,6 +84,11 @@ export function StepCheckSave({
     message: string;
     error: boolean;
   } | null>(null);
+  const [fixPopup, setFixPopup] = useState<{
+    title: string;
+    details: string;
+    error: boolean;
+  } | null>(null);
   const [activeCheckAction, setActiveCheckAction] = useState<{
     itemKey: string;
     animation: CheckItemAnimation;
@@ -139,8 +144,21 @@ export function StepCheckSave({
     if (!currentDoc) return { ok: false, reason: 'No design is loaded to fix.' };
     const currentReport = runDesignChecks(currentDoc, answers);
     if (currentReport.contrastProblems.length === 0) {
+      setFixPopup({
+        title: 'All colours look readable',
+        details: 'No contrast problems were found in your design.',
+        error: false,
+      });
       return { ok: false, reason: 'No contrast problems remain.' };
     }
+
+    const fixedAreas: string[] = [];
+    const hasColourIssues = currentReport.contrastProblems.some(
+      (issue) => !issue.pair.startsWith('gradient stop'),
+    );
+    const hasGradientIssues = currentReport.contrastProblems.some((issue) =>
+      issue.pair.startsWith('gradient stop'),
+    );
 
     const colorResult = state.setTokenGroup(
       'colors',
@@ -149,13 +167,19 @@ export function StepCheckSave({
         currentReport.contrastProblems,
       ),
     );
-    if (!colorResult.ok) return colorResult;
+    if (!colorResult.ok) {
+      setFixPopup({
+        title: 'Could not update colours',
+        details: colorResult.reason,
+        error: true,
+      });
+      return colorResult;
+    }
+    if (hasColourIssues) {
+      fixedAreas.push('text, button, and background colours');
+    }
 
-    if (
-      currentReport.contrastProblems.some((issue) =>
-        issue.pair.startsWith('gradient stop'),
-      )
-    ) {
+    if (hasGradientIssues) {
       const currentGradient = useDesignStore.getState().doc?.tokens.gradient;
       if (!currentGradient) {
         return { ok: false, reason: 'Could not load the gradient to repair it.' };
@@ -170,18 +194,37 @@ export function StepCheckSave({
           })),
         },
       );
-      if (!gradientResult.ok) return gradientResult;
+      if (!gradientResult.ok) {
+        setFixPopup({
+          title: 'Could not update gradient',
+          details: gradientResult.reason,
+          error: true,
+        });
+        return gradientResult;
+      }
+      fixedAreas.push('colour blend stops');
     }
 
     const updatedDoc = useDesignStore.getState().doc;
     if (!updatedDoc) return { ok: false, reason: 'The design could not be updated.' };
     const remaining = runDesignChecks(updatedDoc, answers).contrastProblems;
     if (remaining.length > 0) {
+      const msg = `Updated ${fixedAreas.join(' and ') || 'colours'}, but ${remaining.length} contrast issue${remaining.length === 1 ? '' : 's'} still need attention.`;
+      setFixPopup({
+        title: 'Some contrast issues remain',
+        details: msg,
+        error: true,
+      });
       return {
         ok: false,
-        reason: `Updated the colors, but ${remaining.length} contrast issue${remaining.length === 1 ? '' : 's'} still need attention.`,
+        reason: msg,
       };
     }
+    setFixPopup({
+      title: 'Contrast issues fixed',
+      details: `Adjusted ${fixedAreas.join(' and ') || 'your palette'} so text and buttons stay easy to read.`,
+      error: false,
+    });
     return { ok: true };
   }
 
@@ -516,12 +559,43 @@ export function StepCheckSave({
         </section>
 
         <section data-tour="check-tab">
+          {fixPopup ? (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="studio-fix-popup-title"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-forestDeep/30 p-4 backdrop-blur-[2px]"
+            >
+              <div className="w-full max-w-md rounded-2xl border border-forest/20 bg-cream p-5 shadow-xl">
+                <h4
+                  id="studio-fix-popup-title"
+                  className={`font-serif text-lg font-medium ${
+                    fixPopup.error ? 'text-coralInk' : 'text-forestDeep'
+                  }`}
+                >
+                  {fixPopup.title}
+                </h4>
+                <p className="mt-2 text-sm text-forestDeep/85">
+                  {fixPopup.details}
+                </p>
+                <div className="mt-4 flex justify-end">
+                  <Button
+                    variant="primary"
+                    className="min-h-9! px-4! py-1.5! text-xs!"
+                    onClick={() => setFixPopup(null)}
+                  >
+                    Got it
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : null}
           {checkFeedback ? (
             <div
               role={checkFeedback.error ? 'alert' : 'status'}
-              className={`fixed bottom-4 right-4 z-50 max-w-sm rounded-xl border px-4 py-3 text-sm shadow-lg ${
+              className={`fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-sm rounded-xl border px-4 py-3 text-sm shadow-lg ${
                 checkFeedback.error
-                  ? 'border-coral/40 bg-coral/10 text-coralInk'
+                  ? 'border-coral/40 bg-white text-coralInk'
                   : 'border-forest/30 bg-white text-forestDeep'
               }`}
             >

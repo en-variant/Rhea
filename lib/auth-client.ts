@@ -103,11 +103,3 @@ export async function registerAccount(
     'Could not create your account. Please try again.',
   );
 }
-
-export async function continueAsGuest(role: UserRole = 'client'): Promise<AuthUser> {
-  return postAuthEndpoint(
-    '/api/auth/guest',
-    { role },
-    'Could not start guest mode. Please try again.',
-  );
-}

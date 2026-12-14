@@ -13,7 +13,7 @@ type Workflow = ReturnType<typeof useRheaStore.getState>;
 const fields = ['text', 'projectType', 'analysis', 'answers', 'currentStep', 'editedBriefValues',
   'rewordedQuestions', 'aiQuestions', 'aiConsent', 'aiEnabled', 'aiRegeneratedHash',
   'aiTryCount', 'openedAiQuestionIds', 'questionIndex', 'customDrafts', 'changeRequests',
-  'boardLog', 'designSkipped'] as const;
+  'boardLog', 'designSkipped', 'ui'] as const;
 type Draft = Pick<Workflow, (typeof fields)[number]>;
 export type ClientProjectState = { kind: 'client-project-v1'; draft: Draft; design: DesignDoc | null };
 export type ClientProject = { _id: string; title: string; updatedAt: string; state: ClientProjectState; synced?: boolean };
@@ -189,6 +189,25 @@ export function openClientProject(user: AuthUser, project?: ClientProject) {
     if (!hasCurrentAnalysis(draft) && draft.currentStep !== 1) {
       restored.analysis = analyze(draft.text, draft.projectType);
     }
+    const baseUi = useRheaStore.getInitialState().ui;
+    const restoredAnalysis = restored.analysis ?? draft.analysis;
+    const answeredTopics = new Set((draft.answers ?? []).map((a) => a.topicId));
+    const fallbackSessionIds =
+      restoredAnalysis && answeredTopics.size > 0
+        ? [
+            ...restoredAnalysis.items
+              .filter((item) => item.label !== 'confirmed' || answeredTopics.has(item.topicId))
+              .map((item) => item.topicId),
+            ...(draft.aiQuestions?.questions ?? []).map((q) => q.topicId),
+          ]
+        : [];
+    const savedSessionIds = draft.ui?.sessionTopicIds ?? [];
+    restored.ui = {
+      ...baseUi,
+      ...draft.ui,
+      stageOpen: false,
+      sessionTopicIds: savedSessionIds.length > 0 ? savedSessionIds : Array.from(new Set(fallbackSessionIds)),
+    };
     useRheaStore.setState(restored);
     const design = project.state.design ? parseDesignDoc(project.state.design) : null;
     if (design?.ok) useDesignStore.setState({ doc: design.doc });
