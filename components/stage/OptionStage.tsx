@@ -271,11 +271,6 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
                     ) : <OptionContent topic={topic} options={options} seenZoom={stage.seenZoom} onZoomComplete={finishZoom} />}
                   </motion.div>
                 </AnimatePresence>
-                {options.map((option) => pinned.length === 1 && pinned[0] === option.id && suggestedOption?.id !== option.id && confirmedAnswer?.choice !== option.id && (
-                  <button key={`choose-${option.id}`} type="button" onClick={() => onChooseOption?.(option)} className="rounded-lg border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">
-                    {options.length === 1 ? 'Choose this' : `Choose option ${option.id}`}
-                  </button>
-                ))}
               </div>
             );
           })() : (

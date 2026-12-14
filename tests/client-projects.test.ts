@@ -65,4 +65,28 @@ describe('client project lifecycle', () => {
     expect(p.state.draft.editedBriefValues).toEqual({ pages: 'Three pages' });
     expect(p._id).toBe('client-snapshot-snap_1');
   });
+  it('preserves sessionTopicIds across logout and login so question count does not shrink', () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    openClientProject(client);
+    useRheaStore.getState().setText('Need a cafe website with a menu.');
+    useRheaStore.getState().runAnalysis(true);
+    const items = useRheaStore.getState().analysis?.items ?? [];
+    const openTopicIds = items.filter((item) => item.label !== 'confirmed').map((item) => item.topicId);
+    useRheaStore.getState().startDecisionSession(openTopicIds);
+    for (const item of items.filter((i) => openTopicIds.includes(i.topicId)).slice(0, 17)) {
+      useRheaStore.getState().saveAnswer({
+        itemId: item.id,
+        topicId: item.topicId,
+        choice: 'A',
+        value: 'Option A',
+        status: 'confirmed',
+        at: '2026-12-14T10:00:00Z',
+      });
+    }
+    const saved = localClientProjects(client.id)[0];
+    expect(saved.state.draft.ui?.sessionTopicIds.length).toBe(openTopicIds.length);
+    useRheaStore.getState().setUser(null);
+    openClientProject(client, saved);
+    expect(useRheaStore.getState().ui.sessionTopicIds.length).toBe(openTopicIds.length);
+  });
 });

@@ -6,6 +6,7 @@ import { BLOCK_CATALOG_MAP } from '@/lib/studio/blocks';
 import { compareDesignToAnswers } from '@/lib/studio/compare';
 import { deriveGradientCss, deriveTypeScale } from '@/lib/studio/derive';
 import { FONT_MAP } from '@/lib/studio/fonts';
+import { buildUnsplashImageUrl } from '@/lib/studio/photos';
 import type { DesignDoc } from '@/lib/studio/schema';
 
 interface VisualDirectionSectionProps {
@@ -146,6 +147,33 @@ export function VisualDirectionSection({
           ))}
         </ul>
       </div>
+
+      {doc.includeReferencePhotos !== false && doc.photos && doc.photos.length > 0 ? (
+        <div className="mt-4 border-t border-forest/10 pt-3">
+          <h3 className="font-mono text-[11px] uppercase text-forestDeep/70">
+            Reference photos
+          </h3>
+          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {doc.photos.map((photo) => (
+              <figure
+                key={`${photo.slotId}-${photo.id}`}
+                className="overflow-hidden rounded-xl border border-forest/15 bg-white"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={buildUnsplashImageUrl(photo.rawUrl, 500)}
+                  alt={photo.alt || 'Reference photo'}
+                  loading="lazy"
+                  className="aspect-[4/3] w-full object-cover"
+                />
+                <figcaption className="px-2.5 py-1.5 text-[11px] text-forestDeep/75">
+                  Photo by {photo.credit.name || 'Unsplash'}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="mt-3 space-y-1 border-t border-forest/10 pt-3 text-xs text-forestDeep/85">
         <p>

@@ -62,6 +62,12 @@ export function repairContrastColors(
       Math.min(...backgrounds.map((background) => contrast('#FFFFFF', background)))
         ? '#000000'
         : '#FFFFFF';
+    if (contrast(next.text, next.surface) < 4.5) {
+      next.surface = next.text === '#000000' ? '#FFFFFF' : '#141414';
+    }
+    if (contrast(next.text, next.background) < 4.5) {
+      next.background = next.text === '#000000' ? '#FFFFFF' : '#111111';
+    }
   }
 
   for (const issue of issues) {

@@ -515,7 +515,18 @@ export function StepDecide() {
 
   function handleSelectOption(optId: OptionId, opener: HTMLElement) {
     stageOpenerRef.current = opener;
-    toggleDecideOptionLock(optId);
+    const chosen = displayQuestion?.options.find((o) => o.id === optId);
+    if (!chosen || confirmingOptionId) return;
+    if (prefersReduced) {
+      handleChooseOption(chosen);
+      return;
+    }
+    setConfirmingOptionId(chosen.id);
+    if (chooseTimerRef.current) window.clearTimeout(chooseTimerRef.current);
+    chooseTimerRef.current = window.setTimeout(() => {
+      setConfirmingOptionId(null);
+      handleChooseOption(chosen);
+    }, CHOOSE_CONFIRM_MS);
   }
 
   function handleSaveCustom() {
