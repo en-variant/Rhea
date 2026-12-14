@@ -13,6 +13,7 @@ import {
 } from '@/lib/chat/repo';
 import { CreateConversationSchema } from '@/lib/chat/schema';
 import { getMyFreelancerProfile } from '@/lib/freelancers/repo';
+import { isCompleteFreelancerProfile } from '@/lib/freelancers/schema';
 import { getBriefSnapshotById } from '@/lib/snapshots/repo';
 
 export async function GET(request: NextRequest) {
@@ -57,6 +58,9 @@ export async function POST(request: NextRequest) {
   const freelancer = await getMyFreelancerProfile(parsed.data.freelancerUserId);
   if (!freelancer || !freelancer.showInDirectory) {
     return authError(404, 'invalid_input', 'Freelancer not found.');
+  }
+  if (!isCompleteFreelancerProfile(freelancer)) {
+    return authError(400, 'invalid_input', 'This freelancer profile is not complete enough to accept proposals.');
   }
 
   const created = await createConversationRequest({

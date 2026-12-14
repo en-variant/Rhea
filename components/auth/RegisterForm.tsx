@@ -214,7 +214,8 @@ export function RegisterForm({ nextPath = '/workspace' }: { nextPath?: string })
     try {
       const createdUser = await registerAccount(payload);
       setUser(createdUser);
-      router.push(nextPath);
+      const target = createdUser.role === 'freelancer' && nextPath === '/workspace' ? '/freelancer' : nextPath;
+      router.push(target);
       router.refresh();
     } catch (cause) {
       if (cause instanceof AuthClientError && cause.code === 'disabled') {
@@ -244,7 +245,7 @@ export function RegisterForm({ nextPath = '/workspace' }: { nextPath?: string })
     try {
       const guestUser = await continueAsGuest(role);
       setUser(guestUser);
-      router.push('/workspace');
+      router.push(role === 'freelancer' ? '/freelancer' : '/workspace');
       router.refresh();
     } catch (cause) {
       setSummaryErrors([

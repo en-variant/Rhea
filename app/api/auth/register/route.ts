@@ -25,6 +25,8 @@ import {
   signRefreshToken,
 } from '@/lib/auth/tokens';
 import { toPublicUser, type Currency } from '@/lib/auth/types';
+import { upsertFreelancerProfile } from '@/lib/freelancers/repo';
+import type { FREELANCER_CURRENCIES } from '@/lib/freelancers/schema';
 
 export async function POST(request: NextRequest) {
   const originError = validateOriginAndContentType(request);
@@ -85,6 +87,33 @@ export async function POST(request: NextRequest) {
           }
         : undefined,
     });
+
+    if (user.role === 'freelancer') {
+      const rateCurrency = user.hourlyRate?.currency;
+      const supportedCurrency: (typeof FREELANCER_CURRENCIES)[number] =
+        rateCurrency === 'USD' ||
+        rateCurrency === 'EUR' ||
+        rateCurrency === 'GBP' ||
+        rateCurrency === 'INR'
+          ? rateCurrency
+          : 'INR';
+      await upsertFreelancerProfile(user._id, {
+        displayName: user.name,
+        headline: user.focus === 'branding' ? 'Brand & visual designer' : 'Web designer & developer',
+        bio: '',
+        industries: ['Creative & Portfolio'],
+        services: [user.focus === 'branding' ? 'Branding & Logo' : 'Full Website'],
+        hourlyRate: user.hourlyRate?.amount ?? null,
+        currency: supportedCurrency,
+        availability: 'available',
+        showInDirectory: true,
+        hoursPerPageOverride: null,
+        location: '',
+        languages: ['English'],
+        portfolio: [],
+        servicePrices: [],
+      }).catch(() => {});
+    }
 
     const family = randomUUID();
     const accessToken = await signAccessToken({ sub: user._id, role: user.role });

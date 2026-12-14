@@ -5,6 +5,7 @@ import {
   type AuthRepo,
   type CreateSessionInput,
   type CreateUserInput,
+  type FreelancerDirectoryUser,
   type SaveBriefInput,
   type UpdateUserProfileInput,
 } from './repo';
@@ -163,10 +164,17 @@ class MongoAuthRepo implements AuthRepo {
     if (patch.focus === null) unsetFields.focus = '';
     else if (patch.focus !== undefined) setFields.focus = patch.focus;
 
-    if (patch.hourlyRate === null) unsetFields.hourlyRate = '';
-    else if (patch.hourlyRate !== undefined) setFields.hourlyRate = patch.hourlyRate;
-
-    if (patch.freelancerProfile !== undefined) setFields.freelancerProfile = patch.freelancerProfile;
+    const existing = await users.findOne({ _id: userId }, { projection: { role: 1 } });
+    if (!existing) return null;
+    if (patch.hourlyRate !== undefined) {
+      if (existing.role !== 'freelancer') return null;
+      if (patch.hourlyRate === null) unsetFields.hourlyRate = '';
+      else setFields.hourlyRate = patch.hourlyRate;
+    }
+    if (patch.freelancerProfile !== undefined) {
+      if (existing.role !== 'freelancer') return null;
+      setFields.freelancerProfile = patch.freelancerProfile;
+    }
     const updateDoc: Record<string, unknown> = { $set: setFields };
     if (Object.keys(unsetFields).length > 0) {
       updateDoc.$unset = unsetFields;
@@ -175,6 +183,25 @@ class MongoAuthRepo implements AuthRepo {
     return users.findOneAndUpdate({ _id: userId }, updateDoc, {
       returnDocument: 'after',
     });
+  }
+
+  async listPublishedFreelancerUsers(): Promise<FreelancerDirectoryUser[]> {
+    const { users } = await this.collections();
+    return users
+      .find(
+        { role: 'freelancer', 'freelancerProfile.published': true },
+        {
+          projection: {
+            _id: 1,
+            name: 1,
+            role: 1,
+            hourlyRate: 1,
+            freelancerProfile: 1,
+          },
+        },
+      )
+      .limit(100)
+      .toArray();
   }
 
   async updateUserPassword(userId: string, passwordHash: string): Promise<void> {
@@ -186,11 +213,32 @@ class MongoAuthRepo implements AuthRepo {
   }
 
   async deleteUserCascade(userId: string): Promise<void> {
-    const { users, sessions, briefs } = await this.collections();
+    const db = await getDb();
+    await ensureAuthIndexes();
     await Promise.all([
-      sessions.deleteMany({ userId }),
-      briefs.deleteMany({ userId }),
-      users.deleteOne({ _id: userId }),
+      db.collection('sessions').deleteMany({ userId }),
+      db.collection('briefs').deleteMany({ userId }),
+      db.collection('briefSnapshots').deleteMany({ ownerUserId: userId }),
+      db.collection('freelancerProfiles').deleteMany({ userId }),
+      db.collection('conversations').deleteMany({
+        $or: [{ clientUserId: userId }, { freelancerUserId: userId }],
+      }),
+      db.collection('messages').deleteMany({ senderUserId: userId }),
+      db.collection('reports').deleteMany({
+        $or: [{ reporterUserId: userId }, { reportedUserId: userId }],
+      }),
+      db.collection('scheduledReplies').deleteMany({ senderUserId: userId }),
+      db.collection('jobs').deleteMany({ clientUserId: userId }),
+      db.collection('proposals').deleteMany({
+        $or: [{ clientUserId: userId }, { freelancerUserId: userId }],
+      }),
+      db.collection('projects').deleteMany({
+        $or: [{ clientUserId: userId }, { freelancerUserId: userId }],
+      }),
+      db.collection('notifications').deleteMany({
+        $or: [{ userId }, { actorUserId: userId }],
+      }),
+      db.collection<UserRecord>('users').deleteOne({ _id: userId }),
     ]);
   }
 
@@ -288,6 +336,10 @@ class MongoAuthRepo implements AuthRepo {
   async saveBrief(input: SaveBriefInput): Promise<BriefRecord> {
     const { briefs } = await this.collections();
     const id = input._id ?? randomUUID();
+    const owned = await briefs.findOne({ _id: id }, { projection: { userId: 1 } });
+    if (owned && owned.userId !== input.userId) {
+      throw new Error('Cannot overwrite another user brief.');
+    }
     const now = new Date();
     const updated = await briefs.findOneAndUpdate(
       { _id: id, userId: input.userId },

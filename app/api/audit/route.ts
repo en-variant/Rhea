@@ -2,6 +2,9 @@ import Anthropic from '@anthropic-ai/sdk';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { redact } from '@/lib/llm/redact';
+import type { NextRequest } from 'next/server';
+import { authError, validateOriginAndContentType } from '@/lib/auth/http';
+import { getSessionFromRequest } from '@/lib/auth/session';
 
 const AuditRequestSchema = z.object({
   items: z.array(z.object({ itemId: z.string(), text: z.string().max(500) })).max(100),
@@ -16,7 +19,11 @@ const AuditResultSchema = z.object({
   })).max(100),
 });
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
+  const originError = validateOriginAndContentType(request);
+  if (originError) return originError;
+  const user = await getSessionFromRequest(request);
+  if (!user || user.guest) return authError(401, 'unauthorized', 'Sign in to run an audit.');
   try {
     const body = AuditRequestSchema.parse(await request.json());
     const apiKey = process.env.ANTHROPIC_API_KEY?.trim();

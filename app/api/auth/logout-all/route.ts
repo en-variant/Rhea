@@ -7,7 +7,7 @@ import {
 } from '@/lib/auth/http';
 import { getAuthRepo } from '@/lib/auth/repo';
 import { getSessionFromRequest } from '@/lib/auth/session';
-import { verifyRefreshToken } from '@/lib/auth/tokens';
+import { hashRefreshToken, verifyRefreshToken } from '@/lib/auth/tokens';
 
 export async function POST(request: NextRequest) {
   const originError = validateOriginAndContentType(request);
@@ -29,7 +29,12 @@ export async function POST(request: NextRequest) {
   } else {
     const refreshToken = request.cookies.get(getRefreshCookieName())?.value;
     const refreshPayload = await verifyRefreshToken(refreshToken);
-    if (refreshPayload) userId = refreshPayload.sub;
+    if (refreshPayload && refreshToken) {
+      const session = await repo.findSessionByRefreshHash(hashRefreshToken(refreshToken));
+      if (session && session.userId === refreshPayload.sub) {
+        userId = refreshPayload.sub;
+      }
+    }
   }
 
   if (!userId) {

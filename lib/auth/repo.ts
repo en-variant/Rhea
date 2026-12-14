@@ -28,6 +28,11 @@ export interface UpdateUserProfileInput {
   freelancerProfile?: FreelancerProfile;
 }
 
+export type FreelancerDirectoryUser = Pick<
+  UserRecord,
+  '_id' | 'name' | 'role' | 'hourlyRate' | 'freelancerProfile'
+>;
+
 export interface CreateSessionInput {
   _id?: string;
   userId: string;
@@ -56,6 +61,7 @@ export interface AuthRepo {
   findUserById(userId: string): Promise<UserRecord | null>;
   createUser(input: CreateUserInput): Promise<UserRecord>;
   updateUserProfile(userId: string, patch: UpdateUserProfileInput): Promise<UserRecord | null>;
+  listPublishedFreelancerUsers(): Promise<FreelancerDirectoryUser[]>;
   updateUserPassword(userId: string, passwordHash: string): Promise<void>;
   deleteUserCascade(userId: string): Promise<void>;
 

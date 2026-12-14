@@ -191,7 +191,7 @@ describe('ChoosePage transition recovery', () => {
     );
   });
 
-  it('routes freelancer sessions to the existing workspace without logging them out', async () => {
+  it('routes freelancer sessions to /freelancer without logging them out', async () => {
     globalThis.fetch = vi.fn()
       .mockResolvedValueOnce({
         ok: true,
@@ -202,7 +202,7 @@ describe('ChoosePage transition recovery', () => {
 
     render(<ChoosePage />);
     await waitFor(() => {
-      expect(routerMock.replace).toHaveBeenCalledWith('/workspace');
+      expect(routerMock.replace).toHaveBeenCalledWith('/freelancer');
     });
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
     expect(setUserMock).toHaveBeenCalledWith({

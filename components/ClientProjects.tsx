@@ -8,8 +8,10 @@ import type { BriefSnapshotRecord } from '@/lib/snapshots/schema';
 import { useRheaStore } from '@/lib/store';
 import { useDesignStore } from '@/lib/studio/store';
 import { Logo } from '@/components/Logo';
+import { ThreeBackdrop } from '@/components/anim/ThreeBackdrop';
 import { Button } from '@/components/ui/AuthPrimitives';
 import AuthenticatedWorkspace from './AuthenticatedWorkspace';
+import { useAuth } from '@/components/auth/AuthProvider';
 import {
   activeClientProject, closeClientProject, flushClientProject, getProjectStatus,
   isClientProject, leaveClientProject, localClientProjects, mergeClientProjects,
@@ -19,6 +21,7 @@ import {
 const stepLabels = ['Request draft', 'Review', 'Decisions', 'Brief'];
 
 export default function ClientProjects({ user, onLogout }: { user: AuthUser; onLogout: () => Promise<void> }) {
+  const { authFetch } = useAuth();
   const [editing, setEditing] = useState(false);
   const [ready, setReady] = useState(false);
   const [projects, setProjects] = useState<ClientProject[]>([]);
@@ -33,12 +36,12 @@ export default function ClientProjects({ user, onLogout }: { user: AuthUser; onL
     const local = localClientProjects(user.id);
     setProjects(local);
     const results = await Promise.allSettled([
-      fetch('/api/briefs', { cache: 'no-store' }).then(async r => {
+      authFetch('/api/briefs', { cache: 'no-store' }).then(async r => {
         if (!r.ok) throw new Error('Projects unavailable');
         const data = await r.json(); if (!data.ok) throw new Error('Projects unavailable');
         return (data.briefs ?? []).filter(isClientProject).map((p: ClientProject) => ({ ...p, synced: true })) as ClientProject[];
       }),
-      fetch('/api/snapshots', { cache: 'no-store' }).then(async r => {
+      authFetch('/api/snapshots', { cache: 'no-store' }).then(async r => {
         if (!r.ok) throw new Error('Snapshots unavailable');
         const data = await r.json(); if (!data.ok) throw new Error('Snapshots unavailable');
         return (data.snapshots ?? []) as BriefSnapshotRecord[];
@@ -49,7 +52,7 @@ export default function ClientProjects({ user, onLogout }: { user: AuthUser; onL
     if (results[1].status === 'fulfilled') setSnapshots(results[1].value);
     else setError(prev => prev || 'Previously shared snapshots could not be loaded.');
     setLoading(false);
-  }, [user.id]);
+  }, [authFetch, user.id]);
 
   useEffect(() => {
     // The active editor survives navigation to the studio and back. A fresh
@@ -112,8 +115,10 @@ export default function ClientProjects({ user, onLogout }: { user: AuthUser; onL
   const latestSnapshots = [...new Map([...snapshots].sort((a,b) => a.version - b.version).map(s => [s.briefKey, s])).values()]
     .filter(s => !projects.some(p => p._id === s.briefKey || p._id === 'client-snapshot-' + s.id));
   return (
-    <main className="min-h-dvh bg-cream text-forestDeep">
-      <header className="border-b border-forest/15">
+    <>
+    <ThreeBackdrop step={1} />
+    <main className="relative min-h-dvh bg-cream/85 text-forestDeep">
+      <header className="relative z-10 border-b border-forest/15 bg-cream/75 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5">
           <Logo variant="light" width={120} />
           <nav className="flex flex-wrap items-center gap-4 text-sm font-medium">
@@ -124,7 +129,7 @@ export default function ClientProjects({ user, onLogout }: { user: AuthUser; onL
           </nav>
         </div>
       </header>
-      <div className="mx-auto max-w-6xl space-y-6 px-5 py-10">
+      <div className="relative z-10 mx-auto max-w-6xl space-y-6 px-5 py-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div><h1 className="font-display text-4xl font-semibold">My projects</h1>
             <p className="mt-2 text-forestDeep/75">Welcome, {user.name}. Pick up a request where you left off.</p></div>
@@ -148,5 +153,6 @@ export default function ClientProjects({ user, onLogout }: { user: AuthUser; onL
         </section>}
       </div>
     </main>
+    </>
   );
 }

@@ -6,10 +6,26 @@ import { ExportMenu } from '@/components/studio/ExportMenu';
 import { TopBar } from '@/components/studio/TopBar';
 import { HeroBlock } from '@/components/studio/blocks/HeroBlock';
 import { SpotlightTour } from '@/components/studio/tour/SpotlightTour';
+import { StepCheckSave } from '@/components/studio/StepCheckSave';
+import { checkContrast } from '@/lib/studio/checks';
 import { tokensToCssVars } from '@/lib/studio/cssVars';
 import { createDefaultBlock } from '@/lib/studio/blocks';
 import { seedFromAnswers } from '@/lib/studio/seed';
 import { useDesignStore } from '@/lib/studio/store';
+
+vi.mock('next/font/google', () => {
+  const font = () => ({ variable: 'font-stub', className: 'font-stub' });
+  return {
+    DM_Serif_Display: font,
+    Inter: font,
+    Lora: font,
+    Montserrat: font,
+    Playfair_Display: font,
+    Poppins: font,
+    Source_Sans_3: font,
+    Space_Grotesk: font,
+  };
+});
 
 describe('UI fixes verification', () => {
   afterEach(() => {
@@ -110,6 +126,49 @@ describe('UI fixes verification', () => {
     );
     expect(container.querySelector('.sc-hero-display')).not.toBeNull();
     expect(container.querySelector('.sc-hero-split')).not.toBeNull();
+  });
+
+  it('repairs reported contrast problems and confirms the result in the Studio check panel', async () => {
+    const doc = seedFromAnswers(null, []);
+    const colors = {
+      ...doc.tokens.colors,
+      primary: '#FFFFFF',
+      accent: '#FFFFFF',
+      background: '#FFFFFF',
+      surface: '#FFFFFF',
+      text: '#FFFFFF',
+      muted: '#FFFFFF',
+      border: '#FFFFFF',
+    };
+    const brokenDoc = {
+      ...doc,
+      tokens: {
+        ...doc.tokens,
+        colors,
+        gradient: {
+          ...doc.tokens.gradient,
+          enabled: true,
+          stops: [
+            { color: '#FFFFFF', pos: 0 },
+            { color: '#FFFFFF', pos: 100 },
+          ],
+        },
+      },
+    };
+    useDesignStore.setState({ doc: brokenDoc, history: [], future: [] });
+
+    render(
+      <StepCheckSave
+        device="desktop"
+        answers={[]}
+        onOpenQuestion={() => {}}
+        onSaveDesign={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Fix for me' }));
+
+    expect(await screen.findByText('Contrast issues fixed.')).toBeTruthy();
+    expect(checkContrast(useDesignStore.getState().doc!)).toEqual([]);
   });
 
   it('SpotlightTour never applies scale transform to studio-overview and cleans up target styles', () => {

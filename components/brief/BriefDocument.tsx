@@ -17,6 +17,9 @@ export function BriefDocument({
   backHref = '/workspace',
 }: BriefDocumentProps) {
   const [printHint, setPrintHint] = useState(false);
+  const [unavailablePhotoSlots, setUnavailablePhotoSlots] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   const { state, summary } = snapshot;
   const quotedItems = state.analysisItems
@@ -130,12 +133,10 @@ export function BriefDocument({
               </span>
             </div>
             <div>
-              <span className="block font-mono uppercase text-[10px]">Snapshot</span>
-              <span className="font-mono">{snapshot.id}</span>
-            </div>
-            <div>
-              <span className="block font-mono uppercase text-[10px]">SHA-256</span>
-              <span className="font-mono">{snapshot.hash.slice(0, 16)}</span>
+              <span className="block font-mono uppercase text-[10px]">Created</span>
+              <span className="font-semibold text-forestDeep">
+                {new Date(snapshot.createdAt).toLocaleDateString()}
+              </span>
             </div>
           </div>
           <div className="flex flex-wrap gap-4 border-t border-forest/10 pt-4 text-xs">
@@ -305,13 +306,36 @@ export function BriefDocument({
                         className="rounded-xl border border-forest/15 p-2 text-xs space-y-1"
                       >
                         {url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={url}
-                            alt={p.alt || 'Reference photo'}
-                            className="h-28 w-full rounded object-cover"
-                          />
-                        ) : null}
+                          unavailablePhotoSlots.has(p.slotId) ? (
+                            <div
+                              role="status"
+                              className="flex h-28 items-center justify-center rounded bg-creamSoft px-3 text-center text-xs text-forestDeep/75"
+                            >
+                              This reference photo could not be loaded.
+                            </div>
+                          ) : (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={url}
+                              alt={p.alt || 'Reference photo'}
+                              onError={() =>
+                                setUnavailablePhotoSlots((current) => {
+                                  const next = new Set(current);
+                                  next.add(p.slotId);
+                                  return next;
+                                })
+                              }
+                              className="h-28 w-full rounded object-cover"
+                            />
+                          )
+                        ) : (
+                          <div
+                            role="status"
+                            className="flex h-28 items-center justify-center rounded bg-creamSoft px-3 text-center text-xs text-forestDeep/75"
+                          >
+                            This reference photo has no usable image link.
+                          </div>
+                        )}
                         <p className="text-[11px] text-forestDeep/80">
                           Photo by {p.credit.name} on Unsplash
                         </p>
@@ -320,37 +344,17 @@ export function BriefDocument({
                   })}
                 </div>
               ) : (
-                <ul className="list-disc pl-5 text-xs space-y-1">
-                  {photos.map((p) => (
-                    <li key={p.slotId}>
-                      Photo by {p.credit.name} on Unsplash
-                    </li>
-                  ))}
-                </ul>
+                <p className="text-xs text-forestDeep/75">
+                  Reference photos were not included in this brief.
+                </p>
               )}
             </>
           )}
         </section>
 
-        {/* Section 8: Snapshot verification */}
-        <section className="print-section rounded-2xl border border-forest/15 bg-white p-6 space-y-1 text-xs">
-          <h2 className="font-display text-lg font-semibold">
-            8. Snapshot verification
-          </h2>
-          <p>
-            Immutable record <span className="font-mono">{snapshot.id}</span> (version{' '}
-            {snapshot.version}), created {new Date(snapshot.createdAt).toLocaleString()}.
-          </p>
-          <p className="font-mono text-[11px] text-forestDeep/75 break-all">
-            Hash: {snapshot.hash}
-          </p>
-        </section>
-
         <footer className="print-footer flex items-center justify-between text-[11px] text-forestDeep/70 pt-4 border-t border-forest/15">
-          <span>
-            {snapshot.id} · v{snapshot.version}
-          </span>
-          <span className="font-mono">{snapshot.hash.slice(0, 12)}</span>
+          <span>Rhea Project Brief</span>
+          <span>Version {snapshot.version}</span>
         </footer>
       </main>
     </div>

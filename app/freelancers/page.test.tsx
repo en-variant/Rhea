@@ -1,0 +1,127 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  authFetch: vi.fn(),
+  freelancerName: 'Freelancer One',
+}));
+
+vi.mock('@/components/auth/AuthProvider', () => ({
+  useAuth: () => ({
+    loading: false,
+    user: {
+      id: 'client-1',
+      email: 'client@example.com',
+      name: 'Client',
+      role: 'client',
+    },
+    authFetch: mocks.authFetch,
+  }),
+}));
+
+vi.mock('next/link', () => ({
+  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
+
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+vi.mock('@/components/chat/SendBriefModal', () => ({
+  SendBriefModal: () => null,
+}));
+
+import FreelancersPage from './page';
+
+beforeEach(() => {
+  mocks.freelancerName = 'Freelancer One';
+  mocks.authFetch.mockReset();
+  mocks.authFetch.mockImplementation(async () => ({
+    ok: true,
+    json: async () => ({
+      profiles: [
+        {
+          userId: 'freelancer-1',
+          displayName: mocks.freelancerName,
+          headline: 'Designer',
+          bio: '',
+          industries: ['Hospitality & Food'],
+          services: ['Design'],
+          hourlyRate: null,
+          currency: 'INR',
+          availability: 'available',
+          hoursPerPageOverride: null,
+          location: '',
+          languages: [],
+          portfolio: [],
+          servicePrices: [],
+          isDemo: false,
+        },
+        {
+          userId: 'freelancer-2',
+          displayName: 'Engineer Two',
+          headline: 'Frontend developer',
+          bio: 'Builds responsive web experiences.',
+          industries: ['Tech & SaaS'],
+          services: ['Frontend Build'],
+          hourlyRate: 45,
+          currency: 'USD',
+          availability: 'limited',
+          hoursPerPageOverride: null,
+          location: 'Remote',
+          languages: ['English'],
+          portfolio: [],
+          servicePrices: [],
+          isDemo: false,
+        },
+      ],
+    }),
+  }));
+});
+
+afterEach(cleanup);
+
+describe('freelancer directory refresh', () => {
+  it('keeps the comparison action available after choosing a freelancer', async () => {
+    render(<FreelancersPage />);
+
+    await screen.findByRole('heading', { name: 'Freelancer One' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Compare' })[0]);
+
+    expect(screen.getByText('Compare freelancers')).toBeInTheDocument();
+    expect(screen.getByText('1/3')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Review comparison/ })).toHaveAttribute('href', '#compare');
+  });
+
+  it('searches published profiles and offers a clear-filter flow', async () => {
+    render(<FreelancersPage />);
+
+    expect(await screen.findByRole('heading', { name: 'Freelancer One' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Engineer Two' })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search freelancers' }), {
+      target: { value: 'Hospitality' },
+    });
+
+    expect(screen.getByRole('heading', { name: 'Freelancer One' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Engineer Two' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByRole('heading', { name: 'Engineer Two' })).toBeInTheDocument();
+  });
+
+  it('reloads freelancer profiles when the client returns to the tab', async () => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    render(<FreelancersPage />);
+
+    expect(await screen.findByRole('heading', { name: 'Freelancer One' })).toBeInTheDocument();
+
+    mocks.freelancerName = 'Updated Freelancer';
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(await screen.findByRole('heading', { name: 'Updated Freelancer' })).toBeInTheDocument();
+    expect(mocks.authFetch).toHaveBeenCalledTimes(2);
+  });
+});

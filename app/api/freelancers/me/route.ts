@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     return authError(401, 'unauthorized', 'Sign in to manage your freelancer profile.');
   }
   if (user.role !== 'freelancer') {
-    return authError(401, 'unauthorized', 'Only freelancer accounts have a directory profile.');
+    return authError(403, 'unauthorized', 'Only freelancer accounts have a directory profile.');
   }
   const profile = await getMyFreelancerProfile(user.id);
   return authJson({ ok: true, profile });
@@ -33,7 +33,7 @@ export async function PUT(request: NextRequest) {
     return authError(401, 'unauthorized', 'Sign in to update your freelancer profile.');
   }
   if (user.role !== 'freelancer') {
-    return authError(401, 'unauthorized', 'Only freelancer accounts can publish a profile.');
+    return authError(403, 'unauthorized', 'Only freelancer accounts can publish a profile.');
   }
 
   const parsedBody = await parseJsonBody(request, 16 * 1024);
