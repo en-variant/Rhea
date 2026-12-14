@@ -343,6 +343,20 @@ describe('LandingExperience', () => {
     expect(container.querySelector('#choose-role')?.querySelector('[data-keyboard-open="true"]')).toBeInTheDocument();
   });
 
+  it('keeps visible role controls ready when focus changes', () => {
+    const { container } = renderLanding();
+    const options = container.querySelector<HTMLElement>('[data-role-options]')!;
+    const stage = options.parentElement!;
+    act(() => window.dispatchEvent(new Event('rhea:skip-role-reveal')));
+    expect(options.dataset.controlsReady).toBe('true');
+    fireEvent.focus(screen.getByRole('button', { name: 'Choose Freelancer' }));
+    expect(stage.dataset.keyboardOpen).not.toBe('true');
+    fireEvent.blur(screen.getByRole('button', { name: 'Choose Freelancer' }));
+    expect(options.dataset.controlsReady).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Freelancer' }));
+    expect(screen.getByRole('heading', { name: 'Freelancer sign in' })).toBeInTheDocument();
+  });
+
   it('reveals role cards when they receive keyboard focus before their scroll phase', () => {
     const { container } = renderLanding();
     const options = container.querySelector<HTMLElement>('[data-role-options]');

@@ -121,9 +121,15 @@ export default function ChoosePage() {
       setEntering(true);
       setAuthChecked(true);
       setUser(signedInUser);
-      startWorkspaceTransition();
+      // The animated transition always targets the client workspace.
+      // Route freelancers directly to their own dashboard.
+      if (signedInUser.role === 'freelancer') {
+        router.replace('/freelancer');
+      } else {
+        startWorkspaceTransition();
+      }
     },
-    [setAuthChecked, setUser, startWorkspaceTransition],
+    [router, setAuthChecked, setUser, startWorkspaceTransition],
   );
 
   if (!sessionReady) {

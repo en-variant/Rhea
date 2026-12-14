@@ -222,7 +222,8 @@ export function ChooseYourSide({
     if (optionsRef.current) {
       optionsRef.current.style.opacity = '1';
       optionsRef.current.style.visibility = 'visible';
-      optionsRef.current.style.pointerEvents = 'auto';
+      optionsRef.current.dataset.controlsReady = 'true';
+      optionsRef.current.style.pointerEvents = 'none';
     }
     introRef.current?.style.setProperty('opacity', '0');
     if (introRef.current) introRef.current.style.visibility = 'hidden';
@@ -428,7 +429,9 @@ export function ChooseYourSide({
     targetProgress = progress,
   ) => {
     const reducedMotion = reducedMotionRef.current;
-    const finalState = progress >= 0.98 || modalRestoreRef.current;
+    // Once the role-selection scene is visible, keep its controls stationary.
+    // Scroll interpolation is decorative and must not change the click target.
+    const finalState = progress >= (reducedMotion ? 0.4 : 0.72) || modalRestoreRef.current;
     const keyboardOpen =
       stageRef.current?.dataset.keyboardOpen === 'true';
     const restoreOptions = modalRestoreRef.current;
@@ -465,10 +468,9 @@ export function ChooseYourSide({
     if (options) {
       options.style.opacity = String(sceneBOpacity);
       options.style.visibility = 'visible';
-      options.style.pointerEvents =
-        keyboardOpen || restoreOptions || finalState || (sceneBOpacity > 0.98 && progress > 0.8)
-          ? 'auto'
-          : 'none';
+      options.dataset.controlsReady = String(keyboardOpen || restoreOptions || finalState);
+      // Only the actual controls receive pointer events, never the full overlay.
+      options.style.pointerEvents = 'none';
     }
     if (scrollHintRef.current) {
       scrollHintRef.current.dataset.hidden = String(targetProgress > 0.015);
@@ -803,15 +805,21 @@ export function ChooseYourSide({
           className={styles.options}
           data-role-options
           style={{ opacity: 0, visibility: 'visible' }}
+          data-controls-ready="false"
           onFocusCapture={() => {
-            updateKeyboardVisibility(true);
+            // Pointer focus on already visible controls should never move them.
+            if (optionsRef.current?.dataset.controlsReady !== 'true') {
+              updateKeyboardVisibility(true);
+            }
           }}
           onBlurCapture={(event) => {
             if (
               !(event.relatedTarget instanceof Node) ||
               !event.currentTarget.contains(event.relatedTarget)
             ) {
-              updateKeyboardVisibility(false);
+              if (stageRef.current?.dataset.keyboardOpen === 'true') {
+                updateKeyboardVisibility(false);
+              }
             }
           }}
         >
@@ -869,6 +877,7 @@ export function ChooseYourSide({
             <button
               type="button"
               className={styles.signInButton}
+              data-interactive-motion-surface
               onClick={(event) => onOpenSignIn(event.currentTarget)}
               disabled={entering}
             >
@@ -878,6 +887,7 @@ export function ChooseYourSide({
               <button
                 type="button"
                 className={styles.demoButton}
+                data-interactive-motion-surface
                 onClick={(event) => launchDemo(event.currentTarget)}
                 disabled={entering || demoLoading}
               >
