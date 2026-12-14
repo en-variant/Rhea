@@ -14,7 +14,7 @@ import {
   scheduleAutomatedDemoReply,
 } from '@/lib/chat/repo';
 import { CreateConversationSchema } from '@/lib/chat/schema';
-import { getMyFreelancerProfile } from '@/lib/freelancers/repo';
+import { listPublicFreelancerProfiles } from '@/lib/freelancers/repo';
 import {
   getBriefSnapshotById,
   getSnapshotTitlesForConversations,
@@ -72,8 +72,12 @@ export async function POST(request: NextRequest) {
 
   if (snapRes.snapshot.ownerUserId !== user.id) return authError(403, 'unauthorized', 'You can only send your own brief.');
 
-  const freelancer = await getMyFreelancerProfile(parsed.data.freelancerUserId);
-  if (!freelancer || !freelancer.showInDirectory) {
+  // Use the same public directory projection that the client selected from.
+  // It includes both current and published legacy profiles, not hidden ones.
+  const freelancer = (await listPublicFreelancerProfiles()).find(
+    profile => profile.userId === parsed.data.freelancerUserId,
+  );
+  if (!freelancer) {
     return authError(404, 'invalid_input', 'Freelancer not found.');
   }
 

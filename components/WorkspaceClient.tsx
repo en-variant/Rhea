@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { RoleRefusal } from '@/components/auth/RoleRefusal';
 import { useAuth } from '@/components/auth/AuthProvider';
@@ -16,6 +16,10 @@ export default function WorkspaceClient({ user }: { user: AuthUser }) {
   const { setUser: setAuthUser } = useAuth();
   const setUser = useRheaStore((state) => state.setUser);
   const setAuthChecked = useRheaStore((state) => state.setAuthChecked);
+
+  // This user has been verified by the server on /workspace. Synchronize
+  // the shared client auth context before navigating to the public directory.
+  useEffect(() => { setAuthUser(user); }, [setAuthUser, user]);
 
   const handleLogout = useCallback(async () => {
     const response = await fetch('/api/auth/logout', {

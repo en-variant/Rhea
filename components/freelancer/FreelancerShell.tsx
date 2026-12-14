@@ -36,6 +36,32 @@ export function FreelancerShell({
   const [signOutDialogOpen, setSignOutDialogOpen] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+
+    function onOutsidePointer(event: PointerEvent) {
+      if (event.target instanceof Node && !accountMenuRef.current?.contains(event.target)) {
+        setAccountOpen(false);
+      }
+    }
+
+    function onEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setAccountOpen(false);
+        accountButtonRef.current?.focus();
+      }
+    }
+
+    document.addEventListener('pointerdown', onOutsidePointer);
+    document.addEventListener('keydown', onEscape);
+    return () => {
+      document.removeEventListener('pointerdown', onOutsidePointer);
+      document.removeEventListener('keydown', onEscape);
+    };
+  }, [accountOpen]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -51,6 +77,7 @@ export function FreelancerShell({
   function requestSignOut() {
     setSignOutError(null);
     setMobileOpen(false);
+    setAccountOpen(false);
     setSignOutDialogOpen(true);
   }
 
@@ -117,22 +144,41 @@ export function FreelancerShell({
           <div className="flex items-center gap-2 sm:gap-3">
             {!user.guest && <NotificationCenter authFetch={authFetch} user={user} />}
 
-            <Link
-              href="/account"
-              className="hidden items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-2 text-sm font-medium text-forestDeep hover:bg-forest/5 sm:inline-flex"
-            >
-              <User className="h-4 w-4 text-forest" aria-hidden="true" />
-              <span className="max-w-[140px] truncate">{user.name}</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={requestSignOut}
-              className="hidden items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-2 text-sm font-medium text-forestDeep hover:bg-forest/5 disabled:opacity-60 sm:inline-flex cursor-pointer"
-            >
-              <LogOut className="h-4 w-4 text-forest" aria-hidden="true" />
-              <span>Sign out</span>
-            </button>
+            <div ref={accountMenuRef} className="relative hidden md:block">
+              <button
+                ref={accountButtonRef}
+                type="button"
+                aria-label="Account menu"
+                aria-expanded={accountOpen}
+                aria-controls={accountOpen ? 'freelancer-account-menu' : undefined}
+                onClick={() => setAccountOpen((open) => !open)}
+                className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-forest/20 bg-cream text-forestDeep hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+              >
+                {accountOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
+              </button>
+              {accountOpen && (
+                <div id="freelancer-account-menu" className="absolute right-0 top-full z-40 mt-2 w-56 rounded-2xl border border-forest/15 bg-cream p-2 shadow-xl">
+                  <Link
+                    href="/account"
+                    onClick={() => setAccountOpen(false)}
+                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-forestDeep hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-forest"
+                  >
+                    <User className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{user.name}</span>
+                  </Link>
+                  <div className="my-1 border-t border-forest/15" />
+                  <button
+                    type="button"
+                    disabled={signingOut}
+                    onClick={requestSignOut}
+                    className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-coralInk hover:bg-coral/10 focus-visible:outline-2 focus-visible:outline-forest disabled:opacity-60"
+                  >
+                    <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span>{signingOut ? 'Signing out...' : 'Sign out'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
 
             <button
               type="button"

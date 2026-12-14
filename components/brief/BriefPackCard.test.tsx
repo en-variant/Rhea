@@ -81,6 +81,8 @@ describe('BriefPackCard animated actions', () => {
       await Promise.resolve();
     });
     expect(pushMock).toHaveBeenCalledWith('/freelancers');
-    expect(sendButton).toHaveAccessibleName('Sent!');
+    expect(sendButton).toHaveAccessibleName('Send to a freelancer');
+    expect(sendButton).toBeEnabled();
+    expect(screen.queryByText('Sent!')).not.toBeInTheDocument();
   });
 });

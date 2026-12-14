@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Check, Copy, ExternalLink, FileCheck2, Globe, Printer, RefreshCw, Rocket } from 'lucide-react';
+import { Copy, ExternalLink, FileCheck2, Globe, Printer, RefreshCw, Rocket } from 'lucide-react';
 import { AnimatedButtonLabel } from '@/components/AnimatedButtonLabel';
 import { Button } from '@/components/ui/AuthPrimitives';
 import type { BriefSnapshotRecord, BriefSnapshotState } from '@/lib/snapshots/schema';
@@ -37,7 +37,7 @@ export function BriefPackCard() {
   const [publishing, setPublishing] = useState(false);
   const [publishedJobId, setPublishedJobId] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
-  const [sendPhase, setSendPhase] = useState<'idle' | 'flying' | 'sent'>('idle');
+  const [sendPhase, setSendPhase] = useState<'idle' | 'flying'>('idle');
   const openTimer = useRef<number | null>(null);
   const sendTimer = useRef<number | null>(null);
 
@@ -212,9 +212,14 @@ export function BriefPackCard() {
   };
 
   const completeSend = async () => {
-    setSendPhase('sent');
-    const succeeded = await handleFindFreelancer();
-    if (!succeeded) setSendPhase('idle');
+    setSendPhase('flying');
+    // Saving a snapshot and opening the directory does not send a request.
+    // Only SendBriefModal may report success after creating the conversation.
+    try {
+      await handleFindFreelancer();
+    } finally {
+      setSendPhase('idle');
+    }
   };
 
   const handleSendClick = () => {
@@ -362,18 +367,6 @@ export function BriefPackCard() {
           >
             <span className="relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center overflow-visible">
               <AnimatePresence mode="wait" initial={false}>
-                {sendPhase === 'sent' ? (
-                  <motion.span
-                    key="sent-check"
-                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.6 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.7 }}
-                    transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
-                    className="inline-flex"
-                  >
-                    <Check className="h-3.5 w-3.5 text-[#8FD3A8]" aria-hidden="true" />
-                  </motion.span>
-                ) : (
                   <motion.span
                     key="send-rocket"
                     initial={false}
@@ -389,13 +382,12 @@ export function BriefPackCard() {
                     ) : null}
                     <Rocket className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
                   </motion.span>
-                )}
               </AnimatePresence>
             </span>
             <AnimatedButtonLabel
               idleText="Send to a freelancer"
-              activeText="Sent!"
-              isActive={sendPhase === 'sent'}
+              activeText="Preparing brief…"
+              isActive={sendPhase === 'flying'}
             />
           </button>
         </div>

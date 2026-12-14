@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   authFetch: vi.fn(),
+  snapshotQuery: '',
+  snapshotReadFails: false,
+  isSignedIn: true,
   freelancerName: 'Freelancer One',
   snapshot: { id: 'snap_test', ownerUserId: 'client-1', title: 'Saved cafe brief', version: 1, createdAt: '2026-12-14T00:00:00.000Z', summary: { confirmedCount: 1, pagesCount: 2, sectionsCount: 3 }, state: { projectType: 'website' } },
 }));
@@ -12,12 +15,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/components/auth/AuthProvider', () => ({
   useAuth: () => ({
     loading: false,
-    user: {
+    user: mocks.isSignedIn ? {
       id: 'client-1',
       email: 'client@example.com',
       name: 'Client',
       role: 'client',
-    },
+    } : null,
     authFetch: mocks.authFetch,
   }),
 }));
@@ -29,7 +32,7 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mocks.snapshotQuery),
 }));
 
 vi.mock('@/components/chat/SendBriefModal', () => ({
@@ -40,10 +43,16 @@ import FreelancersPage from './page';
 
 beforeEach(() => {
   mocks.freelancerName = 'Freelancer One';
+  mocks.snapshotQuery = '';
+  mocks.snapshotReadFails = false;
+  mocks.isSignedIn = true;
+  window.history.replaceState(null, '', '/freelancers');
   mocks.authFetch.mockReset();
   mocks.authFetch.mockImplementation(async (url: string) => {
     if (url === '/api/snapshots') return { ok: true, json: async () => ({ snapshots: [mocks.snapshot] }) };
-    if (url === '/api/snapshots/snap_test') return { ok: true, json: async () => ({ snapshot: mocks.snapshot }) };
+    if (url === '/api/snapshots/snap_test') return mocks.snapshotReadFails
+      ? { ok: false, status: 404, json: async () => ({ message: 'Snapshot not found.' }) }
+      : { ok: true, json: async () => ({ snapshot: mocks.snapshot }) };
     return {
       ok: true,
       json: async () => ({
@@ -125,6 +134,33 @@ describe('freelancer directory refresh', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Send brief' })[0]);
     expect(screen.getByRole('dialog')).toHaveTextContent('Sharing snap_test');
     expect(screen.queryByText('Compare freelancers')).not.toBeInTheDocument();
+  });
+
+  it('opens the exact saved brief from the address bar even when the route search params are missing', async () => {
+    window.history.replaceState(null, '', '/freelancers?snapshot=snap_test');
+    render(<FreelancersPage />);
+    expect(await screen.findByText('Brief ready to share')).toBeInTheDocument();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Send brief' }))[0]);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Sharing snap_test');
+  });
+
+  it('uses the same owned snapshot returned by the saved briefs API if the individual route fails', async () => {
+    mocks.snapshotQuery = 'snapshot=snap_test';
+    mocks.snapshotReadFails = true;
+    render(<FreelancersPage />);
+    expect(await screen.findByText('Brief ready to share')).toBeInTheDocument();
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Send brief' }))[0]);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Sharing snap_test');
+  });
+
+  it('preserves the attached snapshot during sign-in instead of silently asking for a new brief', async () => {
+    mocks.snapshotQuery = 'snapshot=snap_test';
+    mocks.isSignedIn = false;
+    render(<FreelancersPage />);
+    expect(await screen.findByRole('link', { name: 'Sign in as client' })).toHaveAttribute(
+      'href', '/login?next=%2Ffreelancers%3Fsnapshot%3Dsnap_test',
+    );
+    expect(screen.queryByRole('button', { name: 'Send brief' })).not.toBeInTheDocument();
   });
 
   it('reloads freelancer profiles when the client returns to the tab', async () => {

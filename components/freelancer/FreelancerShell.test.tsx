@@ -92,6 +92,47 @@ describe('FreelancerShell navigation', () => {
     );
   });
 
+  it('keeps account and sign out inside the desktop account dropdown', () => {
+    render(<FreelancerShell user={user}><div>Workspace</div></FreelancerShell>);
+
+    const menu = screen.getByRole('button', { name: 'Account menu' });
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('link', { name: user.name })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+
+    fireEvent.click(menu);
+    expect(menu).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: user.name })).toHaveAttribute('href', '/account');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('dismisses the account dropdown on Escape and outside pointer press', () => {
+    render(<FreelancerShell user={user}><div>Workspace</div></FreelancerShell>);
+    const menu = screen.getByRole('button', { name: 'Account menu' });
+    fireEvent.click(menu);
+    fireEvent.keyDown(screen.getByRole('link', { name: user.name }), { key: 'Escape' });
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    expect(menu).toHaveFocus();
+    fireEvent.click(menu);
+    fireEvent.pointerDown(screen.getByText('Workspace'));
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps account and sign-out available in the mobile navigation menu', () => {
+    render(<FreelancerShell user={user}><div>Workspace</div></FreelancerShell>);
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+    const navigation = screen.getByRole('navigation', { name: 'Mobile freelancer navigation' });
+    expect(within(navigation).getByRole('link', { name: 'Account (Freelancer)' })).toHaveAttribute('href', '/account');
+    fireEvent.click(within(navigation).getByRole('button', { name: 'Sign out' }));
+    expect(screen.queryByRole('navigation', { name: 'Mobile freelancer navigation' })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
   it('opens the sign-out confirmation from the logo and stays when cancelled', () => {
     render(
       <FreelancerShell user={user}>
@@ -121,6 +162,7 @@ describe('FreelancerShell navigation', () => {
       </FreelancerShell>,
     );
 
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     const dialog = screen.getByRole('dialog');
     fireEvent(dialog, new Event('cancel', { bubbles: false, cancelable: true }));

@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, Check, MapPin, Scale, Search, Send, X } from 'lucide-react';
@@ -20,14 +20,29 @@ import type { BriefSnapshotRecord } from '@/lib/snapshots/schema';
 
 function FreelancersDirectoryContent() {
   const searchParams = useSearchParams();
-  const attachedSnapshotId = searchParams.get('snapshot');
-  const [chosenSnapshotId, setChosenSnapshotId] = useState<string | null>(null);
-  const snapshotId = chosenSnapshotId ?? attachedSnapshotId;
-  const { loading: authLoading, user, authFetch } = useAuth();
+  const routeSnapshotId = searchParams.get('snapshot');
+  // Static-shell/client navigation can briefly omit the query. Recover the
+  // exact ID from the address bar after hydration, never from a different brief.
+  const [browserSnapshotId, setBrowserSnapshotId] = useState<string | null>(null);
+  useEffect(() => {
+    setBrowserSnapshotId(new URLSearchParams(window.location.search).get('snapshot'));
+  }, [routeSnapshotId]);
+  const attachedSnapshotId = routeSnapshotId ?? browserSnapshotId;
+  const [briefSelection, setBriefSelection] = useState<{ attachedId: string | null; selectedId: string } | null>(null);
+  const snapshotId = briefSelection?.attachedId === attachedSnapshotId ? briefSelection.selectedId : attachedSnapshotId;
+  const { loading: authLoading, user, authFetch, refreshSession } = useAuth();
   const userId = user?.id;
   const isClient = user?.role === 'client' && !user.guest;
-  const [snapshot, setSnapshot] = useState<BriefSnapshotRecord | null>(null);
-  const [snapshotError, setSnapshotError] = useState("");
+  const recoveredSession = useRef(false);
+  const [checkingSession, setCheckingSession] = useState(false);
+  useEffect(() => {
+    if (authLoading || user || recoveredSession.current || !refreshSession) return;
+    recoveredSession.current = true;
+    setCheckingSession(true);
+    void refreshSession().finally(() => setCheckingSession(false));
+  }, [authLoading, user, refreshSession]);
+  const [fetchedSnapshot, setFetchedSnapshot] = useState<BriefSnapshotRecord | null>(null);
+  const [loadFailure, setLoadFailure] = useState<{ id: string; message: string } | null>(null);
   const [savedBriefs, setSavedBriefs] = useState<BriefSnapshotRecord[]>([]);
   const [briefListError, setBriefListError] = useState('');
   useEffect(() => {
@@ -37,26 +52,42 @@ function FreelancersDirectoryContent() {
       .then(async response => {
         if (!response.ok) throw new Error('Could not load saved briefs.');
         const data = await response.json() as { snapshots?: BriefSnapshotRecord[] };
-        if (!cancelled) setSavedBriefs((data.snapshots ?? []).filter(row => row.ownerUserId === userId));
+        if (!Array.isArray(data.snapshots)) throw new Error('Invalid saved brief response.');
+        if (!cancelled) {
+          setSavedBriefs(data.snapshots.filter(row => row.ownerUserId === userId));
+          setBriefListError('');
+        }
       })
       .catch(() => { if (!cancelled) setBriefListError('Could not load saved briefs. Refresh to retry.'); });
     return () => { cancelled = true; };
   }, [authFetch, authLoading, userId, isClient]);
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!snapshotId || !userId || !isClient) return;
+    if (authLoading || !snapshotId || !userId || !isClient) return;
     let cancelled = false;
     authFetch('/api/snapshots/' + encodeURIComponent(snapshotId), { cache: 'no-store' })
-      .then(async r => { if (!r.ok) throw new Error(); return r.json(); })
-      .then(data => { if (!cancelled) { setSnapshot(data.snapshot); setSnapshotError(""); } })
-      .catch(() => { if (!cancelled) setSnapshotError("Could not load the attached brief. Return to your project and reopen it before sending."); })
+      .then(async response => {
+        const data = await response.json() as { snapshot?: BriefSnapshotRecord; message?: string };
+        if (!response.ok || !data.snapshot || data.snapshot.id !== snapshotId || data.snapshot.ownerUserId !== userId) {
+          throw new Error(data.message || 'Could not verify the attached brief (' + response.status + ').');
+        }
+        if (!cancelled) { setFetchedSnapshot(data.snapshot); setLoadFailure(null); }
+      })
+      .catch(error => {
+        if (!cancelled) setLoadFailure({ id: snapshotId, message: error instanceof Error ? error.message : 'Could not load the attached brief.' });
+      });
     return () => { cancelled = true; };
   }, [authFetch, authLoading, snapshotId, userId, isClient]);
-  const snapshotLoading = Boolean(
-    snapshotId &&
-    (authLoading || (user && !user.guest && !snapshotError && snapshot?.id !== snapshotId)),
-  );
+
+  // The authenticated list is an independent authoritative source for the same
+  // immutable snapshot (e.g. when the individual dynamic route fails).
+  const snapshot = isClient && snapshotId && userId
+    ? (fetchedSnapshot?.id === snapshotId && fetchedSnapshot.ownerUserId === userId
+      ? fetchedSnapshot
+      : savedBriefs.find(row => row.id === snapshotId && row.ownerUserId === userId) ?? null)
+    : null;
+  const snapshotError = !snapshot && loadFailure?.id === snapshotId ? loadFailure.message : '';
+  const snapshotLoading = Boolean(authLoading || checkingSession || (snapshotId && isClient && !snapshotError && !snapshot));
 
   const [profiles, setProfiles] = useState<PublicFreelancerProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -119,7 +150,10 @@ function FreelancersDirectoryContent() {
   const confirmedCount = summary?.confirmedCount ?? 0;
   const pagesCount = summary?.pagesCount ?? 0;
   const sectionsCount = summary?.sectionsCount ?? 0;
-  const canSendBrief = Boolean(isClient && snapshotId && snapshot?.id === snapshotId && snapshot.ownerUserId === userId && !snapshotError);
+  const canSendBrief = Boolean(isClient && snapshotId && snapshot?.id === snapshotId && snapshot.ownerUserId === userId);
+  const prepareBriefHref = snapshotId && !isClient
+    ? '/login?next=' + encodeURIComponent('/freelancers?snapshot=' + encodeURIComponent(snapshotId))
+    : '/workspace';
   const hasActiveFilters = Boolean(
     query.trim() ||
     industry !== 'All' ||
@@ -253,6 +287,8 @@ function FreelancersDirectoryContent() {
                 <p className="text-sm font-semibold">Loading your saved brief</p>
                 <p className="mt-0.5 text-xs text-forestDeep/70">Your scope will be used to calculate estimates and shared only when you choose to send it.</p>
               </>
+            ) : snapshotId && !isClient ? (
+              <p role="alert" className="text-sm font-medium text-coralInk">Sign in with the client account that saved this brief to send it.</p>
             ) : (
               <>
                 <p className="text-sm font-semibold">Start with a saved brief</p>
@@ -264,8 +300,8 @@ function FreelancersDirectoryContent() {
             <label className="block text-xs font-semibold">
               Select saved brief
               <select value={snapshotId ?? ''} onChange={event => {
-                setSnapshotError('');
-                setChosenSnapshotId(event.target.value);
+                setLoadFailure(null);
+                setBriefSelection({ attachedId: attachedSnapshotId, selectedId: event.target.value });
               }} className="mt-1 block max-w-full rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm">
                 <option value="">Choose a brief</option>
                 {savedBriefs.map(brief => <option key={brief.id} value={brief.id}>{brief.title} · v{brief.version} · {new Date(brief.createdAt).toLocaleString()}</option>)}
@@ -276,8 +312,8 @@ function FreelancersDirectoryContent() {
           {snapshotLoading ? (
             <span role="status" className="text-sm font-medium text-forestDeep/70">Loading your saved brief…</span>
           ) : !canSendBrief && (
-            <Link href="/workspace" className="inline-flex min-h-10 items-center justify-center rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-cream hover:bg-forestDeep">
-              {snapshotError ? 'Return to your brief' : 'Build your brief'} <Send className="ml-1 h-4 w-4" aria-hidden="true" />
+            <Link href={prepareBriefHref} className="inline-flex min-h-10 items-center justify-center rounded-xl bg-forest px-4 py-2 text-sm font-semibold text-cream hover:bg-forestDeep">
+              {snapshotId && !isClient ? 'Sign in as client' : snapshotError ? 'Return to your brief' : 'Build your brief'} <Send className="ml-1 h-4 w-4" aria-hidden="true" />
             </Link>
           )}
         </div>
@@ -530,13 +566,15 @@ function FreelancersDirectoryContent() {
                         <Send className="h-3.5 w-3.5" aria-hidden="true" />
                         Send brief
                       </Button>
+                    ) : snapshotLoading ? (
+                      <Button variant="primary" disabled className="min-h-11! px-2! py-2! text-xs!">Loading brief…</Button>
                     ) : (
                       <Link
-                        href="/workspace"
+                        href={prepareBriefHref}
                         className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-forest px-3 py-2 text-xs font-semibold text-cream hover:bg-forestDeep"
                       >
                         <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                        Prepare brief
+                        {snapshotId && !isClient ? 'Sign in to send' : snapshotError ? 'Reopen brief' : 'Prepare brief'}
                       </Link>
                     )}
                     <Button

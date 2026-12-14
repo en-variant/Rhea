@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
-import { POST as createConversation } from '@/app/api/conversations/route';
+import { GET as listConversations, POST as createConversation } from '@/app/api/conversations/route';
 import { GET as getConversation, PATCH as updateConversation } from '@/app/api/conversations/[id]/route';
 import { GET as getMessages } from '@/app/api/conversations/[id]/messages/route';
 import { MemoryAuthRepo } from '@/lib/auth/repo.memory';
@@ -130,6 +130,55 @@ afterEach(() => {
 });
 
 describe('authenticated brief acceptance workflow', () => {
+  it('sends a brief to a published legacy freelancer and exposes the request in both inboxes', async () => {
+    // A merged profile may exist only in the auth repository, not freelancerProfiles.
+    _resetFreelancersMemoryForTest();
+    await repo.updateUserProfile('free-identity', {
+      freelancerProfile: {
+        headline: 'Freelance website developer',
+        bio: 'Design and development for small businesses.',
+        skills: ['Full Website', 'Design'],
+        experienceYears: 3,
+        availability: 'available',
+        portfolioUrl: '',
+        published: true,
+      },
+    });
+    const created = await createBriefSnapshot('client-identity', {
+      briefKey: 'legacy-handoff', title: 'Cafe ordering site', isPublic: false, state: briefState,
+    });
+    if (!created.ok) throw new Error(created.error);
+    const conversation = await createRequest(created.snapshot.id);
+    const clientInbox = await listConversations(await request('/api/conversations', 'client-identity', 'client'));
+    const freelancerInbox = await listConversations(await request('/api/conversations', 'free-identity', 'freelancer'));
+    expect(clientInbox.status).toBe(200);
+    expect(freelancerInbox.status).toBe(200);
+    expect((await clientInbox.json()).conversations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: conversation.id, status: 'requested', snapshotId: created.snapshot.id }),
+    ]));
+    expect((await freelancerInbox.json()).conversations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: conversation.id, status: 'requested', viewerCanAccept: true }),
+    ]));
+    const accepted = await updateConversation(
+      await request('/api/conversations/' + conversation.id, 'free-identity', 'freelancer', 'PATCH', { action: 'accept' }),
+      params(conversation.id),
+    );
+    expect(accepted.status).toBe(200);
+    expect((await accepted.json()).conversation.status).toBe('accepted');
+  });
+
+  it('rejects a freelancer whose legacy profile is not published', async () => {
+    _resetFreelancersMemoryForTest();
+    const created = await createBriefSnapshot('client-identity', {
+      briefKey: 'private-handoff', title: 'Cafe ordering site', isPublic: false, state: briefState,
+    });
+    if (!created.ok) throw new Error(created.error);
+    const response = await createConversation(await request('/api/conversations', 'client-identity', 'client', 'POST', {
+      freelancerUserId: 'free-identity', snapshotId: created.snapshot.id, consentConfirmed: true,
+    }));
+    expect(response.status).toBe(404);
+  });
+
   it('creates one project per request, preserves the sent snapshot and returns server ownership', async () => {
     const snapshot = await createBriefSnapshot('client-identity', {
       briefKey: 'cafe-v1',
