@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { Logo } from '@/components/Logo';
-import { useAuth } from '@/components/auth/AuthProvider';
+import { useOptionalAuth } from '@/components/auth/AuthProvider';
 
 export function StudioNavigation() {
-  const { user } = useAuth();
+  const auth = useOptionalAuth();
+  const user = auth?.user ?? null;
 
   return (
     <header className="shrink-0 border-b border-forest/15 bg-cream text-forestDeep">

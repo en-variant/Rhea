@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import Link from 'next/link';
-import { ChevronRight, FileText, LogIn, LogOut, Menu, MessageSquare, RotateCcw, SlidersHorizontal, Sparkles, UserCircle2, UserPlus, Users } from 'lucide-react';
+import { ChevronRight, FileText, LogIn, LogOut, MessageSquare, RotateCcw, SlidersHorizontal, Sparkles, UserCircle2, UserPlus, Users } from 'lucide-react';
 import { Logo, LogoIcon } from '@/components/Logo';
 import { HeaderRow } from '@/components/HeaderRow';
 import { ProgressPath } from '@/components/steps/ProgressPath';
@@ -61,7 +62,7 @@ export function AppHeader({
       cancelled = true;
       window.clearInterval(id);
     };
-  }, [authFetch, user.guest]);
+  }, [user.guest]);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const logoutLabel = user.guest ? 'Exit guest' : 'Sign out';
   const logoutPendingLabel = user.guest ? 'Exiting guest mode…' : 'Signing out…';
@@ -138,7 +139,6 @@ export function AppHeader({
             aiConsent={aiConsent}
             aiEnabled={aiEnabled}
             onSetAiEnabled={onSetAiEnabled}
-            unreadCount={unreadCount}
           /></div>
         }
       />

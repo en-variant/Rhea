@@ -18,7 +18,6 @@ import {
   LoaderCircle,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
-import { EMPTY_STATES } from '@/lib/copy';
 import { getQuestion, getTopicsForProject } from '@/lib/engine';
 import { getDecisionProgress } from '@/lib/progress';
 import type { Answer, ChecklistOption, Item, OptionId, Question } from '@/lib/schemas';
@@ -216,7 +215,11 @@ export function StepDecide() {
   }, [analysis, answers, aiQuestions]);
   const openItems = useMemo(() => {
     if (!analysis) return [];
-    const topicIds = sessionTopicIds.length ? sessionTopicIds : initialTopicIds;
+    const activeSessionTopicIds = sessionTopicIds.filter((topicId) =>
+      analysis.items.some((item) => item.topicId === topicId) ||
+      aiQuestions.some((question) => question.topicId === topicId)
+    );
+    const topicIds = activeSessionTopicIds.length ? activeSessionTopicIds : initialTopicIds;
     return topicIds.flatMap((topicId) => {
       const item = analysis.items.find((candidate) => candidate.topicId === topicId);
       if (item) return [item];
@@ -439,6 +442,13 @@ export function StepDecide() {
     };
   }, [analysis?.projectType, baseQuestion, rewordedQuestions, revision, setRewordedQuestion]);
 
+  useEffect(() => {
+    const aiStillLoading = aiQuestionState.status === 'loading' && aiEnabled;
+    if (!aiStillLoading && analysis && (openItems.length === 0 || !currentItem || !displayQuestion)) {
+      setCurrentStep(4);
+    }
+  }, [aiEnabled, aiQuestionState.status, analysis, currentItem, displayQuestion, openItems.length, setCurrentStep]);
+
   if (!analysis) return null;
 
   if (waitingForAi && aiQuestionState.status === 'loading') {
@@ -455,37 +465,7 @@ export function StepDecide() {
   }
 
   if (openItems.length === 0 || !currentItem || !displayQuestion) {
-    return (
-      <section className="flex h-full min-h-0 items-center justify-center overflow-y-auto p-4 text-center">
-        <div className="paper-card rounded-3xl border border-forest/15 p-8">
-          <p className="font-hand text-2xl text-coralText mb-2">All clear!</p>
-          <h2 className="font-display text-3xl font-semibold text-forestDeep mb-3">
-            {EMPTY_STATES[2]}
-          </h2>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                const skipped = useRheaStore.getState().designSkipped;
-                if (!skipped) router.push('/studio/gate');
-                else setCurrentStep(4);
-              }}
-              className="inline-flex items-center gap-2 rounded-xl bg-forest px-5 py-3 text-sm font-medium text-cream hover:bg-forestDeep cursor-pointer"
-            >
-              <span>Continue to design studio</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setCurrentStep(4)}
-              className="inline-flex items-center gap-2 rounded-xl border border-forest/20 bg-cream px-4 py-3 text-sm font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
-            >
-              <span>Open brief &amp; checklist</span>
-            </button>
-          </div>
-        </div>
-      </section>
-    );
+    return null;
   }
 
   function goNextOrFinish(direction: CardNavDirection = 'forward') {

@@ -9,6 +9,7 @@ const { auth } = vi.hoisted(() => ({ auth: { user: null as AuthUser | null } }))
 
 vi.mock('@/components/auth/AuthProvider', () => ({
   useAuth: () => auth,
+  useOptionalAuth: () => auth,
 }));
 
 afterEach(() => {
