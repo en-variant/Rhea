@@ -24,7 +24,11 @@ import {
   signAccessToken,
   signRefreshToken,
 } from '@/lib/auth/tokens';
-import { toPublicUser, type Currency } from '@/lib/auth/types';
+import {
+  EMPTY_FREELANCER_PROFILE,
+  toPublicUser,
+  type Currency,
+} from '@/lib/auth/types';
 import { upsertFreelancerProfile } from '@/lib/freelancers/repo';
 import type { FREELANCER_CURRENCIES } from '@/lib/freelancers/schema';
 
