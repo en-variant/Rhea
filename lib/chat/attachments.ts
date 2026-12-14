@@ -6,7 +6,12 @@ import { DESIGN_LEVELS, estimateRows, moneyRange, type DesignLevel } from '@/lib
 import { inspectBrief, type ImportedBrief } from '@/lib/freelancer';
 import { decodeBriefArchive } from '@/lib/share';
 
+// Netlify request bodies are limited at the deployment edge. This raw-file
+// ceiling leaves ample room for base64 and JSON overhead under a 6 MB limit.
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
+export const NETLIFY_REQUEST_BYTES = 6 * 1024 * 1024;
+export const MAX_ATTACHMENT_REQUEST_BYTES =
+  Math.ceil(MAX_FILE_BYTES / 3) * 4 + 4096;
 export const FILE_TYPES = {
   pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',

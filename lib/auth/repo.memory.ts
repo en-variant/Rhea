@@ -207,6 +207,26 @@ export class MemoryAuthRepo implements AuthRepo {
     return count;
   }
 
+  async createBriefIfMissing(input: SaveBriefInput): Promise<BriefRecord> {
+    const id = input._id ?? randomUUID();
+    const existing = this.briefs.get(id);
+    if (existing) {
+      if (existing.userId !== input.userId) {
+        throw new Error('Cannot create a project owned by another user.');
+      }
+      return { ...existing };
+    }
+    const record: BriefRecord = {
+      _id: id,
+      userId: input.userId,
+      title: input.title,
+      state: input.state,
+      updatedAt: new Date(),
+    };
+    this.briefs.set(id, record);
+    return { ...record };
+  }
+
   async saveBrief(input: SaveBriefInput): Promise<BriefRecord> {
     const id = input._id ?? randomUUID();
     const existing = this.briefs.get(id);

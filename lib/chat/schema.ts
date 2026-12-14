@@ -56,6 +56,12 @@ export interface ConversationRecord {
   clientName: string;
   freelancerUserId: string;
   freelancerName: string;
+  senderId?: string;
+  recipientId?: string;
+  projectId?: string;
+  viewerCanAccept?: boolean;
+  viewerCanDecline?: boolean;
+  viewerCanWithdraw?: boolean;
   snapshotId: string;
   status: ConversationStatus;
   declineReason?: string;
@@ -71,12 +77,19 @@ export interface ConversationRecord {
 export interface MessageRecord {
   id: string;
   conversationId: string;
-  senderUserId: string;
+  senderUserId?: string;
+  isMine?: boolean;
+  requestId?: string;
+  projectId?: string;
+  snapshotId?: string;
+  clientMessageId?: string;
+  revision?: number;
   kind: MessageKind;
   body: string;
   label?: string;
   attachment?: AttachmentMeta;
   attachmentData?: AttachmentData;
+  sequence?: number;
   createdAt: string;
 }
 

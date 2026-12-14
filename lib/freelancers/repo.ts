@@ -1,5 +1,6 @@
 import type { Collection, Db } from 'mongodb';
 import { getMongoClient } from '@/lib/auth/repo.mongo';
+import { ensureMongoIndex } from '@/lib/mongo-indexes';
 import {
   toPublicFreelancerProfile,
   type FreelancerProfileInput,
@@ -31,8 +32,8 @@ async function getFreelancersDb(): Promise<Db | null> {
   if (!globalForFreelancers.__rheaFreelancersIndexReady) {
     const col = db.collection<FreelancerProfileRecord>('freelancerProfiles');
     await Promise.all([
-      col.createIndex({ userId: 1 }, { unique: true }),
-      col.createIndex({ showInDirectory: 1, availability: 1 }),
+      ensureMongoIndex(col, 'freelancerProfiles', { userId: 1 }, { unique: true }),
+      ensureMongoIndex(col, 'freelancerProfiles', { showInDirectory: 1, availability: 1 }),
     ]);
     globalForFreelancers.__rheaFreelancersIndexReady = true;
   }

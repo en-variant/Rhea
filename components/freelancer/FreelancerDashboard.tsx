@@ -63,6 +63,8 @@ export function FreelancerDashboard({
   const [selected, setSelected] = useState<string | null>(null);
   const [link, setLink] = useState("");
   const [receivedId, setReceivedId] = useState("");
+  const [receivedConversationId, setReceivedConversationId] = useState("");
+  const [receivedProjectId, setReceivedProjectId] = useState("");
   const [incoming, setIncoming] = useState<ConversationRecord[]>([]);
   const [incomingError, setIncomingError] = useState("");
   const [incomingLoading, setIncomingLoading] = useState(!user.guest);
@@ -95,8 +97,13 @@ export function FreelancerDashboard({
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      const id = new URLSearchParams(window.location.hash.slice(1)).get("received");
+      const params = new URLSearchParams(window.location.hash.slice(1));
+      const id = params.get("received");
+      const conversationId = params.get("conversation");
+      const projectId = params.get("project");
       if (id && /^snap_[a-zA-Z0-9-]{1,80}$/.test(id)) setReceivedId(id);
+      if (conversationId && /^conv_[a-zA-Z0-9-]{1,80}$/.test(conversationId)) setReceivedConversationId(conversationId);
+      if (projectId && /^received_[a-f\d]{32}$/.test(projectId)) setReceivedProjectId(projectId);
     });
     return () => { cancelled = true; };
   }, []);
@@ -274,9 +281,34 @@ export function FreelancerDashboard({
     if (parsed) await saveImported(parsed);
   }
 
-  async function importReceived(id = receivedId) {
+  async function importReceived(
+    id = receivedId,
+    conversationId = receivedConversationId,
+    projectId = receivedProjectId,
+  ) {
     if (user.guest || !id || pending.current || loading) return;
     setError(""); setNotice(""); pending.current = true; setBusy(true);
+    if (conversationId && projectId) {
+      try {
+        const project = records.find((record) =>
+          record.id === projectId &&
+          record.sourceConversationId === conversationId &&
+          record.sourceSnapshotId === id,
+        );
+        if (!project) throw new Error("The accepted project is not available in this freelancer account.");
+        setSelected(project.id);
+        setProjectFilter((project.status ?? "reviewing") === "completed" ? "completed" : "open");
+        setFilter("all");
+        setTab("brief");
+        setNotice("Opened the accepted project.");
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Could not open the accepted project.");
+      } finally {
+        pending.current = false;
+        setBusy(false);
+      }
+      return;
+    }
     let parsed: ReturnType<typeof receivedBriefArchive> | undefined;
     try {
       const res = await authFetch("/api/snapshots/" + encodeURIComponent(id), { cache: "no-store" });
@@ -355,7 +387,7 @@ export function FreelancerDashboard({
   }
 
   async function saveEstimate(estimate: Estimate) { await persistProject({ estimate }); }
-  const conversation = incoming.find(c => c.snapshotId === current?.sourceSnapshotId && c.status === "accepted");
+  const conversation = incoming.find(c => c.id === current?.sourceConversationId && c.status === "accepted");
   async function sendProposal(kind: "estimate" | "design") {
     if (!current || !conversation || user.guest) throw new Error("Open the accepted client request in the estimator first.");
     const res = await authFetch(`/api/conversations/${conversation.id}/attachments`, {
@@ -481,7 +513,9 @@ export function FreelancerDashboard({
               <div><p className="font-semibold">{request.clientName}</p><p className="text-xs text-forestDeep/75">{request.status === "requested" ? "New brief request" : "Accepted request"} · {new Date(request.createdAt).toLocaleDateString()}</p></div>
               <div className="flex flex-wrap gap-2">
                 <Link href={`/inbox/${request.id}`} className={secondary}>View request &amp; chat</Link>
-                <button type="button" disabled={loading || busy || savingEstimate} onClick={() => void importReceived(request.snapshotId)} className={btn}>Open brief in estimator</button>
+                {request.status === "accepted" && request.projectId ? (
+                  <button type="button" disabled={loading || busy || savingEstimate} onClick={() => void importReceived(request.snapshotId, request.id, request.projectId)} className={btn}>Open brief in estimator</button>
+                ) : null}
               </div>
             </li>)}
           </ul>}

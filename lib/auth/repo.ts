@@ -72,6 +72,7 @@ export interface AuthRepo {
 
   listBriefsByUserId(userId: string): Promise<BriefRecord[]>;
   countBriefsByUserId(userId: string): Promise<number>;
+  createBriefIfMissing(input: SaveBriefInput): Promise<BriefRecord>;
   saveBrief(input: SaveBriefInput): Promise<BriefRecord>;
   deleteBrief(userId: string, briefId: string): Promise<boolean>;
 }
