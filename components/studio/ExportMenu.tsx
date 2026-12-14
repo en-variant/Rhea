@@ -2,6 +2,8 @@
 
 import { useRef, useState } from 'react';
 import { Download, Image as ImageIcon } from 'lucide-react';
+import { useLoading } from '@/components/LoadingProvider';
+import { RheaIllusionLoader } from '@/components/RheaIllusionLoader';
 import { Button } from '@/components/ui/AuthPrimitives';
 import type { Answer } from '@/lib/schemas';
 import {
@@ -32,6 +34,7 @@ function triggerDownload(filename: string, content: string, mime: string): void 
 }
 
 export function ExportMenu({ doc, answers, onAnnounce }: ExportMenuProps) {
+  const { withLoader } = useLoading();
   const [open, setOpen] = useState(false);
   const [pictureLoading, setPictureLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +65,12 @@ export function ExportMenu({ doc, answers, onAnnounce }: ExportMenuProps) {
         return toPng(target);
       })();
 
-      const dataUrl = await Promise.race([exportPromise, timeoutPromise]);
+      const dataUrl = await withLoader(
+        () => Promise.race([exportPromise, timeoutPromise]),
+        ['Preparing picture export', 'Rendering your design', 'Finishing the image'],
+        500,
+        'inline',
+      );
       const a = document.createElement('a');
       a.href = dataUrl;
       a.download = 'studio-page.png';
@@ -196,6 +204,15 @@ export function ExportMenu({ doc, answers, onAnnounce }: ExportMenuProps) {
             <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
             {pictureLoading ? 'Exporting picture...' : 'Download picture'}
           </button>
+
+          {pictureLoading && (
+            <RheaIllusionLoader
+              variant="inline"
+              compact
+              label="Preparing your picture…"
+              className="my-2 min-h-28 p-3"
+            />
+          )}
 
           {error ? (
             <p role="alert" className="px-3 py-1 text-[11px] text-[#B8432F]">

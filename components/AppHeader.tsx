@@ -404,25 +404,12 @@ function HeaderActionsMenu({
             </Link>
           </motion.div>
 
-          <Link href="/freelancers" role="menuitem" onClick={closeMenu} className={rowClass}>
-            <Users className="h-4 w-4 shrink-0 text-[#1F4D3A]" aria-hidden="true" />
-            <span>Find freelancers</span>
-          </Link>
           {!user.guest && user.role === 'client' && (
             <Link href="/client/proposals" role="menuitem" onClick={closeMenu} className={rowClass}>
               <FileText className="h-4 w-4 shrink-0 text-[#1F4D3A]" aria-hidden="true" />
               <span>Proposals</span>
             </Link>
           )}
-          <Link href="/inbox" role="menuitem" onClick={closeMenu} className={rowClass}>
-            <MessageSquare className="h-4 w-4 shrink-0 text-[#1F4D3A]" aria-hidden="true" />
-            <span className="flex-1">Inbox &amp; chat</span>
-            {unreadCount > 0 ? (
-              <span className="rounded-full bg-coralInk px-1.5 py-0.5 text-[10px] font-bold text-white">
-                {unreadCount}
-              </span>
-            ) : null}
-          </Link>
 
           {user.guest && (
             <>

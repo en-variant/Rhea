@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProgressPath } from '@/components/steps/ProgressPath';
 import { AddSectionButton } from '@/components/studio/AddSectionButton';
 import { ExportMenu } from '@/components/studio/ExportMenu';
+import { LoadingProvider } from '@/components/LoadingProvider';
 import { TopBar } from '@/components/studio/TopBar';
 import { HeroBlock } from '@/components/studio/blocks/HeroBlock';
 import { SpotlightTour } from '@/components/studio/tour/SpotlightTour';
@@ -105,7 +106,9 @@ describe('UI fixes verification', () => {
     render(
       <div>
         <div data-testid="outside2">Outside export</div>
-        <ExportMenu doc={doc} answers={[]} onAnnounce={() => {}} />
+        <LoadingProvider>
+          <ExportMenu doc={doc} answers={[]} onAnnounce={() => {}} />
+        </LoadingProvider>
       </div>,
     );
     const dlBtn = screen.getByRole('button', { name: /export/i });

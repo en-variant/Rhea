@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Logo } from "@/components/Logo";
 import type { AuthUser } from "@/lib/auth";
+import { freelancerGuestStorageKey } from "@/lib/freelancer-guest-storage";
 import {
   inspectBrief,
   parseBriefLink,
@@ -121,7 +122,7 @@ export function FreelancerDashboard({
   const [tab, setTab] = useState<"brief" | "estimate" | "design">("brief");
   const [savingEstimate, setSavingEstimate] = useState(false);
   const pending = useRef(false);
-  const storageKey = "rhea-freelancer-guest:" + user.id;
+  const storageKey = freelancerGuestStorageKey(user.id);
 
   useEffect(() => {
     let active = true;
