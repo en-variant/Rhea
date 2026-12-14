@@ -157,11 +157,9 @@
   0%,
   100% {
     opacity: 1;
-    transform: scale(1);
   }
   50% {
     opacity: 0.88;
-    transform: scale(1.015);
   }
 }
 
@@ -304,6 +302,7 @@
   transform-origin: center bottom;
 }
 
+.options[data-controls-ready='true'] .card,
 .card:focus-within {
   opacity: 1;
   pointer-events: auto;
@@ -354,7 +353,23 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  pointer-events: none;
+}
+
+/* The entire card, including its padding, is a native button hit target. */
+.cardButton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.options[data-controls-ready='true'] :is(.cardButton, .cardLink, .actions) {
   pointer-events: auto;
+}
+
+.options[data-controls-ready='false'] :is(.card, .cardButton, .cardLink, .actions, .actions button) {
+  pointer-events: none;
 }
 
 .cardButton:focus-visible,

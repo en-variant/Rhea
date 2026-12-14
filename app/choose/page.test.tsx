@@ -55,6 +55,15 @@ vi.mock('@/components/LandingExperience', () => ({
       >
         Simulate sign in
       </button>
+      <button
+        type="button"
+        disabled={props.entering}
+        onClick={() => props.onSuccess({
+          id: 'freelancer-1', email: 'work@example.com', name: 'Rhea User', role: 'freelancer',
+        })}
+      >
+        Simulate freelancer sign in
+      </button>
       <span data-testid="entry-state">{String(props.entering)}</span>
     </div>
   ),
@@ -137,6 +146,13 @@ describe('ChoosePage transition recovery', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Simulate sign in' })).toBeEnabled(),
     );
+  });
+
+  it('routes a newly signed-in freelancer directly to the freelancer dashboard', async () => {
+    render(<ChoosePage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Simulate freelancer sign in' }));
+    expect(routerMock.replace).toHaveBeenCalledWith('/freelancer');
+    expect(startTransitionMock).not.toHaveBeenCalled();
   });
 
   it('routes freelancer sessions to /freelancer without logging them out', async () => {

@@ -3,6 +3,7 @@
 import {
   forwardRef,
   useCallback,
+  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -60,6 +61,16 @@ export const AuthModal = forwardRef<AuthModalHandle, AuthModalProps>(
       }
       setModalPhase("closing");
     }, [setModalPhase]);
+
+    // Do not leave an invisible native modal in the top layer when a
+    // browser drops the animation-complete callback (e.g. background tabs).
+    useEffect(() => {
+      if (phase !== "closing") return;
+      const timeout = window.setTimeout(() => {
+        if (phaseRef.current === "closing") setModalPhase("closed");
+      }, 450);
+      return () => window.clearTimeout(timeout);
+    }, [phase, setModalPhase]);
 
     useImperativeHandle(
       ref,
