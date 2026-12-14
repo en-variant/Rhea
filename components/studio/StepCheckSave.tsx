@@ -6,9 +6,16 @@ import {
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
+  Cog,
   Download,
+  Plus,
   Puzzle,
+  Settings,
+  SkipForward,
+  Wrench,
 } from 'lucide-react';
+import { useReducedMotion } from 'motion/react';
+import { AnimatedButtonLabel } from '@/components/AnimatedButtonLabel';
 import { Button } from '@/components/ui/AuthPrimitives';
 import type { Answer } from '@/lib/schemas';
 import { repairContrastColors, runDesignChecks } from '@/lib/studio/checks';
@@ -31,13 +38,17 @@ import { CanvasRoot } from './CanvasRoot';
 import { DeviceFrame, type DeviceMode } from './DeviceFrame';
 import { useDismissOnOutside } from './useDismissOnOutside';
 import { KineticActionButton } from './KineticAction';
+import { FindFreelancerPillButton } from './FindFreelancerPillButton';
 
 interface StepCheckSaveProps {
   device: DeviceMode;
   answers: Answer[];
   onOpenQuestion: (topicId: string) => void;
   onSaveDesign: () => void;
+  onFindFreelancer: () => void;
 }
+
+type CheckItemAnimation = 'fix' | 'add' | 'skip';
 
 function triggerDownload(filename: string, content: string, mime: string): void {
   const blob = new Blob([content], { type: mime });
@@ -56,7 +67,9 @@ export function StepCheckSave({
   answers,
   onOpenQuestion,
   onSaveDesign,
+  onFindFreelancer,
 }: StepCheckSaveProps) {
+  const prefersReducedMotion = useReducedMotion() ?? false;
   const doc = useDesignStore((s) => s.doc);
   const setStep = useDesignStore((s) => s.setStep);
   const setIncludeReferencePhotos = useDesignStore((s) => s.setIncludeReferencePhotos);
@@ -71,8 +84,22 @@ export function StepCheckSave({
     message: string;
     error: boolean;
   } | null>(null);
+  const [activeCheckAction, setActiveCheckAction] = useState<{
+    itemKey: string;
+    animation: CheckItemAnimation;
+  } | null>(null);
   const downloadRef = useRef<HTMLElement | null>(null);
+  const checkActionTimeoutRef = useRef<number | null>(null);
   useDismissOnOutside(downloadRef, downloadOpen, () => setDownloadOpen(false));
+
+  useEffect(
+    () => () => {
+      if (checkActionTimeoutRef.current !== null) {
+        window.clearTimeout(checkActionTimeoutRef.current);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!checkFeedback) return;
@@ -175,6 +202,28 @@ export function StepCheckSave({
         error: true,
       });
     }
+  }
+
+  function startAnimatedCheckAction(
+    itemKey: string,
+    animation: CheckItemAnimation,
+    action: () => ActionResult | void,
+    successMessage: string,
+  ) {
+    if (activeCheckAction) return;
+
+    const duration = animation === 'fix' ? 520 : animation === 'add' ? 480 : 320;
+    if (prefersReducedMotion) {
+      runCheckAction(action, successMessage);
+      return;
+    }
+
+    setActiveCheckAction({ itemKey, animation });
+    checkActionTimeoutRef.current = window.setTimeout(() => {
+      checkActionTimeoutRef.current = null;
+      setActiveCheckAction(null);
+      runCheckAction(action, successMessage);
+    }, duration);
   }
 
   const { tokens } = doc;
@@ -312,7 +361,7 @@ export function StepCheckSave({
 
   return (
     <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(360px,42%)_minmax(0,58%)]">
-      <div className="min-h-0 overflow-y-visible border-r border-forest/15 bg-cream p-5 space-y-6 lg:overflow-y-auto">
+      <div className="min-h-0 overflow-y-visible border-r border-forest/15 bg-cream p-5 space-y-6 lg:h-full lg:overflow-y-auto">
         {/* Top quick actions: Save, Find a freelancer, Download */}
         <section className="space-y-3 rounded-2xl border border-forest/15 bg-white p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -325,12 +374,7 @@ export function StepCheckSave({
               className="min-h-10! px-4! py-1.5! text-xs!"
               onClick={onSaveDesign}
             />
-            <a
-              href="/freelancers"
-              className="inline-flex min-h-10 items-center rounded-xl border border-forest/20 bg-cream px-3.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft"
-            >
-              Find a freelancer
-            </a>
+            <FindFreelancerPillButton onFindFreelancer={onFindFreelancer} />
           </div>
           <section ref={downloadRef} className="space-y-2 border-t border-forest/10 pt-2">
             <Button
@@ -494,10 +538,21 @@ export function StepCheckSave({
             </p>
           ) : (
             <ul className="mt-2 space-y-2">
-              {checkItems.map((item) => (
+              {checkItems.map((item) => {
+                const itemAnimation = activeCheckAction?.itemKey === item.key
+                  ? activeCheckAction.animation
+                  : null;
+                const isFixing = itemAnimation === 'fix';
+                const isAdding = itemAnimation === 'add';
+                const isSkipping = itemAnimation === 'skip';
+
+                return (
                 <li
                   key={item.key}
-                  className="rounded-2xl border border-forest/15 bg-white p-3 text-xs space-y-2"
+                  aria-busy={isFixing || isAdding || isSkipping || undefined}
+                  className={`rounded-2xl border border-forest/15 bg-white p-3 text-xs space-y-2 ${
+                    isSkipping ? 'animate-card-skip-out' : ''
+                  }`}
                 >
                   <div className="flex items-start gap-2">
                     {item.kind === 'socket' ? (
@@ -522,47 +577,96 @@ export function StepCheckSave({
                     {item.primaryLabel && item.onPrimary ? (
                       <Button
                         variant="secondary"
-                        className="min-h-9! px-2.5! py-1! text-xs!"
-                        onClick={() =>
-                          runCheckAction(
-                            item.onPrimary!,
-                            item.kind === 'contrast'
-                              ? 'Contrast issues fixed.'
-                              : item.kind === 'socket'
-                                ? 'Design choice added.'
-                                : 'Question opened.',
-                          )
-                        }
+                        disabled={activeCheckAction !== null}
+                        className={`min-h-9! px-2.5! py-1! text-xs! ${
+                          isAdding ? 'relative overflow-visible' : ''
+                        } ${isFixing ? 'border-[#1A3C2B]! bg-[#E8EFE9]! text-[#153022]! ring-1 ring-[#1A3C2B]/30' : ''}`}
+                        aria-busy={isFixing || isAdding || undefined}
+                        onClick={() => {
+                          const action = item.onPrimary;
+                          if (!action) return;
+                          const successMessage = item.kind === 'contrast'
+                            ? 'Contrast issues fixed.'
+                            : item.kind === 'socket'
+                              ? 'Design choice added.'
+                              : 'Question opened.';
+                          if (item.kind === 'contrast') {
+                            startAnimatedCheckAction(item.key, 'fix', action, successMessage);
+                          } else if (item.kind === 'socket') {
+                            startAnimatedCheckAction(item.key, 'add', action, successMessage);
+                          } else {
+                            runCheckAction(action, successMessage);
+                          }
+                        }}
                       >
-                        {item.primaryLabel}
+                        <span className="relative flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden" aria-hidden="true">
+                          {isFixing ? (
+                            <>
+                              <Settings className="animate-gear-spin absolute left-0 top-0 h-3.5 w-3.5 text-[#1A3C2B]" />
+                              <Cog className="animate-gear-spin-reverse absolute bottom-0 right-0 h-2.5 w-2.5 text-[#3D6B52]" />
+                              <Wrench className="animate-wrench-turn absolute bottom-0 left-0 h-3 w-3 text-[#C65B3A]" />
+                            </>
+                          ) : null}
+                          {isAdding ? (
+                            <>
+                              <Plus className="animate-plus-rotate h-3.5 w-3.5 text-[#1A3C2B]" />
+                              <span
+                                className="animate-plus-one-rise pointer-events-none absolute -right-1 -top-2 z-20 rounded-full bg-[#1A3C2B] px-1.5 py-0.5 font-mono text-[11px] font-bold text-white shadow-xs"
+                              >
+                                +1
+                              </span>
+                            </>
+                          ) : null}
+                        </span>
+                        <AnimatedButtonLabel
+                          idleText={item.primaryLabel}
+                          activeText={isFixing ? 'Fixing…' : 'Adding…'}
+                          isActive={isFixing || isAdding}
+                        />
                       </Button>
                     ) : null}
                     {item.secondaryLabel && item.onSecondary ? (
                       <Button
                         variant="ghost"
                         className="min-h-9! px-2.5! py-1! text-xs!"
-                        onClick={() =>
-                          runCheckAction(
-                            item.onSecondary!,
-                            item.kind === 'socket'
-                              ? 'Design choice skipped.'
-                              : 'Mismatch ignored.',
-                          )
-                        }
+                        disabled={activeCheckAction !== null}
+                        aria-busy={isSkipping || undefined}
+                        onClick={() => {
+                          const action = item.onSecondary;
+                          if (!action) return;
+                          const successMessage = item.kind === 'socket'
+                            ? 'Design choice skipped.'
+                            : 'Mismatch ignored.';
+                          if (item.kind === 'socket') {
+                            startAnimatedCheckAction(item.key, 'skip', action, successMessage);
+                          } else {
+                            runCheckAction(action, successMessage);
+                          }
+                        }}
                       >
-                        {item.secondaryLabel}
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden" aria-hidden="true">
+                          {isSkipping ? (
+                            <SkipForward className="animate-skip-forward h-3.5 w-3.5 text-[#1A3C2B]" />
+                          ) : null}
+                        </span>
+                        <AnimatedButtonLabel
+                          idleText={item.secondaryLabel}
+                          activeText="Skipping…"
+                          isActive={isSkipping}
+                        />
                       </Button>
                     ) : null}
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </section>
       </div>
 
       {/* Right: full-page preview with page tabs */}
-      <div className="stable-scroll-canvas min-h-0 overflow-y-visible bg-creamSoft/30 p-4 lg:overflow-y-auto">
+      <div className="stable-scroll-canvas min-h-0 overflow-y-visible bg-creamSoft/30 p-4 lg:h-full lg:overflow-y-auto">
         <div className="mb-3 flex flex-wrap gap-1 border-b border-forest/15 pb-2">
           {doc.pages.map((p) => (
             <button

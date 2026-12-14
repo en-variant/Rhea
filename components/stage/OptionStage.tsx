@@ -14,7 +14,8 @@ import { CompareView } from './CompareView';
 import { RateControl } from './CostPanel';
 import { DevFPSCounter } from '@/components/anim/DevFPSCounter';
 import { computeCamera } from '@/components/studio/camera';
-import { AnimatedCloseButton, SemanticActionButton } from '@/components/anim/SemanticActionButton';
+import { SemanticActionButton } from '@/components/anim/SemanticActionButton';
+import { PreviewHeader } from './PreviewHeader';
 
 interface OptionStageProps {
   topic: ChecklistTopic;
@@ -204,35 +205,15 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
           <span className="mx-auto block h-1 w-8 rounded-full bg-neutral-500" aria-hidden="true" />
         </button>
       )}
-      <header className="sticky top-0 z-10 shrink-0 border-b border-[var(--preview-border)] bg-[var(--preview-header)] px-4 pb-3 pt-2">
-        <div className="flex items-center justify-between gap-3">
-          <h2 ref={headingRef} id="option-stage-heading" tabIndex={-1} className="min-w-0 truncate font-display text-lg font-semibold text-[#14352A] focus-visible:outline-2 focus-visible:outline-[#14352A]">
-            Preview: {topic.topic}
-          </h2>
-          <div className="hidden items-center gap-1 min-[900px]:flex" role="group" aria-label="Preview width">
-            {[30, 45, 60].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => setStageWidthPercent(Math.min(preset, maxWidth))}
-                aria-pressed={width === preset}
-                className="rounded-md border border-forest/25 bg-cream px-2 py-1 font-mono text-[11px] text-[#14352A] aria-pressed:bg-forest aria-pressed:text-cream aria-pressed:border-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]"
-              >
-                {preset}%
-              </button>
-            ))}
-          </div>
-          <AnimatedCloseButton onClose={closeStage} ariaLabel="Close preview stage" iconOnly className="min-h-9! px-2!" />
-        </div>
-        <div className="mt-3 flex gap-2" role="tablist" aria-label="Preview panel">
-          <button type="button" role="tab" id="preview-tab" aria-selected={tab === 'preview'} aria-controls="preview-panel" onClick={() => setTab('preview')} className={`rounded-full border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A] ${tab === 'preview' ? 'border-[#14352A] bg-[#14352A] text-white' : 'border-forest/25 bg-cream text-[#14352A]'}`}>
-            Preview
-          </button>
-          <button type="button" role="tab" id="site-status-tab" aria-selected={tab === 'site'} aria-controls="site-status-panel" onClick={() => setTab('site')} className={`rounded-full border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A] ${tab === 'site' ? 'border-[#14352A] bg-[#14352A] text-white' : 'border-forest/25 bg-cream text-[#14352A]'}`}>
-            Site so far
-          </button>
-        </div>
-      </header>
+      <PreviewHeader
+        title={`Preview: ${topic.topic}`}
+        titleRef={headingRef}
+        zoom={width}
+        onZoomChange={setStageWidthPercent}
+        viewMode={tab}
+        onViewModeChange={setTab}
+        onClose={closeStage}
+      />
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
         <div id="preview-panel" role="tabpanel" aria-labelledby="preview-tab" hidden={tab !== 'preview'}>
@@ -324,6 +305,7 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
             event.currentTarget.setPointerCapture(event.pointerId);
             pointerStartX.current = event.clientX;
             pointerStartWidth.current = width;
+            stageRef.current?.style.setProperty('transition', 'none');
           }}
           onPointerMove={(event: ReactPointerEvent<HTMLDivElement>) => {
             if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
@@ -336,6 +318,10 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
           }}
           onPointerUp={(event: ReactPointerEvent<HTMLDivElement>) => {
             if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+            stageRef.current?.style.removeProperty('transition');
+          }}
+          onPointerCancel={() => {
+            stageRef.current?.style.removeProperty('transition');
           }}
           onKeyDown={(event) => {
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

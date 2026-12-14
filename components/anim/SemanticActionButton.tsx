@@ -268,9 +268,11 @@ export function SemanticActionButton({
       className={`relative inline-flex items-center justify-center gap-1.5 overflow-hidden rounded-xl px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest focus-visible:ring-2 focus-visible:ring-forest disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${VARIANT_STYLES[variant]} ${iconOnly ? 'px-2.5' : ''} ${className}`}
       {...rest}
     >
-      <SemanticIcon kind={kind} hovered={hovered} active={active} pulseSeq={pulseSeq} reduced={reduced} />
-      {label ? <span>{label}</span> : null}
-      {trailing}
+      <span className="inline-flex shrink-0 items-center justify-center">
+        <SemanticIcon kind={kind} hovered={hovered} active={active} pulseSeq={pulseSeq} reduced={reduced} />
+      </span>
+      {label ? <span className="min-w-0 overflow-hidden">{label}</span> : null}
+      {trailing ? <span className="inline-flex shrink-0 items-center">{trailing}</span> : null}
     </motion.button>
   );
 }

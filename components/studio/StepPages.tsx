@@ -8,11 +8,11 @@ import {
   Layers,
   MoreVertical,
   Plus,
-  Puzzle,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '@/components/ui/AuthPrimitives';
+import { AnimatedButtonLabel } from '@/components/AnimatedButtonLabel';
 import { KineticActionButton } from './KineticAction';
 import {
   COACH_MESSAGES,
@@ -24,6 +24,7 @@ import type { BlockType, Page } from '@/lib/studio/schema';
 import { useDesignStore } from '@/lib/studio/store';
 import { BlockRenderer } from './blocks/BlockRenderer';
 import { AddSectionButton } from './AddSectionButton';
+import { UndecidedFeatureRow } from './UndecidedFeatureRow';
 import { CanvasRoot } from './CanvasRoot';
 import { DeviceFrame, type DeviceMode } from './DeviceFrame';
 import { PreviewToolbarButtons } from './PreviewToolbarButtons';
@@ -85,8 +86,10 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
   const [pageMenuOpen, setPageMenuOpen] = useState(false);
   const [confirmRemovePage, setConfirmRemovePage] = useState(false);
   const [pagePickerOpen, setPagePickerOpen] = useState(false);
+  const [pageAddAnimating, setPageAddAnimating] = useState(false);
   const [sectionsDrawerOpen, setSectionsDrawerOpen] = useState(false);
   const pickerCloseTimerRef = useRef<number | null>(null);
+  const pageAddTimerRef = useRef<number | null>(null);
   const pageMenuRef = useRef<HTMLDivElement | null>(null);
   const fullscreenBtnRef = useRef<HTMLButtonElement | null>(null);
   useDismissOnOutside(pageMenuRef, pageMenuOpen, () => setPageMenuOpen(false));
@@ -102,6 +105,9 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
   useEffect(() => () => {
     if (pickerCloseTimerRef.current !== null) {
       window.clearTimeout(pickerCloseTimerRef.current);
+    }
+    if (pageAddTimerRef.current !== null) {
+      window.clearTimeout(pageAddTimerRef.current);
     }
   }, []);
 
@@ -230,6 +236,21 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
     return true;
   };
 
+  const handleAddPageClick = () => {
+    if (atPageLimit || pagePickerOpen || pageAddAnimating) return;
+    if (prefersReducedMotion) {
+      setPagePickerOpen(true);
+      return;
+    }
+
+    setPageAddAnimating(true);
+    pageAddTimerRef.current = window.setTimeout(() => {
+      pageAddTimerRef.current = null;
+      setPageAddAnimating(false);
+      setPagePickerOpen(true);
+    }, 380);
+  };
+
   return (
     <motion.div
       layout
@@ -348,12 +369,30 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
 
           <Button
             variant="ghost"
-            disabled={atPageLimit}
-            className="min-h-10! px-2.5! py-1! text-xs!"
-            onClick={() => setPagePickerOpen(true)}
+            disabled={atPageLimit || pageAddAnimating}
+            aria-label={atPageLimit ? 'Page limit reached' : 'Add page'}
+            aria-busy={pageAddAnimating || undefined}
+            className="socket-add-page min-h-10! px-2.5! py-1! text-xs!"
+            onClick={handleAddPageClick}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            {atPageLimit ? 'Page limit reached' : 'Add page'}
+            <span
+              className={`relative flex h-4 w-4 shrink-0 items-center justify-center socket-add-page__plus ${
+                pageAddAnimating ? 'socket-add-page__plus--active' : ''
+              }`}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+            {atPageLimit ? (
+              <span className="min-w-0 overflow-hidden whitespace-nowrap">
+                Page limit reached
+              </span>
+            ) : (
+              <AnimatedButtonLabel
+                idleText="Add page"
+                activeText="Adding page…"
+                isActive={pageAddAnimating}
+              />
+            )}
           </Button>
         </div>
 
@@ -465,7 +504,7 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
 
         {/* Full-width canvas */}
         <div
-          className={`stable-scroll-canvas min-h-0 flex-1 px-4 py-6 ${
+          className={`stable-scroll-canvas min-h-0 flex-1 px-4 py-6 lg:h-full ${
             fullscreen
               ? 'overflow-y-auto'
               : 'overflow-y-visible lg:overflow-y-auto'
@@ -609,40 +648,14 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
                               .replace(/: not decided yet$/i, '')
                               .toLowerCase();
                             return (
-                              <div
+                              <UndecidedFeatureRow
                                 key={sock.id}
-                                className="mx-4 my-3 rounded-2xl border-2 border-dashed border-forest/35 bg-cream p-4 text-xs text-forestDeep"
-                              >
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="flex items-center gap-2 font-medium">
-                                    <Puzzle
-                                      className="h-4 w-4 text-forest"
-                                      aria-hidden="true"
-                                    />
-                                    {EMPTY_COPY.socketPrefix} {topicText}{' '}
-                                    {EMPTY_COPY.socketSuffix}
-                                  </span>
-                                  <div className="flex items-center gap-2">
-                                    <Button
-                                      variant="secondary"
-                                      className="min-h-9! px-3! py-1! text-xs!"
-                                      onClick={() =>
-                                        fillSocket(sock.id, sock.accepts[0])
-                                      }
-                                    >
-                                      Add {pieceName}
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      className="min-h-9! px-3! py-1! text-xs!"
-                                      onClick={() => skipSocket(sock.id)}
-                                    >
-                                      <X className="h-3.5 w-3.5" aria-hidden="true" />
-                                      Skip for now
-                                    </Button>
-                                  </div>
-                                </div>
-                              </div>
+                                prompt={`${EMPTY_COPY.socketPrefix} ${topicText} ${EMPTY_COPY.socketSuffix}`}
+                                label={pieceName}
+                                blockType={sock.accepts[0]}
+                                onAdd={() => fillSocket(sock.id, sock.accepts[0])}
+                                onSkip={() => skipSocket(sock.id)}
+                              />
                             );
                           })
                         : null}

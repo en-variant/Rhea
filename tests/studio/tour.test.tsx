@@ -32,6 +32,116 @@ describe('Spec 4 G: SpotlightTour', () => {
     expect(getTourStepsForLevel('expert')).toHaveLength(0);
   });
 
+  it('keeps navigation pinned outside the moving explanation card across steps', () => {
+    render(
+      <div>
+        <div data-tour="studio-overview">Overview</div>
+        <div data-tour="look-cards">Looks</div>
+        <SpotlightTour
+          open
+          level="basic"
+          jumpToStepId="look-cards"
+          onSelectStudioStep={() => {}}
+          onClose={() => {}}
+        />
+      </div>,
+    );
+
+    const card = document.querySelector<HTMLElement>(
+      '[data-tour-card="true"]',
+    );
+    const backButton = screen.getByRole('button', { name: 'Back' });
+    const nextButton = screen.getByRole('button', { name: 'Next' });
+    expect(card?.classList.contains('fixed')).toBe(true);
+    expect(card?.classList.contains('transition-[top,left,transform]')).toBe(true);
+    expect(card?.style.top).not.toBe('');
+    expect(card?.style.left).not.toBe('');
+    expect(card?.contains(backButton)).toBe(false);
+    expect(card?.contains(nextButton)).toBe(false);
+    expect(backButton.className).toContain('fixed bottom-6 left-6 z-50');
+    expect(nextButton.className).toContain('fixed bottom-6 right-6 z-50');
+
+    const progressBar = screen.getByRole('progressbar');
+    const initialProgress = Number(progressBar.getAttribute('aria-valuenow'));
+    const total = Number(progressBar.getAttribute('aria-valuemax'));
+    const backClassName = backButton.className;
+    const nextClassName = nextButton.className;
+    expect(total).toBe(24);
+
+    for (let progress = initialProgress; progress < total; progress += 1) {
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(Number(progressBar.getAttribute('aria-valuenow'))).toBe(progress + 1);
+      expect(backButton.className).toBe(backClassName);
+      expect(nextButton.className).toBe(nextClassName);
+    }
+
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(Number(progressBar.getAttribute('aria-valuenow'))).toBe(total - 1);
+  });
+
+  it('moves the explanation card to stay beside the highlighted target', async () => {
+    const makeRect = (
+      left: number,
+      top: number,
+      width: number,
+      height: number,
+    ) =>
+      ({
+        x: left,
+        y: top,
+        left,
+        top,
+        right: left + width,
+        bottom: top + height,
+        width,
+        height,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    render(
+      <div>
+        <div data-tour="look-cards">Looks</div>
+        <div data-tour="main-colour">Main colour</div>
+        <SpotlightTour
+          open
+          level="basic"
+          jumpToStepId="look-cards"
+          onSelectStudioStep={() => {}}
+          onClose={() => {}}
+        />
+      </div>,
+    );
+
+    const lookTarget = document.querySelector<HTMLElement>(
+      '[data-tour="look-cards"]',
+    )!;
+    const colourTarget = document.querySelector<HTMLElement>(
+      '[data-tour="main-colour"]',
+    )!;
+    Object.defineProperty(lookTarget, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => makeRect(50, 80, 100, 80),
+    });
+    Object.defineProperty(colourTarget, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => makeRect(800, 400, 80, 60),
+    });
+
+    const card = document.querySelector<HTMLElement>(
+      '[data-tour-card="true"]',
+    )!;
+    await waitFor(() => expect(card.style.top).not.toBe('50%'));
+    const firstPosition = { top: card.style.top, left: card.style.left };
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    await waitFor(() => {
+      expect(card.style.top).not.toBe(firstPosition.top);
+      expect(card.style.left).not.toBe(firstPosition.left);
+    });
+  });
+
   it('advances fallback plan Next to What we understood and Back returns to the sketch space', () => {
     const doc = { ...seedFromAnswers(null, []), plan: null };
     useDesignStore.setState({ doc, history: [], future: [] });

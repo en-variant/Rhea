@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/font/google', () => {
@@ -17,11 +17,14 @@ vi.mock('next/font/google', () => {
 });
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), prefetch: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/studio',
 }));
 
 import StudioClient from '@/components/studio/StudioClient';
+import { StudioAppShell } from '@/components/studio/StudioAppShell';
+import { TransitionProvider } from '@/components/TransitionProvider';
 import { BANNED_DEFAULT_UI_WORDS } from '@/lib/studio/copy';
 import { useDesignStore } from '@/lib/studio/store';
 import {
@@ -63,29 +66,39 @@ describe('Guided Studio acceptance flow and wording rules', () => {
   });
 
   it('locks desktop Studio scrolling while leaving mobile content page-scrollable', () => {
-    const { container } = render(<StudioClient />);
+    const { container } = render(
+      <TransitionProvider>
+        <StudioAppShell>
+          <StudioClient />
+        </StudioAppShell>
+      </TransitionProvider>,
+    );
 
-    const shell = container.querySelector('[data-tour="studio-overview"]');
+    const shell = container.firstElementChild;
     expect(shell?.classList.contains('min-h-dvh')).toBe(true);
     expect(shell?.classList.contains('lg:h-dvh')).toBe(true);
     expect(shell?.classList.contains('lg:overflow-hidden')).toBe(true);
     expect(shell?.classList.contains('overflow-hidden')).toBe(false);
     expect(container.querySelector('header')?.classList.contains('shrink-0')).toBe(true);
 
-    const splitPane = container.querySelector('main');
+    const studio = container.querySelector<HTMLElement>('[data-tour="studio-overview"]');
+    expect(studio?.classList.contains('flex-1')).toBe(true);
+    expect(studio?.classList.contains('lg:overflow-hidden')).toBe(true);
+    const splitPane = studio?.querySelector('main');
     expect(splitPane?.classList.contains('flex-1')).toBe(true);
     expect(splitPane?.classList.contains('min-h-0')).toBe(true);
     expect(splitPane?.classList.contains('lg:overflow-hidden')).toBe(true);
+    const lookCards = container.querySelector('[data-tour="look-cards"]');
+    const lookContent = lookCards?.parentElement;
+    expect(lookContent?.classList.contains('flex-1')).toBe(true);
+    expect(lookContent?.classList.contains('lg:overflow-y-auto')).toBe(true);
     expect(
-      container
-        .querySelector('[data-tour="look-cards"]')
-        ?.parentElement?.classList.contains('overflow-y-auto'),
-    ).toBe(false);
-    expect(
-      container
-        .querySelector('[data-tour="look-cards"]')
-        ?.parentElement?.classList.contains('lg:overflow-y-auto'),
+      lookContent?.parentElement?.classList.contains('flex-col'),
     ).toBe(true);
+    const nextButton = screen.getByRole('button', {
+      name: 'Next: choose pages and sections',
+    });
+    expect(nextButton.parentElement?.parentElement?.classList.contains('shrink-0')).toBe(true);
     expect(
       container
         .querySelector('[data-tour="preview"]')
@@ -97,13 +110,13 @@ describe('Guided Studio acceptance flow and wording rules', () => {
         ?.classList.contains('lg:overflow-y-auto'),
     ).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: '2. Pages' }));
+    fireEvent.click(within(studio!).getByRole('button', { name: '2. Pages' }));
     const pagesCanvas = container.querySelector('.stable-scroll-canvas');
     expect(pagesCanvas?.classList.contains('overflow-y-visible')).toBe(true);
     expect(pagesCanvas?.classList.contains('lg:overflow-y-auto')).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: '3. Check & Save' }));
-    const reviewPanes = container.querySelectorAll('main > div.grid > div');
+    fireEvent.click(within(studio!).getByRole('button', { name: '3. Check & Save' }));
+    const reviewPanes = studio!.querySelectorAll('main > div.grid > div');
     expect(reviewPanes).toHaveLength(2);
     reviewPanes.forEach((pane) => {
       expect(pane.classList.contains('overflow-y-visible')).toBe(true);

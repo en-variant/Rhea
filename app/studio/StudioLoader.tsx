@@ -8,7 +8,7 @@ import { activeClientProject, openClientProject, storedActiveProject } from '@/l
 const StudioClient = dynamic(() => import('@/components/studio/StudioClient'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-dvh items-center justify-center bg-cream text-forestDeep">
+    <div className="flex min-h-0 flex-1 items-center justify-center bg-cream text-forestDeep">
       <p className="text-sm font-medium">Loading Studio...</p>
     </div>
   ),

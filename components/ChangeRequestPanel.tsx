@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Plus } from 'lucide-react';
+import { AnimatedButtonLabel } from '@/components/AnimatedButtonLabel';
 import { impactForChange, requestBecomesAgreed } from '@/lib/changeRequests';
 import type { ChangeRequest } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
@@ -15,15 +16,24 @@ export function ChangeRequestPanel() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [topicId, setTopicId] = useState('');
+  const [addPhase, setAddPhase] = useState<'idle' | 'adding' | 'done'>('idle');
+  const addTimeoutRef = useRef<number | null>(null);
+  const resetTimeoutRef = useRef<number | null>(null);
+  const canAddRequest = Boolean(title.trim() && description.trim());
+
+  useEffect(() => () => {
+    if (addTimeoutRef.current !== null) window.clearTimeout(addTimeoutRef.current);
+    if (resetTimeoutRef.current !== null) window.clearTimeout(resetTimeoutRef.current);
+  }, []);
 
   function addRequest() {
-    if (!title.trim()) return;
+    if (!title.trim() || !description.trim()) return;
     const id = crypto.randomUUID();
     const selectedTopic = topicId || undefined;
     addChangeRequest({
       id,
       title: title.trim(),
-      description: description.trim() || 'No description provided.',
+      description: description.trim(),
       topicId: selectedTopic,
       impact: impactForChange(projectType, selectedTopic),
       status: 'proposed',
@@ -32,6 +42,18 @@ export function ChangeRequestPanel() {
     setTitle('');
     setDescription('');
     setTopicId('');
+  }
+
+  function animateAddRequest() {
+    if (!canAddRequest || addPhase !== 'idle') return;
+    setAddPhase('adding');
+    addTimeoutRef.current = window.setTimeout(() => {
+      setAddPhase('done');
+      addRequest();
+    }, 340);
+    resetTimeoutRef.current = window.setTimeout(() => {
+      setAddPhase('idle');
+    }, 1500);
   }
 
   function recordSide(request: ChangeRequest, side: 'client' | 'freelancer', name: string) {
@@ -61,9 +83,42 @@ export function ChangeRequestPanel() {
           <textarea spellCheck={false} data-gramm="false" data-enable-grammarly="false" value={description} onChange={(event) => setDescription(event.target.value)} rows={2} className="mt-1 w-full rounded-lg border border-forest/20 bg-cream px-3 py-2 text-sm" />
         </label>
       </div>
-      <button type="button" onClick={addRequest} disabled={!title.trim()} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-forest px-3 py-2 text-xs font-medium text-cream disabled:opacity-45">
-        <Plus className="h-3.5 w-3.5" /> Add change request
-      </button>
+      <div className="relative mt-3 inline-flex">
+        {addPhase !== 'idle' && (
+          <span
+            aria-hidden="true"
+            className="animate-plus-one-rise pointer-events-none absolute -top-5 right-2 z-20 rounded-full bg-[#153022] px-1.5 py-0.5 font-mono text-[11px] font-bold text-white shadow-xs"
+          >
+            +1
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={animateAddRequest}
+          disabled={!canAddRequest && addPhase === 'idle'}
+          className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A3C2B] focus-visible:ring-offset-2 ${
+            !canAddRequest && addPhase === 'idle'
+              ? 'cursor-not-allowed bg-[#8E9E91] text-white/90'
+              : 'bg-[#1A3C2B] text-white hover:bg-[#132D20]'
+          }`}
+        >
+          <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+            {addPhase === 'done' ? (
+              <Check className="animate-tick-pop h-4 w-4 text-[#8FD3A8]" aria-hidden="true" />
+            ) : (
+              <Plus
+                className={`h-4 w-4 ${addPhase === 'adding' ? 'animate-plus-pop' : ''}`}
+                aria-hidden="true"
+              />
+            )}
+          </span>
+          <AnimatedButtonLabel
+            idleText="Add change request"
+            activeText="Added!"
+            isActive={addPhase === 'done'}
+          />
+        </button>
+      </div>
 
       <div className="mt-5 space-y-3">
         {requests.map((request) => (

@@ -9,16 +9,16 @@ import {
   FileText,
   Link2,
 } from 'lucide-react';
-import { SemanticActionButton } from '@/components/anim/SemanticActionButton';
+import { AnimatedButtonLabel } from '@/components/AnimatedButtonLabel';
 
-type ActionKey = 'link' | 'brief' | 'markdown';
+type ActionKey = 'link' | 'brief';
 
 interface BriefActionBarProps {
   onCopyLink: () => Promise<boolean>;
   onCopyBrief: () => Promise<boolean>;
-  onDownloadMarkdown: () => void;
-  onDownloadDocx?: () => Promise<void>;
-  onDownloadJson?: () => void;
+  onDownloadMarkdown: () => boolean;
+  onDownloadDocx?: () => Promise<boolean>;
+  onDownloadJson?: () => boolean;
   exportingWord?: boolean;
 }
 
@@ -57,15 +57,8 @@ export function BriefActionBar({
     if (await callback() && attempt === actionAttempt.current) showFeedback(action);
   }
 
-  function download(action: 'markdown', callback: () => void) {
-    actionAttempt.current++;
-    callback();
-    showFeedback(action);
-  }
-
   const linkCopied = activeAction === 'link';
   const briefCopied = activeAction === 'brief';
-  const markdownSaved = activeAction === 'markdown';
 
   return (
     <div className="mb-6 flex w-full flex-wrap items-center justify-between gap-3">
@@ -106,13 +99,17 @@ export function BriefActionBar({
                 className="pointer-events-none absolute inset-0 rounded-xl border-2 border-[#1F4D3A]"
               />
             )}
-            <span className="relative z-10 inline-flex items-center gap-1.5">
+            <span className="relative z-10 inline-flex min-w-0 items-center gap-1.5">
               <IconSwap
                 done={linkCopied}
                 reduceMotion={!!reduceMotion}
                 idle={<Link2 className="h-4 w-4" aria-hidden="true" />}
               />
-              <span>{linkCopied ? 'Link copied!' : 'Copy link'}</span>
+              <AnimatedButtonLabel
+                idleText="Copy link"
+                activeText="Link copied!"
+                isActive={linkCopied}
+              />
             </span>
           </motion.button>
         </div>
@@ -140,30 +137,38 @@ export function BriefActionBar({
               className="pointer-events-none absolute inset-0 m-auto h-8 w-8 rounded-full bg-[#1F4D3A]/20"
             />
           )}
-          <span className="relative z-10 inline-flex items-center gap-1.5">
+          <span className="relative z-10 inline-flex min-w-0 items-center gap-1.5">
             <IconSwap
               done={briefCopied}
               reduceMotion={!!reduceMotion}
               idle={<Copy className="h-4 w-4" aria-hidden="true" />}
             />
-            <span>{briefCopied ? 'Brief copied' : 'Copy brief'}</span>
+            <AnimatedButtonLabel
+              idleText="Copy brief"
+              activeText="Brief copied"
+              isActive={briefCopied}
+            />
           </span>
         </motion.button>
         {onDownloadDocx && (
-          <SemanticActionButton kind="download" variant="secondary" disabled={exportingWord} onClick={() => void onDownloadDocx()} label={exportingWord ? 'Preparing Word brief…' : 'Download .docx'} className="h-10 shrink-0 px-4 text-sm" />
+          <DownloadSavedButton
+            label="Download .docx"
+            pendingLabel="Preparing Word brief…"
+            onDownload={onDownloadDocx}
+            disabled={exportingWord}
+          />
         )}
         {onDownloadJson && (
-          <SemanticActionButton kind="download" variant="secondary" onClick={onDownloadJson} label="Download .json" className="h-10 shrink-0 px-4 text-sm" />
+          <DownloadSavedButton
+            label="Download .json"
+            onDownload={onDownloadJson}
+          />
         )}
-        <DownloadButton
-          action="markdown"
-          active={markdownSaved}
-          reduceMotion={!!reduceMotion}
-          sequence={feedbackSequence}
+        <DownloadSavedButton
           label="Download .md"
-          extension=".md"
+          onDownload={onDownloadMarkdown}
+          variant="dark"
           idleIcon={<FileText className="h-4 w-4" aria-hidden="true" />}
-          onClick={() => download('markdown', onDownloadMarkdown)}
         />
       </div>
     </div>
@@ -180,7 +185,7 @@ function IconSwap({
   idle: ReactNode;
 }) {
   return (
-    <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden="true">
+    <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden" aria-hidden="true">
       <AnimatePresence mode="wait" initial={false}>
         {done ? (
           <motion.span
@@ -210,68 +215,85 @@ function IconSwap({
   );
 }
 
-function DownloadButton({
-  action,
-  active,
-  reduceMotion,
-  sequence,
+function DownloadSavedButton({
   label,
-  extension,
-  idleIcon,
-  onClick,
+  pendingLabel,
+  onDownload,
+  disabled = false,
+  variant = 'light',
+  idleIcon = <Download className="h-4 w-4" aria-hidden="true" />,
 }: {
-  action: 'markdown';
-  active: boolean;
-  reduceMotion: boolean;
-  sequence: number;
   label: string;
-  extension: string;
-  idleIcon: ReactNode;
-  onClick: () => void;
+  pendingLabel?: string;
+  onDownload: () => boolean | Promise<boolean>;
+  disabled?: boolean;
+  variant?: 'light' | 'dark';
+  idleIcon?: ReactNode;
 }) {
+  const reduceMotion = useReducedMotion() ?? false;
+  const [saved, setSaved] = useState(false);
+  const [pending, setPending] = useState(false);
+  const savedTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (savedTimer.current !== null) window.clearTimeout(savedTimer.current);
+    },
+    [],
+  );
+
+  const showSaved = () => {
+    if (savedTimer.current !== null) window.clearTimeout(savedTimer.current);
+    setSaved(true);
+    savedTimer.current = window.setTimeout(() => {
+      savedTimer.current = null;
+      setSaved(false);
+    }, 1600);
+  };
+
+  const handleClick = () => {
+    if (disabled || pending || saved) return;
+    const result = onDownload();
+
+    if (typeof result === 'boolean') {
+      if (result) showSaved();
+      return;
+    }
+
+    setPending(true);
+    void result.then((success) => {
+      setPending(false);
+      if (success) showSaved();
+    });
+  };
+
+  const buttonStyle =
+    variant === 'dark'
+      ? 'bg-[#1F4D3A] text-[#F7F1E3] hover:bg-[#14352A]'
+      : 'border border-[#14352A]/15 bg-[#F7F1E3] text-[#14352A] hover:border-[#1F4D3A]/40 hover:bg-[#EFE6D0]';
+
   return (
     <motion.button
       type="button"
-      data-interactive-motion-surface=""
+      disabled={disabled || pending}
+      aria-busy={pending || undefined}
       whileTap={reduceMotion ? undefined : { scale: 0.97 }}
-      onClick={onClick}
-      className={`relative inline-flex h-10 shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap rounded-xl px-4 text-sm font-medium transition-colors ${FOCUS_STYLES} ${
-        active
-          ? 'bg-[#14352A] text-[#F7F1E3]'
-          : 'bg-[#1F4D3A] text-[#F7F1E3] hover:bg-[#14352A]'
-      }`}
+      onClick={handleClick}
+      className={`relative inline-flex h-10 shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap rounded-xl px-4 text-sm font-medium transition-colors disabled:cursor-wait disabled:opacity-60 ${FOCUS_STYLES} ${buttonStyle}`}
     >
-      {active && !reduceMotion && (
-        <motion.span
-          key={`${action}-progress-${sequence}`}
-          aria-hidden="true"
-          initial={{ scaleX: 0 }}
-          animate={{ scaleX: 1 }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-          style={{ transformOrigin: 'left' }}
-          className="absolute bottom-0 left-0 right-0 z-20 h-0.5 bg-[#D9A441]"
-        />
-      )}
-      <span className="relative z-10 inline-flex items-center gap-2">
-        <span className="relative inline-flex h-4 w-4 items-center justify-center">
-          <IconSwap done={active} reduceMotion={reduceMotion} idle={idleIcon} />
-          {active && !reduceMotion && (
-            <motion.span
-              key={`${action}-drop-${sequence}`}
-              aria-hidden="true"
-              initial={{ y: 0, opacity: 1, scale: 1 }}
-              animate={{ y: 12, opacity: 0, scale: 0.75 }}
-              transition={{ duration: 0.45, ease: 'easeIn' }}
-              className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-0.5"
-            >
-              <Download className="rhea-download-arrow h-3.5 w-3.5 text-[#FEF08A]" />
-              <span className="rounded-full bg-[#FEF08A] px-1 font-mono text-[8px] leading-3 text-[#14352A]">
-                {extension}
-              </span>
-            </motion.span>
-          )}
+      <span className="relative z-10 inline-flex min-w-0 items-center gap-2">
+        <span
+          className={`relative inline-flex h-4 w-4 shrink-0 items-center justify-center ${
+            variant === 'dark' ? 'text-[#8FD3A8]' : 'text-[#1A3C2B]'
+          }`}
+        >
+          <IconSwap done={saved} reduceMotion={reduceMotion} idle={idleIcon} />
         </span>
-        <span>{active ? 'Saved!' : label}</span>
+        <AnimatedButtonLabel
+          idleText={pending ? pendingLabel ?? label : label}
+          activeText="Saved!"
+          isActive={saved}
+        />
       </span>
     </motion.button>
   );

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import {
   Check,
   HelpCircle,
@@ -44,6 +45,7 @@ interface StepPlanProps {
   answers: Answer[];
   siteName?: string;
   aiState?: StepPlanAiState;
+  onDeleteNotice?: (message: string) => void;
 }
 
 function getFriendlySectionName(sectionKey: string): string {
@@ -78,7 +80,9 @@ export function StepPlan({
   answers,
   siteName,
   aiState,
+  onDeleteNotice,
 }: StepPlanProps) {
+  const prefersReduced = useReducedMotion() ?? false;
   const doc = useDesignStore((s) => s.doc);
   const setStep = useDesignStore((s) => s.setStep);
   const replanBusinessType = useDesignStore((s) => s.replanBusinessType);
@@ -94,6 +98,8 @@ export function StepPlan({
 
   const [activeQuote, setActiveQuote] = useState<Quote | null>(null);
   const [openWhyKey, setOpenWhyKey] = useState<string | null>(null);
+  const [removingPlanKey, setRemovingPlanKey] = useState<string | null>(null);
+  const [removingAllSuggested, setRemovingAllSuggested] = useState(false);
 
   if (!doc) return null;
 
@@ -193,6 +199,47 @@ export function StepPlan({
     );
   };
 
+  const handleRemovePlanBlock = (pageName: string, sectionKey: string) => {
+    const itemKey = `${pageName}-${sectionKey}`;
+    if (removingPlanKey !== null || removingAllSuggested) return;
+
+    const finish = () => {
+      const result = removePlanBlock(pageName, sectionKey);
+      setRemovingPlanKey(null);
+      if (result.ok) {
+        onDeleteNotice?.(
+          `${getFriendlySectionName(sectionKey)} removed from ${pageName}.`,
+        );
+      }
+    };
+
+    if (prefersReduced) {
+      finish();
+      return;
+    }
+
+    setRemovingPlanKey(itemKey);
+    window.setTimeout(finish, 240);
+  };
+
+  const handleRemoveAllSuggestions = () => {
+    if (removingPlanKey !== null || removingAllSuggested) return;
+
+    const finish = () => {
+      const result = removeAllPlanSuggestions();
+      setRemovingAllSuggested(false);
+      if (result.ok) onDeleteNotice?.('Suggested sections removed.');
+    };
+
+    if (prefersReduced) {
+      finish();
+      return;
+    }
+
+    setRemovingAllSuggested(true);
+    window.setTimeout(finish, 240);
+  };
+
   const renderGroup = (
     title: string,
     items: Array<{ pageName: string; block: PlannedBlock }>,
@@ -220,7 +267,12 @@ export function StepPlan({
             return (
             <div
               key={itemKey}
-              className="flex items-start justify-between gap-3 rounded-xl border border-forest/15 bg-white px-3 py-2"
+              className={`flex items-start justify-between gap-3 rounded-xl border border-forest/15 bg-white px-3 py-2 ${
+                removingPlanKey === itemKey ||
+                (removingAllSuggested && showSuggestedChip)
+                  ? 'studio-delete-exit'
+                  : ''
+              }`}
             >
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -262,10 +314,11 @@ export function StepPlan({
                 kind="delete"
                 label={`Remove ${getFriendlySectionName(block.sectionKey)}`}
                 variant="ghost"
-                actionDelayMs={260}
+                actionDelayMs={0}
                 type="button"
                 aria-label={`Remove ${getFriendlySectionName(block.sectionKey)}`}
-                onClick={() => removePlanBlock(pageName, block.sectionKey)}
+                disabled={removingPlanKey !== null || removingAllSuggested}
+                onClick={() => handleRemovePlanBlock(pageName, block.sectionKey)}
                 className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-[#B8432F] hover:bg-creamSoft cursor-pointer shrink-0"
               />
             </div>
@@ -277,7 +330,7 @@ export function StepPlan({
   };
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-visible px-4 py-6 lg:overflow-y-auto">
+    <div className="min-h-0 flex-1 overflow-y-visible px-4 py-6 lg:h-full lg:overflow-y-auto">
       <div className="mx-auto max-w-3xl space-y-6 rounded-2xl border border-forest/15 bg-creamSoft/60 p-6 shadow-sm">
         <div data-tour="plan-card" className="space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -475,8 +528,9 @@ export function StepPlan({
                   label="Remove all suggestions"
                   variant="secondary"
                   className="min-h-9! px-2.5! py-1! text-xs!"
-                  actionDelayMs={260}
-                  onClick={() => removeAllPlanSuggestions()}
+                  actionDelayMs={0}
+                  disabled={removingPlanKey !== null || removingAllSuggested}
+                  onClick={handleRemoveAllSuggestions}
                 />
               </div>
             ) : null}

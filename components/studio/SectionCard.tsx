@@ -370,7 +370,7 @@ export function SectionCard({
             kind="delete"
             label="Remove"
             variant="danger"
-            actionDelayMs={280}
+            actionDelayMs={0}
             className="min-h-10! px-2! py-1.5! text-xs!"
             onClick={() => onDeleteWithToast(page.id, block.id, friendly.name)}
           />
