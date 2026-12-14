@@ -1,5 +1,6 @@
 import { derivePalette, type SchemeId } from './color';
 import type { ColourHarmony } from './colour';
+import { onColor } from './contrast';
 import { PALETTE_MAP, PALETTES, type PaletteId } from './palettes';
 import type { FontId, Tokens } from './schema';
 import {
@@ -19,6 +20,34 @@ export interface StudioLook {
   name: string;
   description: string;
   tokens: Tokens;
+  hoverTokens: LookHoverTokens;
+}
+
+export interface LookHoverTokens {
+  btnBg: string;
+  btnText: string;
+  btnBorder: string;
+  btnHoverBg: string;
+  btnHoverText: string;
+  btnHoverBorder: string;
+  btnHoverShadow: string;
+  cardHoverBg: string;
+  cardHoverBorder: string;
+}
+
+function createLookHoverTokens(tokens: Tokens): LookHoverTokens {
+  const { primary, secondary, surface } = tokens.colors;
+  return {
+    btnBg: primary,
+    btnText: onColor(primary),
+    btnBorder: primary,
+    btnHoverBg: secondary,
+    btnHoverText: onColor(secondary),
+    btnHoverBorder: secondary,
+    btnHoverShadow: `0 8px 20px color-mix(in srgb, ${primary} 24%, transparent)`,
+    cardHoverBg: surface,
+    cardHoverBorder: primary,
+  };
 }
 
 export const WARM_FRIENDLY_TOKENS: Tokens = {
@@ -117,24 +146,28 @@ export const STUDIO_LOOKS: readonly StudioLook[] = [
     name: 'Clean and minimal',
     description: 'Plenty of breathing room and crisp type.',
     tokens: cloneTokens(CLEAN_MINIMAL_TOKENS),
+    hoverTokens: createLookHoverTokens(CLEAN_MINIMAL_TOKENS),
   },
   {
     id: 'boldExpressive',
     name: 'Bold and expressive',
     description: 'Strong contrast, warm blend, and large headings.',
     tokens: cloneTokens(BOLD_EXPRESSIVE_TOKENS),
+    hoverTokens: createLookHoverTokens(BOLD_EXPRESSIVE_TOKENS),
   },
   {
     id: 'warmFriendly',
     name: 'Warm and friendly',
     description: 'Earthy tones, soft corners, and gentle serif headings.',
     tokens: cloneTokens(WARM_FRIENDLY_TOKENS),
+    hoverTokens: createLookHoverTokens(WARM_FRIENDLY_TOKENS),
   },
   {
     id: 'calmProfessional',
     name: 'Calm and professional',
     description: 'Clear ocean blue with a steady, structured layout.',
     tokens: cloneTokens(CALM_PROFESSIONAL_TOKENS),
+    hoverTokens: createLookHoverTokens(CALM_PROFESSIONAL_TOKENS),
   },
 ] as const;
 
@@ -277,6 +310,7 @@ function makePreset(
     tags,
     scheme,
     tokens: cloned,
+    hoverTokens: createLookHoverTokens(cloned),
   };
 }
 

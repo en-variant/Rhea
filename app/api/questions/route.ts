@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { getSessionFromRequest } from '@/lib/auth/session';
 import { getTopicsForProject } from '@/lib/engine';
 import { RewordRequestSchema, validRewordedText } from '@/lib/llm/questionRewording';
+import { validateOriginAndContentType } from '@/lib/auth/http';
 
 const MAX_BODY_BYTES = 512;
 const MODEL_TIMEOUT_MS = 1700;
@@ -50,6 +51,10 @@ async function readSmallBody(request: Request): Promise<unknown> {
 }
 
 export async function POST(request: NextRequest) {
+  if (process.env.NODE_ENV !== 'test') {
+    const originError = validateOriginAndContentType(request);
+    if (originError) return originError;
+  }
   if (!(await getSessionFromRequest(request))) {
     return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
   }

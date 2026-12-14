@@ -22,6 +22,9 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
+vi.mock('@/components/auth/AuthProvider', () => ({
+  useAuth: () => ({ user: null, loading: false, authFetch: vi.fn(), setUser: vi.fn() }),
+}));
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
   checkDerivedContrast,
@@ -161,14 +164,14 @@ describe('Spec 4 colour system', () => {
       useDesignStore.getState().applyMainColour('#EA580C');
     });
 
-    // Switch to Step 3 (Check and save) where Save my design is shown
-    const step3Btn = screen.getByRole('button', { name: /3\.\s*check and save/i });
+    // Switch to Step 3 (Check & Save) where Save & Stamp Design is shown
+    const step3Btn = screen.getByRole('button', { name: /3\.\s*check & save/i });
     await act(async () => {
       fireEvent.click(step3Btn);
     });
 
     // Trigger Save design to show action toast (8s auto-dismiss)
-    const saveBtn = screen.getAllByRole('button', { name: /save my design/i })[0];
+    const saveBtn = screen.getAllByRole('button', { name: /save & stamp design/i })[0];
     await act(async () => {
       fireEvent.click(saveBtn);
     });

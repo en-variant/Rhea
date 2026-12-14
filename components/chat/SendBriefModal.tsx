@@ -122,7 +122,9 @@ export function SendBriefModal({
         ) : isGuest ? (
           <div className="space-y-3">
             <p className="text-forestDeep/85">
-              Create an account to send your brief and chat with freelancers. Your message draft is kept.
+              {user?.guest
+                ? 'Create an account to send your brief and chat with freelancers. Your message draft is kept.'
+                : 'Your signed-in account could not be verified. Please sign in again before sending this brief.'}
             </p>
             <textarea
               rows={3}
@@ -138,12 +140,14 @@ export function SendBriefModal({
               className="w-full rounded-xl border border-forest/20 bg-white p-2.5 text-xs"
             />
             <div className="flex flex-wrap justify-end gap-2">
-              <Link
-                href={`/register?next=${encodeURIComponent(returnPath)}`}
-                className="inline-flex min-h-9 items-center rounded-xl bg-forest px-4 py-1.5 text-xs font-semibold text-cream"
-              >
-                Create an account
-              </Link>
+              {user?.guest ? (
+                <Link
+                  href={`/register?next=${encodeURIComponent(returnPath)}`}
+                  className="inline-flex min-h-9 items-center rounded-xl bg-forest px-4 py-1.5 text-xs font-semibold text-cream"
+                >
+                  Create an account
+                </Link>
+              ) : null}
               <Link href={`/login?next=${encodeURIComponent(returnPath)}`} className="inline-flex items-center underline">Sign in instead</Link>
               <Button
                 variant="secondary"

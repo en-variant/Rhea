@@ -22,6 +22,7 @@ import {
   STUDIO_LOOK_MAP,
   TEXT_SIZE_PRESETS,
   type CornersPresetId,
+  type ExtendedStudioLook,
   type FontPairId,
   type LookId,
   type TextSizePresetId,
@@ -43,6 +44,7 @@ import {
   type ColorRole,
   type ColorSystem,
   type DesignDoc,
+  type GradientStop,
   type Page,
   type PhotoRef,
   type Tokens,
@@ -239,6 +241,7 @@ export interface DesignStoreState {
   setIncludeReferencePhotos: (include: boolean) => ActionResult;
 
   applyLook: (lookId: LookId) => ActionResult;
+  applyExtendedLook: (look: ExtendedStudioLook) => ActionResult;
   applyMainColour: (hex: string, harmony?: HarmonyId | ColourHarmony) => ActionResult;
   applyHarmony: (harmony: HarmonyId | ColourHarmony) => ActionResult;
   applyScheme: (scheme: SchemeId) => ActionResult;
@@ -251,6 +254,7 @@ export interface DesignStoreState {
   applyTextSize: (size: TextSizePresetId) => ActionResult;
   applyCorners: (corners: CornersPresetId) => ActionResult;
   applyBlend: (presetId: GradientPresetId | null) => ActionResult;
+  applyCustomBlend: (stops: GradientStop[]) => ActionResult;
   applyToAllPages: (
     blockType: 'header' | 'footer',
     patch: { variant?: string; props?: Record<string, unknown> },
@@ -624,6 +628,66 @@ export const useDesignStore = create<DesignStoreState>()(
               tokens: cloned,
               colorSystem: nextCs,
               touched: {
+                colors: true,
+                gradient: true,
+                typography: true,
+                shape: true,
+                buttons: true,
+                inputs: true,
+                layout: true,
+              },
+              pages: nextPages,
+            },
+            {
+              coachMessage: COACH_MESSAGES.lookChanged(look.name),
+              logLabel: `Applied look: ${look.name}`,
+            },
+          );
+        },
+
+        applyExtendedLook: (look) => {
+          const state = get();
+          if (!state.doc) return { ok: false, reason: 'No design loaded.' };
+
+          const harmony: HarmonyId =
+            look.baseLookId === 'boldExpressive'
+              ? 'complement'
+              : look.baseLookId === 'calmProfessional'
+                ? 'triad'
+                : 'analogous';
+          const scheme: SchemeId = look.scheme ?? 'light';
+          const cloned = cloneTokens(look.tokens);
+          cloned.harmony = toSpecHarmony(harmony);
+          cloned.scheme = toSpecScheme(scheme);
+          cloned.manual = [];
+          cloned.link = { gradient: true };
+          const nextCs: ColorSystem = {
+            look: look.baseLookId,
+            mainSource: 'look',
+            harmony,
+            scheme,
+            manual: [],
+            linkGradient: true,
+          };
+          let nextPages = state.doc.pages;
+          if (!cloned.gradient.enabled) {
+            nextPages = state.doc.pages.map((page) => ({
+              ...page,
+              blocks: page.blocks.map((block) =>
+                block.props.background === 'gradient'
+                  ? ({ ...block, props: { ...block.props, background: 'default' } } as Block)
+                  : block,
+              ),
+            }));
+          }
+
+          return commitDoc(
+            {
+              ...state.doc,
+              colorSystem: nextCs,
+              tokens: cloned,
+              touched: {
+                ...state.doc.touched,
                 colors: true,
                 gradient: true,
                 typography: true,
@@ -1156,6 +1220,43 @@ export const useDesignStore = create<DesignStoreState>()(
           );
         },
 
+        applyCustomBlend: (stops) => {
+          const state = get();
+          if (!state.doc) return { ok: false, reason: 'No design loaded.' };
+          const gradient = GradientSchema.safeParse({
+            enabled: true,
+            kind: 'linear',
+            angle: 110,
+            stops,
+            usedOn: ['hero', 'primaryButton'],
+          });
+          if (!gradient.success) {
+            return { ok: false, reason: 'Invalid custom colour blend.' };
+          }
+          return commitDoc(
+            {
+              ...state.doc,
+              tokens: {
+                ...state.doc.tokens,
+                gradient: gradient.data,
+              },
+              ...(state.doc.colorSystem
+                ? {
+                    colorSystem: {
+                      ...state.doc.colorSystem,
+                      linkGradient: false,
+                    },
+                  }
+                : {}),
+              touched: { ...state.doc.touched, gradient: true },
+            },
+            {
+              coachMessage: COACH_MESSAGES.blendChanged('Custom blend'),
+              logLabel: 'Colour blend: Custom blend',
+            },
+          );
+        },
+
         applyToAllPages: (blockType, patch) => {
           const state = get();
           if (!state.doc) return { ok: false, reason: 'No design loaded.' };
@@ -1212,9 +1313,14 @@ export const useDesignStore = create<DesignStoreState>()(
           const hasEditedBlocks = Boolean(
             current?.pages.some((p) => p.blocks.some((b) => b.touched)),
           );
+          const needsRequestPlan = Boolean(
+            options?.requestText?.trim() && !current?.plan,
+          );
           if (
             !current ||
-            (!current.savedAt && !hasEditedBlocks && current.seed.hash !== nextHash)
+            (!current.savedAt &&
+              !hasEditedBlocks &&
+              (current.seed.hash !== nextHash || needsRequestPlan))
           ) {
             const seeded = seedFromAnswers(analysis, answers, options);
             set((s) => ({

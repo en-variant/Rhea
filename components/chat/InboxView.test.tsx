@@ -171,7 +171,7 @@ describe('InboxView project-aware experience', () => {
         });
       }
       if (url === '/api/conversations/conv_mobile' && init?.method === 'PATCH') {
-        return response({ ok: true, conversation: { ...request, status: 'accepted', projectId: 'received_123' } });
+        return response({ ok: true, conversation: { ...request, status: 'accepted', projectId: 'project_123456789abc' } });
       }
       return response({ ok: false }, false);
     });

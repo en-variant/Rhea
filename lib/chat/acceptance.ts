@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto';
 import { getAuthRepo } from '@/lib/auth/repo';
 import { readImportedBrief } from '@/lib/freelancer';
 import { receivedBriefArchive } from '@/lib/received-brief';
+import { ensureDirectBriefProject } from '@/lib/marketplace/repo';
 import {
   assignConversationProjectId,
   createAcceptanceSystemEvent,
@@ -36,8 +36,13 @@ export async function ensureAcceptedProject(
   const repo = await getAuthRepo();
   if (!repo) return { ok: false, status: 503, error: 'Freelancer projects are unavailable right now.' };
 
-  const projectId = conversation.projectId ??
-    `received_${createHash('sha256').update(conversation.id).digest('hex').slice(0, 32)}`;
+  const project = await ensureDirectBriefProject({
+    conversationId: conversation.id,
+    snapshotId: conversation.snapshotId,
+    clientUserId: conversation.clientUserId,
+    freelancerUserId,
+  });
+  const projectId = project.id;
   const archive = receivedBriefArchive(snapshotResult.snapshot.state);
   const record = await repo.createBriefIfMissing({
     _id: projectId,

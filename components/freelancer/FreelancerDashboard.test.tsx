@@ -68,6 +68,19 @@ afterEach(() => {
 });
 
 describe("freelancer dashboard", () => {
+  it("provides home navigation and an explicit guest exit action", () => {
+    render(<FreelancerDashboard user={guest} onLogout={vi.fn()} />);
+
+    expect(screen.getByRole("link", { name: "Rhea home" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("button", { name: "Exit guest mode" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "My profile" }));
+    expect(screen.getByRole("link", { name: "Create account" })).toHaveAttribute(
+      "href",
+      "/register?role=freelancer&next=/workspace",
+    );
+  });
+
   it("imports a guest brief, avoids duplicate imports and restores it after remount", async () => {
     const { unmount } = render(
       <FreelancerDashboard user={guest} onLogout={vi.fn()} />,
@@ -340,16 +353,19 @@ it("imports a JSON document and persists project status changes", async () => {
 
 it("edits an account-backed professional profile and uses its saved rate", async () => {
   const account = {...guest, guest:false, id:"profile-user", name:"Raziq"};
-  authFetch.mockResolvedValueOnce({ok:true,json:async()=>({briefs:[]})});
-  authFetch.mockImplementationOnce(async (url,init)=>{
-    expect(url).toBe("/api/auth/profile");
-    expect(init.method).toBe("PATCH");
-    const payload=JSON.parse(init.body);
-    expect(payload.freelancerProfile.skills).toEqual(["React","UI design"]);
-    expect(payload.name).toBe("Raziq K");
-    expect(payload.freelancerProfile).toMatchObject({published:true, completedProjects:12, portfolioProjects:[{title:"Cafe website"}]});
-    expect(payload.hourlyRate).toEqual({amount:800,currency:"INR"});
-    return {ok:true,json:async()=>({user:{...account,...payload}})};
+  authFetch.mockImplementation(async (url,init)=>{
+    if (url === "/api/auth/profile" && init?.method === "PATCH") {
+      const payload=JSON.parse(init.body);
+      expect(payload.freelancerProfile.skills).toEqual(["React","UI design"]);
+      expect(payload.name).toBe("Raziq K");
+      expect(payload.freelancerProfile).toMatchObject({published:true, completedProjects:12, portfolioProjects:[{title:"Cafe website"}]});
+      expect(payload.hourlyRate).toEqual({amount:800,currency:"INR"});
+      return {ok:true,json:async()=>({user:{...account,...payload}})};
+    }
+    if (url === "/api/freelancers/me" && init?.method === "PUT") {
+      return {ok:true,json:async()=>({ok:true,profile:{}})};
+    }
+    return {ok:true,json:async()=>({briefs:[]})};
   });
   render(<FreelancerDashboard user={account} onLogout={vi.fn()} />);
   await screen.findByText(/No briefs yet/);

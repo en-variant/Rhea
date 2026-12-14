@@ -185,7 +185,7 @@ describe('authenticated brief acceptance workflow', () => {
     const firstResult = await accepted.json();
     expect(firstResult.conversation).toMatchObject({
       status: 'accepted',
-      projectId: expect.stringMatching(/^received_[a-f\d]{32}$/),
+      projectId: expect.stringMatching(/^project_[a-f\d]{12}$/),
     });
 
     const replay = await accept();

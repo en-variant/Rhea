@@ -25,6 +25,7 @@ import { VisualDirectionSection } from "@/components/studio/VisualDirectionSecti
 import { FreelancerProfileCard } from "./FreelancerProfileCard";
 import { CheckCircle2, FolderOpen, Inbox, Upload } from "lucide-react";
 import { OptionContent } from "@/components/stage/OptionContent";
+import { NotificationCenter } from '@/components/NotificationCenter';
 
 import { EstimateStudio } from "./EstimateStudio";
 import { estimateRows, monetaryTotal, moneyRange, linePriceText, type Estimate } from "@/lib/freelancer-estimate";
@@ -103,7 +104,7 @@ export function FreelancerDashboard({
       const projectId = params.get("project");
       if (id && /^snap_[a-zA-Z0-9-]{1,80}$/.test(id)) setReceivedId(id);
       if (conversationId && /^conv_[a-zA-Z0-9-]{1,80}$/.test(conversationId)) setReceivedConversationId(conversationId);
-      if (projectId && /^received_[a-f\d]{32}$/.test(projectId)) setReceivedProjectId(projectId);
+      if (projectId && /^project_[a-f\d]{12,32}$/.test(projectId)) setReceivedProjectId(projectId);
     });
     return () => { cancelled = true; };
   }, []);
@@ -340,6 +341,31 @@ export function FreelancerDashboard({
     const res = await authFetch("/api/auth/profile", { method: "PATCH", headers: {"Content-Type":"application/json"}, body: JSON.stringify(patch) });
     const data = await res.json();
     if (!res.ok || data.user?.id !== user.id || data.user?.role !== "freelancer") throw new Error(data.message || "Could not save profile.");
+
+    const profile = patch.freelancerProfile;
+    const directoryResponse = await authFetch("/api/freelancers/me", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        displayName: patch.name,
+        headline: profile.headline,
+        bio: profile.bio,
+        industries: ["Creative & Portfolio"],
+        services: profile.skills.length ? ["Design"] : ["Full Website"],
+        hourlyRate: patch.hourlyRate?.amount ?? null,
+        currency: patch.hourlyRate?.currency ?? "INR",
+        availability: profile.availability === "unavailable" ? "booked" : profile.availability,
+        showInDirectory: profile.published === true,
+        hoursPerPageOverride: null,
+      }),
+    });
+    const directoryData = await directoryResponse.json().catch(() => ({}));
+    if (!directoryResponse.ok || !directoryData.ok) {
+      throw new Error(
+        "Your account profile was saved, but the client directory could not be updated. Retry saving your profile.",
+      );
+    }
+
     setProfileUser(data.user);
     setUser?.(data.user);
   }
@@ -443,10 +469,19 @@ export function FreelancerDashboard({
     <div className="min-h-dvh">
       <header className="border-b border-forest/15 bg-cream/95">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <Link href="/">
+          <Link href="/" aria-label="Rhea home">
             <Logo variant="light" width={100} />
           </Link>
+          <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Freelancer navigation">
+            <Link href="/freelancer" className={secondary}>Home</Link>
+            <Link href="/freelancer/find-work" className={secondary}>Find work</Link>
+            <Link href="/freelancer/projects" className={secondary}>Projects</Link>
+            <Link href="/inbox" className={secondary}>Messages</Link>
+            <Link href="/freelancer/proposals" className={secondary}>Proposals</Link>
+            <button type="button" className={secondary} onClick={() => setWorkspaceSection('profile')}>Profile</button>
+          </nav>
           <div className="flex items-center gap-3 text-sm">
+            {!user.guest && <NotificationCenter />}
             <span>{profileUser.name}</span>
             {!user.guest && (
               <Link href="/account" className={secondary}>
@@ -462,7 +497,7 @@ export function FreelancerDashboard({
                 )
               }
             >
-              Sign out
+              {user.guest ? 'Exit guest mode' : 'Sign out'}
             </button>
           </div>
         </div>

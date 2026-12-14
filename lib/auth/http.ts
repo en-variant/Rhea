@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import type { AuthErrorCode } from './types';
 
-const STATE_CHANGING_METHODS = new Set(['POST', 'PATCH', 'DELETE']);
+const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export function authJson<T extends Record<string, unknown>>(
   body: T,

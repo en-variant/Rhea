@@ -20,10 +20,17 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
+vi.mock('@/components/auth/AuthProvider', () => ({
+  useAuth: () => ({ user: null, loading: false, authFetch: vi.fn(), setUser: vi.fn() }),
+}));
 
 import StudioClient from '@/components/studio/StudioClient';
 import { BANNED_DEFAULT_UI_WORDS } from '@/lib/studio/copy';
 import { useDesignStore } from '@/lib/studio/store';
+import {
+  readTourMemory,
+  TOUR_DISMISSED_KEY,
+} from '@/lib/studio/tourSteps';
 
 describe('Guided Studio acceptance flow and wording rules', () => {
   beforeEach(() => {
@@ -32,6 +39,133 @@ describe('Guided Studio acceptance flow and wording rules', () => {
 
   afterEach(() => {
     cleanup();
+    window.localStorage.removeItem(TOUR_DISMISSED_KEY);
+  });
+
+  it('only reopens a dismissed tour after an explicit replay and starts at step one', async () => {
+    window.localStorage.setItem(TOUR_DISMISSED_KEY, 'true');
+    render(<StudioClient />);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Help tour' }));
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Take the full tour' }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('dialog', { name: 'Your sketch space' }),
+      ).toBeTruthy();
+    });
+    expect(window.localStorage.getItem(TOUR_DISMISSED_KEY)).toBeNull();
+    expect(readTourMemory()).toMatchObject({
+      level: 'new',
+      lastStep: 0,
+      done: false,
+    });
+  });
+
+  it('keeps the Studio shell viewport-bound and scrolls inside the Look panes', () => {
+    const { container } = render(<StudioClient />);
+
+    const shell = container.querySelector('[data-tour="studio-overview"]');
+    expect(shell?.classList.contains('h-dvh')).toBe(true);
+    expect(shell?.classList.contains('lg:h-screen')).toBe(true);
+    expect(shell?.classList.contains('overflow-hidden')).toBe(true);
+    expect(container.querySelector('header')?.classList.contains('shrink-0')).toBe(true);
+
+    const splitPane = container.querySelector('main');
+    expect(splitPane?.classList.contains('flex-1')).toBe(true);
+    expect(splitPane?.classList.contains('min-h-0')).toBe(true);
+    expect(
+      container
+        .querySelector('[data-tour="look-cards"]')
+        ?.parentElement?.classList.contains('overflow-y-auto'),
+    ).toBe(true);
+    expect(
+      container
+        .querySelector('[data-tour="preview"]')
+        ?.classList.contains('overflow-y-auto'),
+    ).toBe(true);
+  });
+
+  it('reveals advanced settings from the animated More options control', async () => {
+    render(<StudioClient />);
+
+    const moreOptions = screen.getByRole('button', { name: 'More options' });
+    expect(moreOptions.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.mouseEnter(moreOptions);
+    fireEvent.click(moreOptions);
+
+    expect(moreOptions.getAttribute('aria-expanded')).toBe('true');
+    await waitFor(() => {
+      expect(
+        screen.getByRole('dialog', { name: 'Advanced settings' }),
+      ).toBeTruthy();
+    });
+  });
+
+  it('animates the close button, Escape, and backdrop dismissal', async () => {
+    render(<StudioClient />);
+    const openDrawer = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+      await waitFor(() => {
+        expect(screen.getByRole('dialog', { name: 'Advanced settings' })).toBeTruthy();
+      });
+    };
+    const expectClosed = async () => {
+      await waitFor(
+        () => {
+          expect(
+            screen.queryByRole('dialog', { name: 'Advanced settings' }),
+          ).toBeNull();
+        },
+        { timeout: 2000 },
+      );
+    };
+
+    await openDrawer();
+    fireEvent.click(screen.getByRole('button', { name: 'Close Advanced settings' }));
+    expect(screen.getByText('Closing')).toBeTruthy();
+    await expectClosed();
+
+    await openDrawer();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByText('Closing')).toBeTruthy();
+    await expectClosed();
+
+    await openDrawer();
+    fireEvent.click(screen.getByTestId('advanced-settings-backdrop'));
+    expect(screen.getByText('Closing')).toBeTruthy();
+    await expectClosed();
+  });
+
+  it('morphs preview toolbar actions and activates the site preview', async () => {
+    const { container } = render(<StudioClient />);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Next: choose pages and sections' }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try it' }));
+    expect(screen.getByRole('button', { name: 'Back to editing' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Try-it mode: Click buttons, menu links, and actions as your visitors will.',
+      ),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to editing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+
+    expect(
+      container
+        .querySelector('[data-tour="studio-overview"]')
+        ?.getAttribute('data-fullscreen'),
+    ).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Go to website' }));
+    expect(screen.getByRole('button', { name: 'Back to editing' })).toBeTruthy();
   });
 
   it('completes the full acceptance test with Advanced settings closed and accurate coach lines', async () => {
@@ -107,7 +241,7 @@ describe('Guided Studio acceptance flow and wording rules', () => {
       screen.getByRole('button', { name: 'Next: check and save' }),
     );
     fireEvent.click(
-      screen.getAllByRole('button', { name: 'Save my design' })[0],
+      screen.getAllByRole('button', { name: 'Save & Stamp Design' })[0],
     );
     expect(useDesignStore.getState().doc!.savedAt).toBeTruthy();
     expect(

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -135,9 +136,14 @@ function suggestAccessibleHex(fg: string, bg: string, minRatio: number): string 
 interface DesignTabProps {
   openSection?: DesignAccordionId;
   onAnnounce: (msg: string) => void;
+  staggerSections?: boolean;
 }
 
-export function DesignTab({ openSection: initialOpen, onAnnounce }: DesignTabProps) {
+export function DesignTab({
+  openSection: initialOpen,
+  onAnnounce,
+  staggerSections = false,
+}: DesignTabProps) {
   const tokens = useDesignStore((s) => s.doc?.tokens);
   const colorSystem = useDesignStore((s) => s.doc?.colorSystem);
   const applyStylePreset = useDesignStore((s) => s.applyStylePreset);
@@ -148,6 +154,7 @@ export function DesignTab({ openSection: initialOpen, onAnnounce }: DesignTabPro
   const resetManualToken = useDesignStore((s) => s.resetManualToken);
   const resetAllManualTokens = useDesignStore((s) => s.resetAllManualTokens);
   const { previewGroup, commitGroup, scheduleCommit } = useTokenControl();
+  const prefersReducedMotion = useReducedMotion() ?? false;
 
   const [openId, setOpenId] = useState<DesignAccordionId>(initialOpen ?? 'presets');
   const [confirmStyle, setConfirmStyle] = useState<StylePreset | null>(null);
@@ -160,10 +167,22 @@ export function DesignTab({ openSection: initialOpen, onAnnounce }: DesignTabPro
 
   return (
     <div className="divide-y divide-forest/15">
-      {SECTIONS.map((sec) => {
+      {SECTIONS.map((sec, index) => {
         const isOpen = openId === sec.id;
         return (
-          <div key={sec.id}>
+          <motion.div
+            key={sec.id}
+            initial={
+              staggerSections && !prefersReducedMotion
+                ? { opacity: 0, y: -6 }
+                : false
+            }
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: prefersReducedMotion ? 0 : 0.18,
+              delay: staggerSections && !prefersReducedMotion ? index * 0.035 : 0,
+            }}
+          >
             <button
               type="button"
               aria-expanded={isOpen}
@@ -347,7 +366,7 @@ export function DesignTab({ openSection: initialOpen, onAnnounce }: DesignTabPro
                 ) : null}
               </div>
             ) : null}
-          </div>
+          </motion.div>
         );
       })}
 

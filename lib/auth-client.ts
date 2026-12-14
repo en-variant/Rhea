@@ -54,11 +54,14 @@ async function postAuthEndpoint(
     throw new AuthClientError(fallbackError);
   }
 
-  let payload: unknown;
+  let payload: unknown = null;
+  let unreadableResponse = false;
   try {
-    payload = await response.json();
+    const text = await response.text();
+    if (text.trim()) payload = JSON.parse(text) as unknown;
+    else unreadableResponse = true;
   } catch {
-    throw new AuthClientError('The authentication response could not be read.');
+    unreadableResponse = true;
   }
 
   const data =
@@ -71,7 +74,9 @@ async function postAuthEndpoint(
         ? data.message
         : typeof data.error === 'string'
           ? data.error
-          : fallbackError;
+          : unreadableResponse
+            ? `The sign-in service returned an unreadable response (HTTP ${response.status}). Please try again.`
+            : fallbackError;
     const code = typeof data.code === 'string' ? data.code : undefined;
     throw new AuthClientError(message, code);
   }

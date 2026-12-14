@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST as registerPost } from '@/app/api/auth/register/route';
 import { POST as loginPost } from './route';
@@ -25,9 +25,31 @@ beforeEach(() => {
 
 afterEach(() => {
   setAuthRepoForTests(null);
+  vi.restoreAllMocks();
 });
 
 describe('POST /api/auth/login', () => {
+  it('returns a readable service-unavailable response when the auth repository fails', async () => {
+    vi.spyOn(repo, 'findUserByEmail').mockRejectedValue(
+      new Error('database connection unavailable'),
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await loginPost(
+      makeRequest('http://localhost:3000/api/auth/login', {
+        email: 'client@example.com',
+        password: 'StrongPassword99!',
+      }),
+    );
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+      ok: false,
+      code: 'service_unavailable',
+      message: 'Sign-in is temporarily unavailable. Please try again shortly.',
+    });
+  });
+
   it('signs in a registered user without returning tokens or passwordHash', async () => {
     await registerPost(
       makeRequest('http://localhost:3000/api/auth/register', {

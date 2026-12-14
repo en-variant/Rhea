@@ -3,6 +3,7 @@ import type { Db } from 'mongodb';
 import type { AttachmentMeta, AttachmentData } from './attachments';
 import { getMongoClient } from '@/lib/auth/repo.mongo';
 import { ensureMongoIndex } from '@/lib/mongo-indexes';
+import { createNotification } from '@/lib/marketplace/repo';
 import type {
   ConversationRecord,
   MessageRecord,
@@ -789,7 +790,16 @@ export async function sendMessageInConversation(
     );
   }
 
-  return { ok: true, message: withoutAttachmentData(msg) };
+  const publicMessage = withoutAttachmentData(msg);
+  const recipientUserId = isClient ? conv.freelancerUserId : conv.clientUserId;
+  await createNotification(
+    recipientUserId,
+    'message',
+    'New message',
+    body.slice(0, 120),
+    `/inbox/${conversationId}`,
+  ).catch(() => {});
+  return { ok: true, message: publicMessage };
 }
 
 export async function getMessageAttachment(conversationId: string, userId: string, messageId: string) {

@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 import { getAccessCookieName, getRefreshCookieName } from './cookies';
 import { getAuthRepo } from './repo';
 import { verifyAccessToken, type AccessTokenPayload } from './tokens';
-import { toPublicUser, type AuthUser } from './types';
+import { toPublicUser, type AuthUser, type UserRole } from './types';
 
 function guestUserFromPayload(payload: AccessTokenPayload): AuthUser {
   return {
@@ -31,7 +31,12 @@ export async function resolveUserFromAccessToken(
 
   const user = await repo.findUserById(payload.sub);
   if (!user) return null;
+  if (user.role !== payload.role) return null;
   return toPublicUser(user);
+}
+
+export function homePathForRole(role: UserRole): string {
+  return role === 'freelancer' ? '/freelancer' : '/workspace';
 }
 
 export async function getSession(): Promise<AuthUser | null> {

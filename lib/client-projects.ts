@@ -1,6 +1,7 @@
 'use client';
 
 import type { AuthUser } from '@/lib/auth';
+import { authFetch } from '@/lib/authFetch';
 import type { BriefSnapshotRecord } from '@/lib/snapshots/schema';
 import { useRheaStore, hasCurrentAnalysis } from '@/lib/store';
 import { useDesignStore, flushDesignPersist } from '@/lib/studio/store';
@@ -137,7 +138,7 @@ export async function flushClientProject(): Promise<boolean> {
   updateStatus('saving');
   const request = (async () => {
     try {
-      const res = await fetch('/api/briefs', {
+      const res = await authFetch('/api/briefs', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: project._id, title: project.title, state: project.state, ownerId: a.owner }),
       });

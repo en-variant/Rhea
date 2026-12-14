@@ -8,6 +8,10 @@ import { useRheaStore } from '@/lib/store';
 
 vi.mock('@/components/anim/ThreeDecisionOrb', () => ({ ThreeDecisionOrb: () => null }));
 vi.mock('@/components/stage/YourSiteSoFar', () => ({ YourSiteSoFar: () => null }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 beforeEach(() => {
   useRheaStore.setState(useRheaStore.getInitialState(), true);

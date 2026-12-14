@@ -1,4 +1,9 @@
 /* Scoped exclusively to .studio-canvas. Never leaks --d-* variables to Studio chrome. */
+.stable-scroll-canvas {
+  scrollbar-gutter: stable;
+  contain: layout style;
+}
+
 .studio-canvas {
   container-type: inline-size;
   background-color: var(--d-bg, #ffffff);
@@ -17,6 +22,57 @@
   box-sizing: border-box;
 }
 
+.studio-canvas,
+.studio-canvas .sc-section,
+.studio-canvas .sc-btn,
+.studio-canvas .sc-card,
+.studio-canvas h1,
+.studio-canvas h2,
+.studio-canvas h3,
+.studio-canvas p,
+.studio-canvas a,
+.studio-canvas button {
+  transition:
+    background-color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-canvas,
+  .studio-canvas .sc-section,
+  .studio-canvas .sc-btn,
+  .studio-canvas .sc-card,
+  .studio-canvas h1,
+  .studio-canvas h2,
+  .studio-canvas h3,
+  .studio-canvas p,
+  .studio-canvas a,
+  .studio-canvas button {
+    transition: none;
+  }
+}
+
+:root { --tour-ease: cubic-bezier(0.22, 1, 0.36, 1); }
+.studio-canvas,
+.studio-canvas :is(.sc-section, .sc-header, .sc-card, .sc-btn, .sc-input, .sc-select, .sc-textarea, .sc-hero-media, .sc-image-box, .sc-h1, .sc-h2, .sc-h3, .sc-h4, .sc-hero-display, .sc-body) {
+  transition:
+    background-color 340ms var(--tour-ease),
+    color 340ms var(--tour-ease),
+    border-color 340ms var(--tour-ease),
+    border-radius 340ms var(--tour-ease),
+    box-shadow 340ms var(--tour-ease),
+    opacity 340ms var(--tour-ease);
+}
+[data-resizing='true'] .studio-canvas,
+[data-resizing='true'] .studio-canvas * { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .studio-canvas, .studio-canvas * { transition: none !important; }
+}
+
 /* Performance: off-screen blocks use content-visibility: auto (Spec 2 P.5) */
 .studio-canvas .sc-block-wrap:not([data-selected="true"]) {
   content-visibility: auto;
@@ -29,6 +85,7 @@
 
 .studio-canvas .sc-block-wrap {
   position: relative;
+  contain: layout style;
   transition: outline-color 150ms ease;
 }
 
@@ -99,6 +156,8 @@
   background-image: var(--d-gradient, linear-gradient(135deg, var(--d-hero-from, var(--d-primary)) 0%, var(--d-hero-to, var(--d-secondary)) 100%));
   background-color: var(--d-hero-from, var(--d-primary));
   color: var(--d-on-hero, var(--d-on-primary));
+  background-size: 240% 240%;
+  animation: colour-blend-flow 5s ease infinite;
 }
 
 .studio-canvas[data-gradient-on*="hero"] .sc-cta[data-bg="primary"],
@@ -107,6 +166,8 @@
   background-image: var(--d-gradient, linear-gradient(135deg, var(--d-hero-from, var(--d-primary)) 0%, var(--d-hero-to, var(--d-secondary)) 100%));
   background-color: var(--d-hero-from, var(--d-primary));
   color: var(--d-on-hero, var(--d-on-primary));
+  background-size: 240% 240%;
+  animation: colour-blend-flow 5s ease infinite;
 }
 
 .studio-canvas[data-gradient-on*="hero"] .sc-hero[data-bg="default"] .sc-btn-primary,
@@ -115,10 +176,12 @@
 .studio-canvas[data-gradient-on*="hero"] .sc-cta[data-bg="primary"] .sc-btn-primary,
 .studio-canvas[data-gradient-on*="hero"] .sc-cta[data-bg="default"] .sc-btn-primary,
 .studio-canvas[data-gradient-on*="hero"] .sc-cta[data-bg="surface"] .sc-btn-primary {
-  background-image: none;
-  background-color: var(--d-on-hero, #FFFFFF);
-  color: var(--d-hero-from, var(--d-primary));
-  border-color: var(--d-on-hero, #FFFFFF);
+  background-image: var(--d-gradient, none);
+  background-color: var(--d-hero-from, var(--d-primary));
+  color: var(--d-on-hero, #FFFFFF);
+  border-color: transparent;
+  background-size: 240% 240%;
+  animation: colour-blend-flow 5s ease infinite;
 }
 
 .studio-canvas[data-gradient-on*="header"] .sc-header[data-bg="default"] {
@@ -244,6 +307,8 @@
 
 .studio-canvas .sc-hero-media {
   border-radius: calc(var(--d-radius, 12px) * 1.5);
+  min-height: 260px;
+  contain: layout style;
   overflow: hidden;
   box-shadow: 0 24px 60px color-mix(in srgb, var(--d-text, #111827) 16%, transparent);
 }
@@ -311,6 +376,8 @@
 
 .studio-canvas[data-gradient-on*="primaryButton"][data-btn-style="solid"] .sc-btn-primary {
   background-image: var(--d-gradient, none);
+  background-size: 240% 240%;
+  animation: colour-blend-flow 5s ease infinite;
 }
 
 .studio-canvas .sc-btn-secondary {
@@ -325,6 +392,34 @@
 
 .studio-canvas[data-btn-hover="lift"] .sc-btn:hover {
   transform: translateY(-2px);
+}
+
+.studio-look-card {
+  transition:
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.studio-look-card:hover,
+.studio-look-card[data-look-hovered="true"] {
+  background-color: var(--look-card-hover-bg);
+  border-color: var(--look-card-hover-border);
+}
+
+.studio-look-card:hover .studio-canvas .sc-btn-primary,
+.studio-look-card[data-look-hovered="true"] .studio-canvas .sc-btn-primary {
+  background-color: var(--look-btn-hover-bg, var(--look-btn-bg));
+  color: var(--look-btn-hover-text, var(--look-btn-text));
+  border-color: var(--look-btn-hover-border, var(--look-btn-border));
+  box-shadow: var(--look-btn-hover-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-look-card,
+  .studio-look-card .studio-canvas .sc-btn-primary {
+    transition: none;
+  }
 }
 
 /* Inputs */
@@ -454,6 +549,7 @@
 
 .studio-canvas .sc-image-box {
   width: 100%;
+  contain: layout style;
   background:
     radial-gradient(circle at 76% 24%, color-mix(in srgb, var(--d-accent, #b8432f) 46%, transparent) 0%, transparent 56%),
     radial-gradient(circle at 20% 82%, color-mix(in srgb, var(--d-secondary, #2f6b52) 44%, transparent) 0%, transparent 52%),
@@ -470,6 +566,10 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   overflow: hidden;
+}
+
+.studio-canvas .sc-photo-wrap {
+  contain: layout style;
 }
 
 .studio-canvas .sc-image-box > span:first-child {
@@ -519,5 +619,58 @@
   .studio-canvas .sc-btn,
   .studio-canvas .sc-block-wrap {
     transition: none;
+  }
+}
+
+.studio-canvas,
+.studio-canvas .sc-section,
+.studio-canvas .sc-header,
+.studio-canvas .sc-card,
+.studio-canvas .sc-btn,
+.studio-canvas .sc-input,
+.studio-canvas .sc-select,
+.studio-canvas .sc-textarea,
+.studio-canvas .sc-hero-media,
+.studio-canvas .sc-image-box,
+.studio-canvas .sc-h1,
+.studio-canvas .sc-h2,
+.studio-canvas .sc-h3,
+.studio-canvas .sc-h4,
+.studio-canvas .sc-hero-display,
+.studio-canvas .sc-body {
+  transition:
+    background-color 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-canvas[data-gradient-on*="hero"] .sc-hero,
+  .studio-canvas[data-gradient-on*="hero"] .sc-cta,
+  .studio-canvas[data-gradient-on*="primaryButton"] .sc-btn-primary {
+    animation: none !important;
+  }
+
+  .studio-canvas,
+  .studio-canvas .sc-section,
+  .studio-canvas .sc-header,
+  .studio-canvas .sc-card,
+  .studio-canvas .sc-btn,
+  .studio-canvas .sc-input,
+  .studio-canvas .sc-select,
+  .studio-canvas .sc-textarea,
+  .studio-canvas .sc-hero-media,
+  .studio-canvas .sc-image-box,
+  .studio-canvas .sc-h1,
+  .studio-canvas .sc-h2,
+  .studio-canvas .sc-h3,
+  .studio-canvas .sc-h4,
+  .studio-canvas .sc-hero-display,
+  .studio-canvas .sc-body {
+    transition-duration: 0.01ms !important;
   }
 }

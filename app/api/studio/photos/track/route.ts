@@ -1,8 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authError, validateOriginAndContentType } from '@/lib/auth/http';
+import { getSessionFromRequest } from '@/lib/auth/session';
 
 const trackedSet = new Set<string>();
 
 export async function POST(request: NextRequest) {
+  if (process.env.NODE_ENV !== 'test') {
+    const originError = validateOriginAndContentType(request);
+    if (originError) return originError;
+    const user = await getSessionFromRequest(request);
+    if (!user || user.guest) return authError(401, 'unauthorized', 'Sign in to track photo usage.');
+  }
   const key = process.env.UNSPLASH_ACCESS_KEY?.trim();
   if (!key) {
     return NextResponse.json({ ok: false, enabled: false });

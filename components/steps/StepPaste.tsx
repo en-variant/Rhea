@@ -73,6 +73,7 @@ export function StepPaste() {
   const projectTypeButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const requestRef = useRef<HTMLTextAreaElement>(null);
   const swapRef = useRef<PaperSwapHandle | null>(null);
+  const analyzeTimerRef = useRef<number | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const selectedProjectType =
     optimisticSelection?.base === projectType ? optimisticSelection.value : projectType;
@@ -81,29 +82,47 @@ export function StepPaste() {
     selectedProjectTypeRef.current = projectType;
   }, [projectType]);
 
-  const canSubmit = text.trim().length > 0 && text.length <= 8000 && !isAnalyzing;
+  useEffect(() => () => {
+    if (analyzeTimerRef.current !== null) window.clearTimeout(analyzeTimerRef.current);
+  }, []);
 
   function handleAnalyze() {
-    if (!canSubmit) return;
+    const latest = useRheaStore.getState();
+    const currentText = requestRef.current?.value ?? latest.text;
+    if (currentText !== latest.text) setText(currentText);
+    if (!currentText.trim() || currentText.length > 8000 || isAnalyzing) return;
+
     if (prefersReduced) {
-      runAnalysis();
+      runAnalysis(true);
       return;
     }
 
     setIsAnalyzing(true);
-    setTimeout(() => {
-      runAnalysis();
+    if (analyzeTimerRef.current !== null) window.clearTimeout(analyzeTimerRef.current);
+    analyzeTimerRef.current = window.setTimeout(() => {
+      analyzeTimerRef.current = null;
+      runAnalysis(true);
       setIsAnalyzing(false);
     }, 420);
   }
 
-  function changeProjectType(nextType: ProjectType) {
+  async function changeProjectType(nextType: ProjectType) {
     if (nextType === selectedProjectType) return;
     selectedProjectTypeRef.current = nextType;
     setOptimisticSelection({ base: projectType, value: nextType });
+
+    const el = requestRef.current;
+    const hasText = Boolean(el?.value?.length || useRheaStore.getState().text.length);
+    if (el && hasText) {
+      await RM.backspaceOut(el, { durationMs: 240 });
+    }
+
     void swapRef.current?.swap(() => {
-      setProjectType(selectedProjectTypeRef.current);
-      setOptimisticSelection(null);
+      if (selectedProjectTypeRef.current === nextType) {
+        setText('');
+        setProjectType(nextType);
+        setOptimisticSelection(null);
+      }
     });
   }
 

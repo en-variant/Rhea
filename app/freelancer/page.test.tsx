@@ -1,21 +1,43 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from 'vitest';
 
-const { redirectMock } = vi.hoisted(() => ({
-  redirectMock: vi.fn(),
+const { connectionMock, requireSessionOrRefreshMock } = vi.hoisted(() => ({
+  connectionMock: vi.fn<() => Promise<void>>(),
+  requireSessionOrRefreshMock: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({
-  redirect: redirectMock,
+vi.mock('next/server', () => ({ connection: connectionMock }));
+vi.mock('@/lib/auth/session', () => ({
+  requireSessionOrRefresh: requireSessionOrRefreshMock,
+}));
+vi.mock('@/components/auth/RoleRefusal', () => ({
+  RoleRefusal: ({ requiredRole }: { requiredRole: string }) => `Refused:${requiredRole}`,
+}));
+vi.mock('@/components/freelancer/FreelancerHome', () => ({
+  FreelancerHome: ({ user }: { user: { id: string } }) => `Home:${user.id}`,
 }));
 
-import FreelancerPage from "./page";
+import FreelancerHomePage from '@/app/(freelancer)/freelancer/page';
 
-describe("FreelancerPage", () => {
-  it("opens the authenticated workspace", () => {
-    FreelancerPage();
+describe('FreelancerHomePage', () => {
+  it('renders FreelancerHome for freelancer accounts and refuses clients', async () => {
+    connectionMock.mockResolvedValue(undefined);
 
-    expect(redirectMock).toHaveBeenCalledWith(
-      "/workspace",
-    );
+    requireSessionOrRefreshMock.mockResolvedValueOnce({
+      id: 'fl-1',
+      email: 'fl@example.test',
+      name: 'Freelancer',
+      role: 'freelancer',
+    });
+    const allowed = await FreelancerHomePage();
+    expect(allowed.props.user.id).toBe('fl-1');
+
+    requireSessionOrRefreshMock.mockResolvedValueOnce({
+      id: 'cl-1',
+      email: 'cl@example.test',
+      name: 'Client',
+      role: 'client',
+    });
+    const refused = await FreelancerHomePage();
+    expect(refused.props.requiredRole).toBe('freelancer');
   });
 });

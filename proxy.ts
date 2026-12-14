@@ -8,6 +8,33 @@ export async function proxy(request: NextRequest) {
   const payload = await verifyAccessToken(accessToken);
 
   if (payload) {
+    const pathname = request.nextUrl.pathname;
+
+    if (pathname === '/client' || pathname.startsWith('/client/')) {
+      if (payload.guest || payload.role !== 'client') {
+        return NextResponse.redirect(new URL('/403', request.url));
+      }
+    }
+
+    if (pathname === '/workspace') {
+      if (payload.role === 'freelancer') {
+        return NextResponse.redirect(new URL('/freelancer', request.url));
+      }
+      if (payload.role !== 'client') {
+        return NextResponse.redirect(new URL('/403', request.url));
+      }
+    }
+
+    const isFreelancerPublicProfile = pathname.startsWith('/freelancer/profile/');
+    if (
+      !isFreelancerPublicProfile &&
+      (pathname === '/freelancer' || pathname.startsWith('/freelancer/'))
+    ) {
+      if (payload.guest || payload.role !== 'freelancer') {
+        return NextResponse.redirect(new URL('/403', request.url));
+      }
+    }
+
     return NextResponse.next();
   }
 
@@ -27,5 +54,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/account/:path*', '/briefs/:path*', '/freelancer/:path*'],
+  matcher: ['/account/:path*', '/workspace', '/client/:path*', '/freelancer/:path*', '/inbox/:path*'],
 };
