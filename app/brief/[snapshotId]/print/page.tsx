@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { BriefDocument } from '@/components/brief/BriefDocument';
 import type { BriefSnapshotRecord } from '@/lib/snapshots/schema';
+import { authFetch } from '@/lib/authFetch';
 
 export default function SnapshotPrintPage() {
   const params = useParams<{ snapshotId: string }>();
@@ -15,7 +16,7 @@ export default function SnapshotPrintPage() {
   useEffect(() => {
     if (!snapshotId) return;
     let cancelled = false;
-    fetch(`/api/snapshots/${encodeURIComponent(snapshotId)}`)
+    authFetch(`/api/snapshots/${encodeURIComponent(snapshotId)}`)
       .then(async (res) => {
         const data = (await res.json()) as {
           ok?: boolean;

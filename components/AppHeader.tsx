@@ -2,13 +2,14 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronRight, LogIn, LogOut, MessageSquare, RotateCcw, SlidersHorizontal, Sparkles, UserCircle2, UserPlus, Users } from 'lucide-react';
+import { ChevronRight, FileText, LogIn, LogOut, Menu, MessageSquare, RotateCcw, SlidersHorizontal, Sparkles, UserCircle2, UserPlus, Users } from 'lucide-react';
 import { Logo, LogoIcon } from '@/components/Logo';
 import { HeaderRow } from '@/components/HeaderRow';
 import { ProgressPath } from '@/components/steps/ProgressPath';
 import type { AuthUser } from '@/lib/auth';
 import type { WorkflowStep } from '@/lib/store';
+import { NotificationCenter } from '@/components/NotificationCenter';
+import { authFetch } from '@/lib/authFetch';
 
 interface AppHeaderProps {
   user: AuthUser;
@@ -45,7 +46,7 @@ export function AppHeader({
     let cancelled = false;
     const loadUnread = () => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      fetch('/api/conversations')
+      authFetch('/api/conversations')
         .then((r) => (r.ok ? r.json() : null))
         .then((data: { ok?: boolean; unreadTotal?: number } | null) => {
           if (!cancelled && data?.ok && typeof data.unreadTotal === 'number') {
@@ -60,7 +61,7 @@ export function AppHeader({
       cancelled = true;
       window.clearInterval(id);
     };
-  }, [user.guest]);
+  }, [authFetch, user.guest]);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const logoutLabel = user.guest ? 'Exit guest' : 'Sign out';
   const logoutPendingLabel = user.guest ? 'Exiting guest mode…' : 'Signing out…';
@@ -123,7 +124,9 @@ export function AppHeader({
           />
         }
         actions={
-          <HeaderActionsMenu
+          <div className="flex items-center gap-2">
+            {!user.guest && <NotificationCenter authFetch={authFetch} user={user} />}
+            <HeaderActionsMenu
             user={user}
             unreadCount={unreadCount}
             canReset={canReset}
@@ -135,7 +138,8 @@ export function AppHeader({
             aiConsent={aiConsent}
             aiEnabled={aiEnabled}
             onSetAiEnabled={onSetAiEnabled}
-          />
+            unreadCount={unreadCount}
+          /></div>
         }
       />
 
@@ -398,6 +402,12 @@ function HeaderActionsMenu({
             <Users className="h-4 w-4 shrink-0 text-[#1F4D3A]" aria-hidden="true" />
             <span>Find freelancers</span>
           </Link>
+          {!user.guest && user.role === 'client' && (
+            <Link href="/client/proposals" role="menuitem" onClick={closeMenu} className={rowClass}>
+              <FileText className="h-4 w-4 shrink-0 text-[#1F4D3A]" aria-hidden="true" />
+              <span>Proposals</span>
+            </Link>
+          )}
           <Link href="/inbox" role="menuitem" onClick={closeMenu} className={rowClass}>
             <MessageSquare className="h-4 w-4 shrink-0 text-[#1F4D3A]" aria-hidden="true" />
             <span className="flex-1">Inbox &amp; chat</span>

@@ -1,5 +1,6 @@
 import { FreelancerProfileSchema } from '@/lib/auth/schemas';
-import type { AuthUser, FreelancerProfile, HourlyRate, UserRecord } from '@/lib/auth/types';
+import type { FreelancerDirectoryUser } from '@/lib/auth/repo';
+import type { AuthUser, FreelancerProfile, HourlyRate } from '@/lib/auth/types';
 
 export type ClientFreelancerProfile = {
   id: string;
@@ -7,13 +8,22 @@ export type ClientFreelancerProfile = {
   hourlyRate?: HourlyRate;
   headline: string;
   bio: string;
+  location?: string;
+  languages?: string[];
+  servicePrices?: Array<{ service: string; amount: number; currency?: string }>;
   skills: string[];
   experienceYears: number;
   availability: FreelancerProfile['availability'];
   portfolioUrl: string;
   avatar?: string;
   completedProjects: number;
-  portfolioProjects: NonNullable<FreelancerProfile['portfolioProjects']>;
+  portfolioProjects: Array<{
+    title: string;
+    description: string;
+    url?: string;
+    role?: string;
+    images?: string[];
+  }>;
   rheaCompleted: number;
 };
 
@@ -37,7 +47,7 @@ export function freelancerProfilePreview(user: Pick<AuthUser, 'id' | 'name' | 'h
   };
 }
 
-export function publishedFreelancerProfile(user: UserRecord, rheaCompleted = 0): ClientFreelancerProfile | null {
+export function publishedFreelancerProfile(user: FreelancerDirectoryUser, rheaCompleted = 0): ClientFreelancerProfile | null {
   if (user.role !== 'freelancer') return null;
   const parsed = FreelancerProfileSchema.safeParse(user.freelancerProfile);
   if (!parsed.success || !parsed.data.published) return null;

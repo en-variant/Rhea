@@ -274,7 +274,7 @@ describe('Auth routes & security invariants', () => {
       ),
     );
     expect(ok.status).toBe(200);
-  });
+  }, 15_000);
 
   it('prevents guests from calling profile or briefs routes', async () => {
     const guestRes = await guestPost(

@@ -20,6 +20,9 @@ export async function GET(request: NextRequest) {
   if (!user || user.guest) {
     return authError(401, 'unauthorized', 'Sign in with an account to view snapshots.');
   }
+  if (user.role !== 'client') {
+    return authError(403, 'unauthorized', 'Only client accounts have brief snapshots.');
+  }
   const briefKey = request.nextUrl.searchParams.get('briefKey') ?? undefined;
   const snapshots = await listBriefSnapshotsForUser(user.id, briefKey);
   return authJson({ ok: true, snapshots });
@@ -36,6 +39,12 @@ export async function POST(request: NextRequest) {
       'unauthorized',
       'Create an account to save immutable brief snapshots.',
     );
+  }
+  if (user.role !== 'client') {
+    return authError(403, 'unauthorized', 'Only client accounts can save brief snapshots.');
+  }
+  if (user.role !== 'client') {
+    return authError(403, 'unauthorized', 'Only client accounts can create brief snapshots.');
   }
 
   const parsedBody = await parseJsonBody(request, MAX_SNAPSHOT_STATE_BYTES + 8192);

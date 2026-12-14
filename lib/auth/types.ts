@@ -91,7 +91,8 @@ export type AuthErrorCode =
   | 'invalid_credentials'
   | 'rate_limited'
   | 'unauthorized'
-  | 'disabled';
+  | 'disabled'
+  | 'service_unavailable';
 
 export function toPublicUser(user: UserRecord): AuthUser {
   return {

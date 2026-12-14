@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
-  ArrowLeft,
   Check,
   ExternalLink,
   Paperclip,
@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
+import { Logo } from '@/components/Logo';
 import {
   DECLINE_REASONS,
   type ConversationRecord,
@@ -27,7 +28,8 @@ interface InboxViewProps {
 }
 
 export function InboxView({ initialConversationId = null }: InboxViewProps) {
-  const { user, authFetch } = useAuth();
+  const { user, loading: authLoading, authFetch } = useAuth();
+  const pathname = usePathname();
   const [conversations, setConversations] = useState<ConversationRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(
     initialConversationId,
@@ -47,6 +49,11 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
   const lastMsgId = messages.length > 0 ? messages[messages.length - 1].id : null;
 
   const fetchInbox = useCallback(async () => {
+    if (authLoading) return;
+    if (!user || user.guest) {
+      setLoading(false);
+      return;
+    }
     try {
       const res = await authFetch('/api/conversations');
       if (!res.ok) return;
@@ -63,10 +70,11 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
     } finally {
       setLoading(false);
     }
-  }, [authFetch]);
+  }, [authFetch, authLoading, user]);
 
   const fetchMessages = useCallback(
     async (convId: string, after?: string | null) => {
+      if (authLoading || !user || user.guest) return;
       try {
         const sp = after ? `?afterId=${encodeURIComponent(after)}` : '';
         const res = await authFetch(`/api/conversations/${convId}/messages${sp}`);
@@ -105,11 +113,12 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
         errorBackoffRef.current = true;
       }
     },
-    [authFetch],
+    [authFetch, authLoading, user],
   );
 
   // Initial load & 15s inbox polling (paused when hidden)
   useEffect(() => {
+    if (authLoading) return;
     queueMicrotask(() => {
       void fetchInbox();
     });
@@ -126,11 +135,11 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [fetchInbox]);
+  }, [authLoading, fetchInbox]);
 
   // Active chat load + 3s visibility-aware polling (30s backoff on error)
   useEffect(() => {
-    if (!selectedId) return;
+    if (authLoading || !user || user.guest || !selectedId) return;
     queueMicrotask(() => {
       void fetchMessages(selectedId, null);
     });
@@ -159,7 +168,7 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
       window.clearTimeout(timerId);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [selectedId, lastMsgId, fetchMessages]);
+  }, [authLoading, user, selectedId, lastMsgId, fetchMessages]);
 
   const activeConv = useMemo(
     () => conversations.find((c) => c.id === selectedId) ?? null,
@@ -257,24 +266,76 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
     Boolean(activeConv && user && activeConv.clientUserId === user.id);
   const isReadOnly =
     !activeConv ||
+    (!isFreelancer && !isClient) ||
     Boolean(activeConv.blockedBy) ||
     activeConv.status === 'closed' ||
     activeConv.status === 'declined' ||
     activeConv.status === 'withdrawn';
+  const navigation = user?.role === 'freelancer'
+    ? [
+        { href: '/freelancer', label: 'Home' },
+        { href: '/freelancer/find-work', label: 'Find work' },
+        { href: '/freelancer/projects', label: 'Projects' },
+        { href: '/inbox', label: 'Messages' },
+        { href: '/freelancer/profile', label: 'Profile' },
+      ]
+    : [
+        { href: '/workspace', label: 'Workspace' },
+        { href: '/freelancers', label: 'Find freelancers' },
+        { href: '/inbox', label: 'Messages' },
+      ];
 
   return (
-    <main className="min-h-dvh bg-cream text-forestDeep px-4 py-6">
-      <div className="mx-auto max-w-6xl space-y-4">
-        <div className="flex items-center justify-between">
-          <Link
-            href="/workspace"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-forestDeep hover:underline"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Back to workspace
+    <div className="min-h-dvh bg-cream text-forestDeep">
+      <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95 backdrop-blur-xs">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <Link href={user?.role === 'freelancer' ? '/freelancer' : '/workspace'} aria-label="Rhea home">
+            <Logo variant="light" width={96} />
           </Link>
-          <h1 className="font-display text-2xl font-semibold">Inbox</h1>
+          <nav aria-label="Main navigation" className="flex flex-wrap items-center justify-end gap-1">
+            {navigation.map((item) => {
+              const currentPath = pathname ?? '';
+              const active = currentPath === item.href || (item.href !== '/inbox' && currentPath.startsWith(`${item.href}/`));
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={`rounded-xl px-2.5 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm ${
+                    active ? 'bg-forest text-cream' : 'text-forestDeep hover:bg-forest/8'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+            {user && !user.guest ? (
+              <Link href="/account" className="ml-1 hidden rounded-xl border border-forest/20 px-3 py-2 text-sm font-medium hover:bg-forest/5 sm:inline-flex">
+                {user.name}
+              </Link>
+            ) : (
+              <Link href="/login" className="ml-1 rounded-xl border border-forest/20 px-3 py-2 text-xs font-medium hover:bg-forest/5 sm:text-sm">
+                Sign in
+              </Link>
+            )}
+          </nav>
         </div>
+      </header>
+
+      <main className="px-4 py-6 sm:px-6">
+        <div className="mx-auto max-w-6xl space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-widest text-coralText">Your conversations</p>
+              <h1 className="mt-1 font-display text-3xl font-semibold">Inbox</h1>
+              <p className="mt-1 text-sm text-forestDeep/70">
+                {user?.role === 'freelancer' ? 'Stay connected with your clients and brief requests.' : 'Keep client and freelancer conversations in one place.'}
+              </p>
+            </div>
+            <span className="rounded-full bg-forest/10 px-3 py-1.5 text-xs font-medium text-forestDeep">
+              {conversations.length} {conversations.length === 1 ? 'conversation' : 'conversations'}
+            </span>
+          </div>
 
         <div className="grid min-h-[72vh] overflow-hidden rounded-2xl border border-forest/20 bg-white md:grid-cols-[320px_1fr]">
           {/* Left pane: list (hidden on mobile when a conversation is selected) */}
@@ -566,7 +627,8 @@ export function InboxView({ initialConversationId = null }: InboxViewProps) {
             )}
           </section>
         </div>
-      </div>
-    </main>
+        </div>
+      </main>
+    </div>
   );
 }

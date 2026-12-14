@@ -11,6 +11,7 @@ import {
   type StudioKnowledgeLevel,
 } from '@/lib/studio/level';
 import { useDesignStore } from '@/lib/studio/store';
+import { StudioNavigation } from './StudioNavigation';
 
 const LEVEL_OPTIONS: ReadonlyArray<{
   value: StudioKnowledgeLevel;
@@ -139,7 +140,10 @@ export function DesignGate() {
   };
 
   return (
-    <main className="min-h-dvh bg-cream text-forestDeep flex items-center justify-center px-4 py-10">
+    <div className="min-h-dvh bg-cream text-forestDeep">
+      <StudioNavigation />
+
+      <main className="min-h-[calc(100dvh-65px)] bg-cream text-forestDeep flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-2xl rounded-2xl border border-forest/15 bg-creamSoft/60 p-6 sm:p-8 shadow-sm space-y-6">
         <div className="space-y-2">
           <h1 className="font-serif text-2xl sm:text-3xl text-forestDeep">
@@ -406,6 +410,7 @@ export function DesignGate() {
           </button>
         </div>
       </div>
-    </main>
+      </main>
+    </div>
   );
 }
