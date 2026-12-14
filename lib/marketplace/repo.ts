@@ -1,6 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Db } from 'mongodb';
 import { getMongoClient } from '@/lib/auth/repo.mongo';
+import { ensureMongoIndex } from '@/lib/mongo-indexes';
 import type { JobRecord, NotificationRecord, ProjectRecord, ProposalRecord } from './schema';
 
 const globalForMarketplace = globalThis as typeof globalThis & {
@@ -31,11 +32,13 @@ async function getDb(): Promise<Db | null> {
   const db = client.db(process.env.MONGODB_DB?.trim() || 'rhea');
   if (!globalForMarketplace.__rheaMarketplaceIndexes) {
     globalForMarketplace.__rheaMarketplaceIndexes = Promise.all([
-      db.collection('jobs').createIndex({ id: 1 }, { unique: true }),
-      db.collection('jobs').createIndex({ status: 1, updatedAt: -1 }),
-      db.collection('proposals').createIndex({ jobId: 1, freelancerUserId: 1 }, { unique: true }),
-      db.collection('projects').createIndex({ id: 1 }, { unique: true }),
-      db.collection('notifications').createIndex({ userId: 1, read: 1, createdAt: -1 }),
+      ensureMongoIndex(db.collection('jobs'), 'jobs', { id: 1 }, { unique: true }),
+      ensureMongoIndex(db.collection('jobs'), 'jobs', { status: 1, updatedAt: -1 }),
+      ensureMongoIndex(db.collection('proposals'), 'proposals', { jobId: 1, freelancerUserId: 1 }, { unique: true }),
+      ensureMongoIndex(db.collection('projects'), 'projects', { id: 1 }, { unique: true }),
+      ensureMongoIndex(db.collection('projects'), 'projects', { jobId: 1, proposalId: 1 }),
+      ensureMongoIndex(db.collection('projects'), 'projects', { conversationId: 1 }),
+      ensureMongoIndex(db.collection('notifications'), 'notifications', { userId: 1, read: 1, createdAt: -1 }),
     ]).then(() => undefined).catch((error) => {
       globalForMarketplace.__rheaMarketplaceIndexes = undefined;
       throw error;
@@ -46,6 +49,94 @@ async function getDb(): Promise<Db | null> {
 }
 
 function now() { return new Date().toISOString(); }
+
+export async function ensureDirectBriefProject(input: {
+  conversationId: string;
+  snapshotId: string;
+  clientUserId: string;
+  freelancerUserId: string;
+}): Promise<ProjectRecord> {
+  const timestamp = now();
+  const id = `project_${createHash('sha256').update(input.conversationId).digest('hex').slice(0, 12)}`;
+  const existingCandidates = async (db: Db | null) => {
+    if (!db) {
+      return Array.from(memory().projects.values()).find((project) =>
+        project.conversationId === input.conversationId ||
+        (
+          project.jobId === '' &&
+          project.proposalId === '' &&
+          project.snapshotId === input.snapshotId &&
+          project.clientUserId === input.clientUserId &&
+          project.freelancerUserId === input.freelancerUserId
+        ),
+      ) ?? null;
+    }
+    return db.collection<ProjectRecord>('projects').findOne({
+      $or: [
+        { conversationId: input.conversationId },
+        {
+          jobId: '',
+          proposalId: '',
+          snapshotId: input.snapshotId,
+          clientUserId: input.clientUserId,
+          freelancerUserId: input.freelancerUserId,
+        },
+      ],
+    }, { projection: { _id: 0 } });
+  };
+
+  const existing = await existingCandidates(await getDb());
+  if (existing) {
+    if (existing.conversationId !== input.conversationId) {
+      const db = await getDb();
+      if (db) {
+        await db.collection<ProjectRecord>('projects').updateOne(
+          { id: existing.id },
+          { $set: { conversationId: input.conversationId, updatedAt: timestamp } },
+        );
+      } else {
+        memory().projects.set(existing.id, {
+          ...existing,
+          conversationId: input.conversationId,
+          updatedAt: timestamp,
+        });
+      }
+    }
+    return existing.conversationId === input.conversationId
+      ? existing
+      : { ...existing, conversationId: input.conversationId, updatedAt: timestamp };
+  }
+
+  const project: ProjectRecord = {
+    id,
+    jobId: '',
+    snapshotId: input.snapshotId,
+    clientUserId: input.clientUserId,
+    freelancerUserId: input.freelancerUserId,
+    proposalId: '',
+    conversationId: input.conversationId,
+    status: 'discussion',
+    revisionRound: 0,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+  const db = await getDb();
+  if (!db) {
+    memory().projects.set(project.id, project);
+  } else {
+    await db.collection<ProjectRecord>('projects').updateOne(
+      { id: project.id },
+      { $setOnInsert: project },
+      { upsert: true },
+    );
+    const stored = await db.collection<ProjectRecord>('projects').findOne(
+      { id: project.id },
+      { projection: { _id: 0 } },
+    );
+    if (stored) return stored;
+  }
+  return project;
+}
 
 export async function createJob(input: Omit<JobRecord, 'id' | 'status' | 'briefVersion' | 'createdAt' | 'updatedAt'>): Promise<JobRecord> {
   const record: JobRecord = { ...input, id: `job_${randomUUID().slice(0, 12)}`, status: 'open', briefVersion: 1, createdAt: now(), updatedAt: now() };
@@ -136,6 +227,18 @@ export async function acceptProposal(jobId: string, proposalId: string, clientUs
   const accepted = proposals.find((proposal) => proposal.id === proposalId);
   if (!accepted) return { ok: false, status: 404, error: 'Proposal not found.' };
   const db = await getDb();
+  if (db) {
+    const existing = await db.collection<ProjectRecord>('projects').findOne(
+      { jobId, proposalId },
+      { projection: { _id: 0 } },
+    );
+    if (existing) return { ok: true, project: existing };
+  } else {
+    const existing = Array.from(memory().projects.values()).find(
+      (project) => project.jobId === jobId && project.proposalId === proposalId,
+    );
+    if (existing) return { ok: true, project: existing };
+  }
   const timestamp = now();
   if (!db) {
     for (const proposal of proposals) memory().proposals.set(proposal.id, { ...proposal, status: proposal.id === proposalId ? 'accepted' : 'declined', updatedAt: timestamp });
@@ -147,7 +250,18 @@ export async function acceptProposal(jobId: string, proposalId: string, clientUs
   }
   const project: ProjectRecord = { id: `project_${randomUUID().slice(0, 12)}`, jobId, snapshotId: job.snapshotId, clientUserId, freelancerUserId: accepted.freelancerUserId, proposalId, status: 'discussion', revisionRound: 0, createdAt: timestamp, updatedAt: timestamp };
   if (!db) memory().projects.set(project.id, project);
-  else await db.collection<ProjectRecord>('projects').insertOne(project);
+  else {
+    await db.collection<ProjectRecord>('projects').updateOne(
+      { jobId, proposalId },
+      { $setOnInsert: project },
+      { upsert: true },
+    );
+    const stored = await db.collection<ProjectRecord>('projects').findOne(
+      { jobId, proposalId },
+      { projection: { _id: 0 } },
+    );
+    if (stored) return { ok: true, project: stored };
+  }
   await createNotification(clientUserId, 'acceptance', 'Proposal accepted', `You accepted ${accepted.freelancerName}'s proposal.`, `/workspace`);
   await createNotification(accepted.freelancerUserId, 'acceptance', 'Your proposal was accepted', `The client accepted your proposal for ${job.title}.`, `/freelancer/projects`);
   return { ok: true, project };
@@ -157,6 +271,21 @@ export async function listProjectsForUser(userId: string): Promise<ProjectRecord
   const db = await getDb();
   if (!db) return Array.from(memory().projects.values()).filter((project) => project.clientUserId === userId || project.freelancerUserId === userId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   return db.collection<ProjectRecord>('projects').find({ $or: [{ clientUserId: userId }, { freelancerUserId: userId }] }, { projection: { _id: 0 } }).sort({ updatedAt: -1 }).toArray();
+}
+
+export async function getProjectForParticipant(
+  projectId: string,
+  userId: string,
+): Promise<{ ok: true; project: ProjectRecord } | { ok: false; status: number; error: string }> {
+  const db = await getDb();
+  const project = !db
+    ? Array.from(memory().projects.values()).find((item) => item.id === projectId) ?? null
+    : await db.collection<ProjectRecord>('projects').findOne({ id: projectId }, { projection: { _id: 0 } });
+  if (!project) return { ok: false, status: 404, error: 'Project not found.' };
+  if (project.clientUserId !== userId && project.freelancerUserId !== userId) {
+    return { ok: false, status: 404, error: 'Project not found.' };
+  }
+  return { ok: true, project };
 }
 
 export async function transitionProject(projectId: string, userId: string, status: ProjectRecord['status'], note?: string): Promise<{ ok: true; project: ProjectRecord } | { ok: false; status: number; error: string }> {

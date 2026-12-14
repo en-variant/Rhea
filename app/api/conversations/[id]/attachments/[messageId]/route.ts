@@ -10,8 +10,13 @@ export async function GET(request: NextRequest, { params }: {params:Promise<{id:
   const found = await getMessageAttachment(id,user.id,messageId);
   if (!found.ok) return authError(found.status,'unauthorized',found.error);
   if (found.data.kind === 'file') {
+    const preview = request.nextUrl.searchParams.get('preview') === '1' &&
+      (found.attachment.mime === 'image/png' || found.attachment.mime === 'image/jpeg');
+    const filename = encodeURIComponent(found.attachment.title).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16));
+    const mime = preview ? found.attachment.mime ?? 'application/octet-stream' : 'application/octet-stream';
     return new Response(new Uint8Array(Buffer.from(found.data.base64,'base64')), {headers:{
-      'Content-Type':'application/octet-stream', 'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(found.attachment.title).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16)),
+      'Content-Type':mime,
+      'Content-Disposition':(preview ? 'inline' : 'attachment')+"; filename*=UTF-8''"+filename,
       'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff', 'Content-Security-Policy':"default-src 'none'; sandbox",
     }});
   }

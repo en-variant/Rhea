@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WorkspaceClient from './WorkspaceClient';
@@ -105,5 +105,7 @@ describe('guest workspace logout', () => {
     expect(localStorage.getItem('rhea-design-v1')).toBeNull();
     expect(localStorage.getItem('unrelated-local-data')).toBe('keep');
     expect(sessionStorage.getItem('unrelated-session-data')).toBe('keep');
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(mocks.replace).not.toHaveBeenCalled();
   });
 });

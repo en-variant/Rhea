@@ -6,7 +6,7 @@ import { ArrowRight, Globe, Palette } from 'lucide-react';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import { HandUnderline } from '@/components/HandUnderline';
-import HoldToSubmit from '@/components/HoldToSubmit';
+import '@/components/HoldToSubmit.css';
 import PaperSwap, { type PaperSwapHandle } from '@/components/PaperSwap';
 import { EMPTY_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
 import RM from '@/lib/rhea-motion';
@@ -286,17 +286,23 @@ export function StepPaste() {
             </p>
 
             <div className="flex flex-col items-center gap-1 sm:items-end">
-              <HoldToSubmit
-                duration={900}
-                disabled={text.trim().length === 0 || text.length > 8000}
-                busy={isAnalyzing}
-                onComplete={handleAnalyze}
-                icon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
-                className="hold-submit--review"
+              <button
+                type="button"
+                className="hold-submit hold-submit--review"
+                disabled={isAnalyzing || text.trim().length === 0 || text.length > 8000}
+                aria-disabled={isAnalyzing || text.trim().length === 0 || text.length > 8000 || undefined}
+                aria-busy={isAnalyzing || undefined}
+                data-phase={isAnalyzing ? 'busy' : 'idle'}
+                onClick={handleAnalyze}
               >
-                Review my request
-              </HoldToSubmit>
-              <span className="text-[10px] text-forestDeep/55">Press and hold to review</span>
+                <span className="hold-submit__label">
+                  {isAnalyzing ? (
+                    <><span className="hold-submit__spinner" aria-hidden="true" />Checking what you actually said…</>
+                  ) : (
+                    <>Review my request <ArrowRight className="w-4 h-4" aria-hidden="true" /></>
+                  )}
+                </span>
+              </button>
             </div>
           </div>
         </PaperSwap>

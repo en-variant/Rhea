@@ -58,6 +58,15 @@ beforeEach(async () => {
     email: createdFreelancer.email,
     name: createdFreelancer.name,
     role: createdFreelancer.role,
+    freelancerProfile: {
+      headline: '',
+      bio: '',
+      skills: [],
+      experienceYears: 0,
+      availability: 'available',
+      portfolioUrl: '',
+      published: false,
+    },
   };
 });
 

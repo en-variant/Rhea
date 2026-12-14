@@ -8,12 +8,12 @@ import { useRheaStore } from '@/lib/store';
 
 const pushMock = vi.hoisted(() => vi.fn());
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: pushMock }),
-}));
-
 vi.mock('@/components/anim/ThreeDecisionOrb', () => ({ ThreeDecisionOrb: () => null }));
 vi.mock('@/components/stage/YourSiteSoFar', () => ({ YourSiteSoFar: () => null }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock, replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 beforeEach(() => {
   pushMock.mockReset();

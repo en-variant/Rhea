@@ -71,6 +71,9 @@ export interface ProjectRecord {
   clientUserId: string;
   freelancerUserId: string;
   proposalId: string;
+  conversationId?: string;
+  baselineId?: string;
+  currency?: z.infer<typeof CreateProposalSchema.shape.currency>;
   status: z.infer<typeof ProjectStatusSchema>;
   revisionRound: number;
   createdAt: string;

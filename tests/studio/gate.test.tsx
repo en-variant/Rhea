@@ -11,6 +11,9 @@ vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
   useSearchParams: () => new URLSearchParams(),
 }));
+vi.mock('@/components/auth/AuthProvider', () => ({
+  useAuth: () => ({ user: null, loading: false, authFetch: vi.fn(), setUser: vi.fn() }),
+}));
 
 import { DesignGate } from '@/components/studio/DesignGate';
 import { StepBrief } from '@/components/steps/StepBrief';

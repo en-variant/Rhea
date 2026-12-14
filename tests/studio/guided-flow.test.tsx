@@ -21,6 +21,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/studio',
 }));
+vi.mock('@/components/auth/AuthProvider', () => ({
+  useOptionalAuth: () => null,
+  useAuth: () => ({ user: null, loading: false, authFetch: vi.fn(), setUser: vi.fn() }),
+}));
 
 import StudioClient from '@/components/studio/StudioClient';
 import { StudioAppShell } from '@/components/studio/StudioAppShell';
@@ -49,7 +53,7 @@ describe('Guided Studio acceptance flow and wording rules', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Help tour' }));
     fireEvent.click(
-      screen.getByRole('menuitem', { name: 'Take the full tour' }),
+      await screen.findByRole('menuitem', { name: 'Take the full tour' }),
     );
 
     await waitFor(() => {

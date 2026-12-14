@@ -13,6 +13,7 @@ import {
   sendMessageInConversation,
 } from '@/lib/chat/repo';
 import { SendMessageSchema } from '@/lib/chat/schema';
+import { messageIsMine, resolveMessageSenderId } from '@/lib/chat/identity';
 
 export async function GET(
   request: NextRequest,
@@ -28,10 +29,20 @@ export async function GET(
   if (!res.ok) {
     return authError(res.status, 'unauthorized', res.error);
   }
+  const messages = res.messages.map((message) => {
+    const senderUserId = resolveMessageSenderId(message, res.conversation);
+    const isMine = messageIsMine(message, res.conversation, user.id);
+    return {
+      ...message,
+      ...(senderUserId ? { senderUserId } : {}),
+      ...(isMine !== null ? { isMine } : {}),
+    };
+  });
   return authJson({
     ok: true,
     conversation: res.conversation,
-    messages: res.messages,
+    viewerId: user.id,
+    messages,
   });
 }
 
@@ -80,5 +91,5 @@ export async function POST(
     });
   }
 
-  return authJson({ ok: true, message: sent.message }, { status: 201 });
+  return authJson({ ok: true, viewerId: user.id, message: { ...sent.message, isMine: true } }, { status: 201 });
 }

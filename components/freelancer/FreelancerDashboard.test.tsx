@@ -13,6 +13,8 @@ import { decodeShareState, encodeShareState } from "@/lib/share";
 import { seedFromAnswers } from "@/lib/studio/seed";
 import { readEstimateReference, referenceTotal } from "@/lib/estimate-reference";
 import { priceRange } from "@/lib/freelancer-estimate";
+import { receivedBriefArchive } from "@/lib/received-brief";
+import type { BriefSnapshotState } from "@/lib/snapshots/schema";
 
 const { authFetch, inboxFetch } = vi.hoisted(() => ({ authFetch: vi.fn(), inboxFetch: vi.fn() }));
 const routedFetch = (url: string, init?: RequestInit) => url === "/api/conversations" ? inboxFetch(url, init) : authFetch(url, init);
@@ -351,16 +353,19 @@ it("imports a JSON document and persists project status changes", async () => {
 
 it("edits an account-backed professional profile and uses its saved rate", async () => {
   const account = {...guest, guest:false, id:"profile-user", name:"Raziq"};
-  authFetch.mockResolvedValueOnce({ok:true,json:async()=>({briefs:[]})});
-  authFetch.mockImplementationOnce(async (url,init)=>{
-    expect(url).toBe("/api/auth/profile");
-    expect(init.method).toBe("PATCH");
-    const payload=JSON.parse(init.body);
-    expect(payload.freelancerProfile.skills).toEqual(["React","UI design"]);
-    expect(payload.name).toBe("Raziq K");
-    expect(payload.freelancerProfile).toMatchObject({published:true, completedProjects:12, portfolioProjects:[{title:"Cafe website"}]});
-    expect(payload.hourlyRate).toEqual({amount:800,currency:"INR"});
-    return {ok:true,json:async()=>({user:{...account,...payload}})};
+  authFetch.mockImplementation(async (url,init)=>{
+    if (url === "/api/auth/profile" && init?.method === "PATCH") {
+      const payload=JSON.parse(init.body);
+      expect(payload.freelancerProfile.skills).toEqual(["React","UI design"]);
+      expect(payload.name).toBe("Raziq K");
+      expect(payload.freelancerProfile).toMatchObject({published:true, completedProjects:12, portfolioProjects:[{title:"Cafe website"}]});
+      expect(payload.hourlyRate).toEqual({amount:800,currency:"INR"});
+      return {ok:true,json:async()=>({user:{...account,...payload}})};
+    }
+    if (url === "/api/freelancers/me" && init?.method === "PUT") {
+      return {ok:true,json:async()=>({ok:true,profile:{}})};
+    }
+    return {ok:true,json:async()=>({briefs:[]})};
   });
   render(<FreelancerDashboard user={account} onLogout={vi.fn()} />);
   await screen.findByText(/No briefs yet/);
@@ -458,7 +463,7 @@ it("imports an authorized inbox snapshot only once using the existing project wo
   }
 });
 
-it("shows new incoming requests directly in the dashboard and imports the authorized snapshot", async () => {
+it("shows new incoming requests in the dashboard without importing before acceptance", async () => {
   const user = {...guest, id:"free1", guest:false};
   const snapshotState = { projectType:"website", text: state.text, answers:[], analysisItems:[], editedBriefValues:{}, design:null };
   inboxFetch.mockResolvedValue({ok:true,json:async()=>({conversations:[
@@ -474,20 +479,19 @@ it("shows new incoming requests directly in the dashboard and imports the author
   await screen.findByText("Client One");
   expect(screen.queryByText("Other client")).not.toBeInTheDocument();
   expect(screen.getByRole("link",{name:"View request & chat"})).toHaveAttribute("href","/inbox/conv1");
-  const button = screen.getByRole("button",{name:"Open brief in estimator"});
-  await waitFor(()=>expect(button).toBeEnabled());
-  fireEvent.click(button);
-  await screen.findByText("Client brief imported.");
-  expect(screen.getByText(state.text)).toBeInTheDocument();
+  expect(screen.queryByRole("button",{name:"Open brief in estimator"})).not.toBeInTheDocument();
 });
 
 it("saves current prices and sends both proposal types to the matching accepted conversation", async () => {
   const user = {...guest,id:"free-share",guest:false,hourlyRate:{amount:500,currency:"INR" as const}};
-  const snapshotState = {projectType:"website",text:state.text,answers:[],analysisItems:[],editedBriefValues:{},design:null};
-  inboxFetch.mockResolvedValue({ok:true,json:async()=>({conversations:[{id:"conv-share",snapshotId:"snap_share",freelancerUserId:user.id,clientName:"Client Share",status:"accepted",createdAt:new Date().toISOString()}]})});
+  const snapshotState: BriefSnapshotState = {projectType:"website",text:state.text,answers:[],analysisItems:[],editedBriefValues:{},design:null};
+  const projectArchive = receivedBriefArchive(snapshotState);
+  const linkedProject = {_id:"share-project",title:"Client Share",updatedAt:new Date().toISOString(),state:{kind:"freelancer-import-v1",encoded:projectArchive.encoded,sourceSnapshotId:"snap_share",sourceConversationId:"conv_share",sourceSnapshotState:snapshotState}};
+  inboxFetch.mockResolvedValue({ok:true,json:async()=>({conversations:[{id:"conv_share",snapshotId:"snap_share",projectId:"share-project",freelancerUserId:user.id,clientUserId:"client-share",clientName:"Client Share",status:"accepted",createdAt:new Date().toISOString()}]})});
   const calls: Array<{url:string;body:{state:{sourceSnapshotId?:string;estimate:{rate:{amount:number};proposal?:unknown}}}}> = [];
   authFetch.mockImplementation(async (url,init)=>{
     if(url === "/api/snapshots/snap_share") return {ok:true,json:async()=>({snapshot:{state:snapshotState}})};
+    if(url === "/api/briefs" && init?.method !== "POST") return {ok:true,json:async()=>({briefs:[linkedProject]})};
     if(init?.method==="POST") {
       const body=JSON.parse(init.body); calls.push({url,body});
       if(url.endsWith("/attachments")) return {ok:true,json:async()=>({ok:true})};
@@ -499,15 +503,39 @@ it("saves current prices and sends both proposal types to the matching accepted 
   const open=await screen.findByRole("button",{name:"Open brief in estimator"});
   await waitFor(()=>expect(open).toBeEnabled());
   fireEvent.click(open);
-  await screen.findByText("Client brief imported.");
+  await screen.findByText("Opened the accepted project.");
   fireEvent.click(screen.getByRole("button",{name:"Project estimate"}));
   fireEvent.click(screen.getByRole("button",{name:"Send estimate to client"}));
   await screen.findByText(/Sent to Client Share/);
   expect(calls.at(-2)?.body.state.sourceSnapshotId).toBe("snap_share");
   expect(calls.at(-2)?.body.state.estimate.rate.amount).toBe(500);
-  expect(calls.at(-1)).toEqual({url:"/api/conversations/conv-share/attachments",body:{kind:"estimate",projectId:"share-project"}});
+  expect(calls.at(-1)).toEqual({url:"/api/conversations/conv_share/attachments",body:{kind:"estimate",projectId:"share-project"}});
   fireEvent.click(screen.getByRole("button",{name:"Design playground"}));
   fireEvent.click(screen.getByRole("button",{name:"Send design proposal to client"}));
-  await waitFor(()=>expect(calls.at(-1)).toEqual({url:"/api/conversations/conv-share/attachments",body:{kind:"design",projectId:"share-project"}}));
+  await waitFor(()=>expect(calls.at(-1)).toEqual({url:"/api/conversations/conv_share/attachments",body:{kind:"design",projectId:"share-project"}}));
   expect(calls.at(-2)?.body.state.estimate.proposal).toBeDefined();
+});
+
+it("opens the exact accepted project in focused tools without duplicating the dashboard", async () => {
+  const user = {...guest,id:"focused",guest:false,hourlyRate:{amount:500,currency:"INR" as const}};
+  const id = "project_123456789abc";
+  const brief = {_id:id,title:"Accepted brief",updatedAt:new Date().toISOString(),state:{kind:"freelancer-import-v1",encoded,sourceSnapshotId:"snap_focus",sourceConversationId:"conv_focus"}};
+  const unrelated = {...brief,_id:"project_abcdef123456",title:"Unrelated brief"};
+  authFetch.mockResolvedValue({ok:true,json:async()=>({briefs:[unrelated,brief]})});
+  inboxFetch.mockResolvedValue({ok:true,json:async()=>({conversations:[{id:"conv_focus",snapshotId:"snap_focus",projectId:id,freelancerUserId:user.id,clientName:"Client Focus",status:"accepted"}]})});
+  window.history.replaceState(null,"","/freelancer/projects/estimator#received=snap_focus&conversation=conv_focus&project="+id);
+  try {
+    render(<FreelancerDashboard user={user} onLogout={vi.fn()} projectTools/>);
+    expect(await screen.findByRole("heading",{name:"Accepted brief"})).toBeInTheDocument();
+    expect(screen.queryByText("Unrelated brief")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Project status")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Import a client brief")).not.toBeInTheDocument();
+    expect(screen.getByRole("link",{name:"Scope Guard"})).toHaveAttribute("href", "/projects/"+id+"/scope");
+    fireEvent.click(screen.getByRole("button",{name:"Project estimate"}));
+    expect(await screen.findByRole("button",{name:"Send estimate to client"})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button",{name:"Design playground"}));
+    expect(await screen.findByRole("button",{name:"Send design proposal to client"})).toBeInTheDocument();
+    expect(authFetch.mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
+  } finally { window.history.replaceState(null,"","/"); }
 });

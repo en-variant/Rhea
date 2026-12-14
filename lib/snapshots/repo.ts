@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Collection, Db } from 'mongodb';
 import { isMemorySnapshotParticipant } from '@/lib/chat/repo';
+import type { ConversationRecord } from '@/lib/chat/schema';
 import { getMongoClient } from '@/lib/auth/repo.mongo';
+import { ensureMongoIndex } from '@/lib/mongo-indexes';
 import {
   canonicalSnapshotHash,
   MAX_SNAPSHOTS_PER_USER,
@@ -35,8 +37,8 @@ async function getSnapshotDb(): Promise<Db | null> {
   if (!globalForSnapshots.__rheaSnapshotIndexesReady) {
     const col = db.collection<BriefSnapshotRecord>('briefSnapshots');
     await Promise.all([
-      col.createIndex({ id: 1 }, { unique: true }),
-      col.createIndex({ ownerUserId: 1, briefKey: 1, version: -1 }),
+      ensureMongoIndex(col, 'briefSnapshots', { id: 1 }, { unique: true }),
+      ensureMongoIndex(col, 'briefSnapshots', { ownerUserId: 1, briefKey: 1, version: -1 }),
     ]);
     globalForSnapshots.__rheaSnapshotIndexesReady = true;
   }
@@ -210,4 +212,49 @@ export async function listBriefSnapshotsForUser(
     .sort({ version: -1 })
     .limit(50)
     .toArray();
+}
+
+export async function getSnapshotTitlesForConversations(
+  conversations: ConversationRecord[],
+  userId: string,
+): Promise<Record<string, string>> {
+  const snapshotIds = [
+    ...new Set(
+      conversations
+        .filter((conversation) =>
+          conversation.clientUserId === userId ||
+          conversation.freelancerUserId === userId,
+        )
+        .map((conversation) => conversation.snapshotId),
+    ),
+  ];
+  if (snapshotIds.length === 0) return {};
+
+  const db = await getSnapshotDb();
+  if (!db) {
+    return Object.fromEntries(
+      [...getMemoryStore().values()]
+        .filter((snapshot) =>
+          snapshotIds.includes(snapshot.id) &&
+          (snapshot.ownerUserId === userId ||
+            isMemorySnapshotParticipant(snapshot.id, userId)),
+        )
+        .map((snapshot) => [snapshot.id, snapshot.title]),
+    );
+  }
+
+  const participantSnapshotIds = await db
+    .collection('conversations')
+    .distinct('snapshotId', {
+      snapshotId: { $in: snapshotIds },
+      $or: [{ clientUserId: userId }, { freelancerUserId: userId }],
+    });
+  const snapshots = await db
+    .collection<BriefSnapshotRecord>('briefSnapshots')
+    .find(
+      { id: { $in: participantSnapshotIds } },
+      { projection: { _id: 0, id: 1, title: 1 } },
+    )
+    .toArray();
+  return Object.fromEntries(snapshots.map((snapshot) => [snapshot.id, snapshot.title]));
 }

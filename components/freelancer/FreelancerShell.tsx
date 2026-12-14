@@ -31,6 +31,7 @@ export function FreelancerShell({
   const router = useRouter();
   const { authFetch, setUser } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutDialogOpen, setSignOutDialogOpen] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
