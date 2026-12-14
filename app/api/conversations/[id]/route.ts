@@ -7,10 +7,12 @@ import {
 } from '@/lib/auth/http';
 import { getSessionFromRequest } from '@/lib/auth/session';
 import {
+  conversationForViewer,
   getConversationForParticipant,
   updateConversationAction,
 } from '@/lib/chat/repo';
 import { ConversationActionSchema } from '@/lib/chat/schema';
+import { ensureAcceptedProject } from '@/lib/chat/acceptance';
 
 export async function GET(
   request: NextRequest,
@@ -25,7 +27,33 @@ export async function GET(
   if (!res.ok) {
     return authError(res.status, 'unauthorized', res.error);
   }
-  return authJson({ ok: true, conversation: res.conversation });
+  if (
+    res.conversation.status === 'accepted' &&
+    res.conversation.freelancerUserId === user.id &&
+    !res.conversation.projectId
+  ) {
+    const ensured = await ensureAcceptedProject(id, user.id);
+    if (!ensured.ok) {
+      const code = ensured.status === 403
+        ? 'forbidden'
+        : ensured.status === 404
+          ? 'not_found'
+          : ensured.status === 409
+            ? 'invalid_state'
+            : 'disabled';
+      return authError(ensured.status, code, ensured.error);
+    }
+    return authJson({
+      ok: true,
+      viewerId: user.id,
+      conversation: conversationForViewer(ensured.conversation, user.id),
+    });
+  }
+  return authJson({
+    ok: true,
+    viewerId: user.id,
+    conversation: conversationForViewer(res.conversation, user.id),
+  });
 }
 
 export async function PATCH(
@@ -56,8 +84,39 @@ export async function PATCH(
     parsed.data.reason,
   );
   if (!res.ok) {
-    return authError(res.status, 'invalid_input', res.error);
+    const code = res.status === 403
+      ? 'forbidden'
+      : res.status === 404
+        ? 'not_found'
+        : res.status === 409
+          ? 'invalid_state'
+          : 'invalid_input';
+    return authError(res.status, code, res.error);
   }
 
-  return authJson({ ok: true, conversation: res.conversation });
+  if (parsed.data.action === 'accept') {
+    const ensured = await ensureAcceptedProject(id, user.id);
+    if (!ensured.ok) {
+      const code = ensured.status === 403
+        ? 'forbidden'
+        : ensured.status === 404
+          ? 'not_found'
+          : ensured.status === 409
+            ? 'invalid_state'
+            : 'disabled';
+      return authError(ensured.status, code, ensured.error);
+    }
+    return authJson({
+      ok: true,
+      viewerId: user.id,
+      projectId: ensured.projectId,
+      conversation: conversationForViewer(ensured.conversation, user.id),
+    });
+  }
+
+  return authJson({
+    ok: true,
+    viewerId: user.id,
+    conversation: conversationForViewer(res.conversation, user.id),
+  });
 }

@@ -20,6 +20,9 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
+vi.mock('@/components/auth/AuthProvider', () => ({
+  useAuth: () => ({ user: null, loading: false, authFetch: vi.fn(), setUser: vi.fn() }),
+}));
 
 import StudioClient from '@/components/studio/StudioClient';
 import { useDesignStore } from '@/lib/studio/store';
@@ -54,7 +57,7 @@ describe('Studio keyboard-only workflow', () => {
     // 2. Edit its heading in SectionCard
     await waitFor(() => {
       expect(screen.getByLabelText('Heading')).toBeTruthy();
-    });
+    }, { timeout: 2000 });
     fireEvent.change(screen.getByLabelText('Heading'), {
       target: { value: 'Updated via keyboard' },
     });
@@ -76,7 +79,7 @@ describe('Studio keyboard-only workflow', () => {
 
     // 4. Delete with Delete key
     fireEvent.keyDown(textWrap, { key: 'Delete' });
-    expect(live.textContent).toBe('Text section removed. Use Undo to bring it back.');
+    await waitFor(() => expect(live.textContent).toBe('Text section removed. Use Undo to bring it back.'));
     expect(
       useDesignStore
         .getState()

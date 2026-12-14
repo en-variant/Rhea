@@ -8,13 +8,17 @@ import {
 import { getSessionFromRequest } from '@/lib/auth/session';
 import {
   createConversationRequest,
+  conversationForViewer,
+  getLatestMessagePreviews,
   listConversationsForUser,
   scheduleAutomatedDemoReply,
 } from '@/lib/chat/repo';
 import { CreateConversationSchema } from '@/lib/chat/schema';
 import { getMyFreelancerProfile } from '@/lib/freelancers/repo';
-import { isCompleteFreelancerProfile } from '@/lib/freelancers/schema';
-import { getBriefSnapshotById } from '@/lib/snapshots/repo';
+import {
+  getBriefSnapshotById,
+  getSnapshotTitlesForConversations,
+} from '@/lib/snapshots/repo';
 
 export async function GET(request: NextRequest) {
   const user = await getSessionFromRequest(request);
@@ -22,7 +26,20 @@ export async function GET(request: NextRequest) {
     return authError(401, 'unauthorized', 'Sign in to view your inbox.');
   }
   const { conversations, unreadTotal } = await listConversationsForUser(user.id);
-  return authJson({ ok: true, conversations, unreadTotal });
+  const [lastMessages, projectTitles] = await Promise.all([
+    getLatestMessagePreviews(conversations),
+    getSnapshotTitlesForConversations(conversations, user.id),
+  ]);
+  return authJson({
+    ok: true,
+    viewerId: user.id,
+    conversations: conversations.map((conversation) => ({
+      ...conversation,
+      projectTitle: projectTitles[conversation.snapshotId] ?? 'Project brief',
+      lastMessage: lastMessages[conversation.id] ?? null,
+    })),
+    unreadTotal,
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -59,9 +76,6 @@ export async function POST(request: NextRequest) {
   if (!freelancer || !freelancer.showInDirectory) {
     return authError(404, 'invalid_input', 'Freelancer not found.');
   }
-  if (!isCompleteFreelancerProfile(freelancer)) {
-    return authError(400, 'invalid_input', 'This freelancer profile is not complete enough to accept proposals.');
-  }
 
   const created = await createConversationRequest({
     clientUserId: user.id,
@@ -94,5 +108,9 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  return authJson({ ok: true, conversation: created.conversation }, { status: 201 });
+  return authJson({
+    ok: true,
+    viewerId: user.id,
+    conversation: conversationForViewer(created.conversation, user.id),
+  }, { status: 201 });
 }

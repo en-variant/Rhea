@@ -81,7 +81,7 @@ describe('freelancer registration', () => {
       );
     });
     expect(mocks.setUser).toHaveBeenCalledWith(freelancer);
-    expect(mocks.push).toHaveBeenCalledWith('/workspace');
+    expect(mocks.push).toHaveBeenCalledWith('/freelancer');
   });
 
   it('shows backend registration errors instead of failing silently', async () => {

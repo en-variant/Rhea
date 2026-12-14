@@ -89,11 +89,9 @@ describe('project-specific sample requests', () => {
       expect((request as HTMLTextAreaElement).value).toContain(phrase);
     }
     const review = screen.getByRole('button', { name: /Review my request/ });
-    fireEvent.keyDown(review, { key: 'Enter' });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 950));
-    });
-    fireEvent.keyUp(review, { key: 'Enter' });
+    expect(review).toBeEnabled();
+    expect(screen.queryByText('Press and hold to review')).not.toBeInTheDocument();
+    fireEvent.click(review);
     await waitFor(() => expect(useRheaStore.getState().currentStep).toBe(2));
     const analysis = useRheaStore.getState().analysis;
     expect(analysis?.projectType).toBe('branding');

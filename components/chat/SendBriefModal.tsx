@@ -38,8 +38,9 @@ export function SendBriefModal({
     if (loading || isGuest || user?.role !== 'client' || user.id === freelancer.userId || !consent || !snapshotId || sending) return;
     setSending(true);
     setError(null);
+    let response: Response;
     try {
-      const res = await authFetch('/api/conversations', {
+      response = await authFetch('/api/conversations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -49,25 +50,39 @@ export function SendBriefModal({
           consentConfirmed: true,
         }),
       });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        conversation?: { id: string };
-        error?: string;
-        message?: string;
-      };
-      if (!res.ok || !data.ok || !data.conversation) {
-        setError(data.message ?? data.error ?? 'Could not send brief.');
-        return;
-      }
-      if (typeof window !== 'undefined') {
-        window.sessionStorage.removeItem(draftKey);
-      }
-      router.push(`/inbox/${data.conversation.id}`);
     } catch {
       setError('Network error sending brief.');
-    } finally {
       setSending(false);
+      return;
     }
+
+    let data: {
+      ok?: boolean;
+      conversation?: { id: string };
+      error?: string;
+      message?: string;
+    } = {};
+    try {
+      data = await response.json();
+    } catch {
+      // Non-JSON server errors are reported from the HTTP status below.
+    }
+    if (!response.ok || !data.ok || !data.conversation) {
+      setError(
+        data.message ??
+          data.error ??
+          (response.status >= 500
+            ? 'The server could not send your brief. Please try again.'
+            : 'Could not send brief.'),
+      );
+      setSending(false);
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem(draftKey);
+    }
+    router.push(`/inbox/${data.conversation.id}`);
+    setSending(false);
   };
 
   return (

@@ -218,6 +218,10 @@ describe('Phase 1: Role separation, IDOR prevention, and proxy guards', () => {
     const accepted = await acceptProposal(job.id, prop.proposal.id, 'client-a');
     expect(accepted.ok).toBe(true);
     if (!accepted.ok) return;
+    const replay = await acceptProposal(job.id, prop.proposal.id, 'client-a');
+    expect(replay.ok).toBe(true);
+    if (!replay.ok) return;
+    expect(replay.project.id).toBe(accepted.project.id);
 
     // Freelancer cannot accept on behalf of client (403)
     const flAccept = await projectPatch(

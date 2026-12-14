@@ -8,6 +8,8 @@ interface ProgressPathProps {
   currentStep: WorkflowStep;
   hasAnalysis: boolean;
   onSelectStep: (step: WorkflowStep) => void;
+  onScopeGuard?: () => void;
+  scopeGuardOpen?: boolean;
   activeStep?: WorkflowStep | null;
   alwaysNavigable?: boolean;
   isPuzzleBoardOpen?: boolean;
@@ -24,6 +26,8 @@ export function ProgressPath({
   currentStep,
   hasAnalysis,
   onSelectStep,
+  onScopeGuard,
+  scopeGuardOpen = false,
   activeStep = currentStep,
   alwaysNavigable = false,
   isPuzzleBoardOpen = false,
@@ -31,8 +35,8 @@ export function ProgressPath({
   return (
     <nav aria-label="Workflow steps" className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
       {STEPS.map(({ step, label, Icon }, idx) => {
-        const isCurrent = step === activeStep;
-        const canNavigate = alwaysNavigable || step === 1 || hasAnalysis;
+          const isCurrent = step === activeStep && !scopeGuardOpen;
+          const canNavigate = alwaysNavigable || step === 1 || hasAnalysis;
 
         return (
           <div key={step} className="flex items-center gap-1 sm:gap-2">
@@ -92,6 +96,11 @@ export function ProgressPath({
           </div>
         );
       })}
+      {onScopeGuard && <div className="flex items-center gap-1 sm:gap-2">
+        <span aria-hidden="true" className="h-[2px] w-1.5 sm:w-5 rounded-full bg-forest/20" />
+        <button type="button" disabled={!hasAnalysis} onClick={onScopeGuard} aria-current={scopeGuardOpen ? 'step' : undefined}
+          className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors disabled:opacity-40 ${scopeGuardOpen ? 'bg-forest text-cream shadow-sm' : 'bg-creamSoft text-forestDeep hover:bg-forest/10'}`}>5. Scope Guard</button>
+      </div>}
     </nav>
   );
 }

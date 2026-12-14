@@ -25,7 +25,28 @@ describe('Phase 2: Freelancer Profile, Portfolio Projects & Client Showcase', ()
       if (!init?.method || init.method === 'GET') {
         return { ok: true, json: async () => ({ profile: null }) };
       }
-      return { ok: true, json: async () => ({ ok: true, profile: {} }) };
+      return {
+        ok: true,
+        json: async () => ({
+          ok: true,
+          profile: {
+            displayName: 'Asha Rao',
+            headline: '',
+            bio: '',
+            location: '',
+            languages: [],
+            industries: [],
+            services: [],
+            hourlyRate: null,
+            currency: 'INR',
+            availability: 'available',
+            showInDirectory: false,
+            hoursPerPageOverride: null,
+            portfolio: [],
+            servicePrices: [],
+          },
+        }),
+      };
     });
 
     render(<FreelancerProfileEditor defaultName="Asha Rao" />);
@@ -59,7 +80,9 @@ describe('Phase 2: Freelancer Profile, Portfolio Projects & Client Showcase', ()
 
     // Save profile
     fireEvent.click(screen.getByRole('button', { name: 'Back to editor' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    const saveButton = screen.getByRole('button', { name: 'Save profile' });
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    fireEvent.click(saveButton);
 
     await waitFor(() => {
       expect(screen.getByText('Freelancer profile saved.')).toBeInTheDocument();

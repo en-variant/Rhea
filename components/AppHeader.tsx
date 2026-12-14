@@ -3,7 +3,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import Link from 'next/link';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronRight, FileText, LogIn, LogOut, MessageSquare, RotateCcw, SlidersHorizontal, Sparkles, UserCircle2, UserPlus, Users } from 'lucide-react';
 import { Logo, LogoIcon } from '@/components/Logo';
 import { HeaderRow } from '@/components/HeaderRow';
@@ -19,6 +18,8 @@ interface AppHeaderProps {
   hasAnalysis: boolean;
   canReset: boolean;
   onSelectStep: (step: WorkflowStep) => void;
+  onScopeGuard?: () => void;
+  scopeGuardOpen?: boolean;
   onReset: () => void;
   onLogout: () => Promise<void>;
   aiConsent?: 'unset' | 'accepted' | 'declined';
@@ -32,6 +33,8 @@ export function AppHeader({
   hasAnalysis,
   canReset,
   onSelectStep,
+  onScopeGuard,
+  scopeGuardOpen,
   onReset,
   onLogout,
   aiConsent = 'unset',
@@ -123,6 +126,8 @@ export function AppHeader({
             currentStep={currentStep}
             hasAnalysis={hasAnalysis}
             onSelectStep={onSelectStep}
+            onScopeGuard={onScopeGuard}
+            scopeGuardOpen={scopeGuardOpen}
           />
         }
         actions={

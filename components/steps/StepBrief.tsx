@@ -17,7 +17,6 @@ import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
 import { BriefActionBar } from '@/components/brief/BriefActionBar';
 import { BriefCard, BriefPoint } from '@/components/brief/BriefKit';
 import { BriefPackCard } from '@/components/brief/BriefPackCard';
-import { ChangeRequestPanel } from '@/components/ChangeRequestPanel';
 import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
 import { DeliveryCheck } from '@/components/DeliveryCheck';
 import { EMPTY_STATES, ERROR_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
@@ -727,10 +726,6 @@ export function StepBrief() {
       {hasDraftEstimates && (
         <p className="mt-4 text-xs text-forestDeep/70">Some estimates are drafts.</p>
       )}
-
-      <div className="mt-6">
-        <ChangeRequestPanel />
-      </div>
 
       {process.env.NEXT_PUBLIC_ENABLE_DELIVERY === 'true' && (
         <DeliveryCheck />
