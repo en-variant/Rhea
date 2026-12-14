@@ -35,7 +35,8 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
 
   useEffect(() => {
     if (user && !user.guest) {
-      router.replace(nextPath);
+      const target = user.role === 'freelancer' && nextPath === '/workspace' ? '/freelancer' : nextPath;
+      router.replace(target);
     }
   }, [nextPath, router, user]);
 
@@ -149,7 +150,8 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
       }
 
       setUser(payload.user);
-      router.push(nextPath);
+      const target = payload.user.role === 'freelancer' && nextPath === '/workspace' ? '/freelancer' : nextPath;
+      router.push(target);
       router.refresh();
     } catch {
       setSummaryErrors([
@@ -169,7 +171,7 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
     try {
       const guestUser = await continueAsGuest(role);
       setUser(guestUser);
-      router.push('/workspace');
+      router.push(role === 'freelancer' ? '/freelancer' : '/workspace');
       router.refresh();
     } catch (cause) {
       setSummaryErrors([

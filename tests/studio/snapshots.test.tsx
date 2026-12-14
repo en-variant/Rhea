@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BriefDocument } from '@/components/brief/BriefDocument';
 import {
@@ -121,8 +121,106 @@ describe('Spec 5 E-F: BriefSnapshot & Printable BriefDocument', () => {
       );
 
       expect(screen.getByText(/1\. Client request & receipts/i)).toBeTruthy();
-      expect(screen.getByText(/8\. Snapshot verification/i)).toBeTruthy();
+      expect(screen.getByText(/7\. Reference photos & credits/i)).toBeTruthy();
+      expect(screen.queryByText(/Snapshot verification|SHA-256|Hash:/i)).toBeNull();
       unmount();
     }
+  });
+
+  it('persists and renders attached photos, reports broken image links, and hides internal identifiers', async () => {
+    const baseState = makeStateFromFixture('typical');
+    const state: BriefSnapshotState = {
+      ...baseState,
+      design: {
+        ...baseState.design,
+        photos: [
+          {
+            id: 'private-photo-id',
+            slotId: 'hero',
+            rawUrl: 'https://images.unsplash.com/photo-123',
+            alt: 'Cafe counter',
+            width: 1200,
+            height: 800,
+            color: '#887766',
+            credit: {
+              name: 'Photographer',
+              profileUrl: 'https://unsplash.com/@photographer',
+              photoUrl: 'https://unsplash.com/photos/photo',
+            },
+          },
+        ],
+        includeReferencePhotos: true,
+      },
+    };
+    const saved = await createBriefSnapshot('user_1', {
+      briefKey: 'b1',
+      title: 'Cafe brief',
+      isPublic: false,
+      state,
+    });
+    expect(saved.ok).toBe(true);
+    if (!saved.ok) return;
+    expect(saved.snapshot.state.design?.photos).toEqual(state.design?.photos);
+
+    const { container } = render(<BriefDocument snapshot={saved.snapshot} />);
+
+    const image = screen.getByRole('img', { name: 'Cafe counter' });
+    expect(image.getAttribute('src')).toContain('images.unsplash.com');
+    expect(container.textContent).not.toContain('private-snapshot-id');
+    expect(container.textContent).not.toContain('private-hash-value');
+    fireEvent.error(image);
+    expect(screen.getByText('This reference photo could not be loaded.')).toBeTruthy();
+  });
+
+  it('explains when reference photos were excluded from a brief', () => {
+    const baseState = makeStateFromFixture('typical');
+    const state: BriefSnapshotState = {
+      ...baseState,
+      design: {
+        ...baseState.design,
+        photos: [
+          {
+            id: 'photo-1',
+            slotId: 'hero',
+            rawUrl: 'https://images.unsplash.com/photo-123',
+            alt: 'Cafe counter',
+            width: 1200,
+            height: 800,
+            color: '#887766',
+            credit: {
+              name: 'Photographer',
+              profileUrl: 'https://unsplash.com/@photographer',
+              photoUrl: 'https://unsplash.com/photos/photo',
+            },
+          },
+        ],
+        includeReferencePhotos: false,
+      },
+    };
+    render(
+      <BriefDocument
+        snapshot={{
+          id: 'private-snapshot-id',
+          ownerUserId: 'user_1',
+          briefKey: 'b1',
+          version: 1,
+          hash: 'private-hash-value',
+          title: 'Cafe brief',
+          isPublic: false,
+          summary: {
+            confirmedCount: 1,
+            unclearCount: 0,
+            missingCount: 0,
+            pagesCount: 1,
+            sectionsCount: 3,
+            photosCount: 1,
+          },
+          state,
+          createdAt: new Date().toISOString(),
+        }}
+      />,
+    );
+    expect(screen.getByText('Reference photos were not included in this brief.')).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Cafe counter' })).toBeNull();
   });
 });

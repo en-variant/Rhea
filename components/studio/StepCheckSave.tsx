@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -11,8 +11,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import type { Answer } from '@/lib/schemas';
-import { runDesignChecks } from '@/lib/studio/checks';
-import { contrast, onColor } from '@/lib/studio/contrast';
+import { repairContrastColors, runDesignChecks } from '@/lib/studio/checks';
 import { STEP_PRIMARY_LABELS } from '@/lib/studio/copy';
 import {
   generateDesignJson,
@@ -26,7 +25,7 @@ import {
   STUDIO_LOOKS,
   TEXT_SIZE_PRESETS,
 } from '@/lib/studio/looks';
-import { useDesignStore } from '@/lib/studio/store';
+import { useDesignStore, type ActionResult } from '@/lib/studio/store';
 import { BlockRenderer } from './blocks/BlockRenderer';
 import { CanvasRoot } from './CanvasRoot';
 import { DeviceFrame, type DeviceMode } from './DeviceFrame';
@@ -63,14 +62,23 @@ export function StepCheckSave({
   const setIncludeReferencePhotos = useDesignStore((s) => s.setIncludeReferencePhotos);
   const setSlotPhotos = useDesignStore((s) => s.setSlotPhotos);
   const setActivePage = useDesignStore((s) => s.setActivePage);
-  const applyMainColour = useDesignStore((s) => s.applyMainColour);
   const fillSocket = useDesignStore((s) => s.fillSocket);
   const skipSocket = useDesignStore((s) => s.skipSocket);
   const ignoreMismatch = useDesignStore((s) => s.ignoreMismatch);
 
   const [downloadOpen, setDownloadOpen] = useState(false);
+  const [checkFeedback, setCheckFeedback] = useState<{
+    message: string;
+    error: boolean;
+  } | null>(null);
   const downloadRef = useRef<HTMLElement | null>(null);
   useDismissOnOutside(downloadRef, downloadOpen, () => setDownloadOpen(false));
+
+  useEffect(() => {
+    if (!checkFeedback) return;
+    const timer = window.setTimeout(() => setCheckFeedback(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [checkFeedback]);
 
   const report = useMemo(
     () => (doc ? runDesignChecks(doc, answers) : null),
@@ -97,6 +105,77 @@ export function StepCheckSave({
   );
 
   if (!doc || !activePage || !report) return null;
+
+  function fixContrast(): ActionResult {
+    const state = useDesignStore.getState();
+    const currentDoc = state.doc;
+    if (!currentDoc) return { ok: false, reason: 'No design is loaded to fix.' };
+    const currentReport = runDesignChecks(currentDoc, answers);
+    if (currentReport.contrastProblems.length === 0) {
+      return { ok: false, reason: 'No contrast problems remain.' };
+    }
+
+    const colorResult = state.setTokenGroup(
+      'colors',
+      repairContrastColors(
+        currentDoc.tokens.colors,
+        currentReport.contrastProblems,
+      ),
+    );
+    if (!colorResult.ok) return colorResult;
+
+    if (
+      currentReport.contrastProblems.some((issue) =>
+        issue.pair.startsWith('gradient stop'),
+      )
+    ) {
+      const currentGradient = useDesignStore.getState().doc?.tokens.gradient;
+      if (!currentGradient) {
+        return { ok: false, reason: 'Could not load the gradient to repair it.' };
+      }
+      const gradientResult = useDesignStore.getState().setTokenGroup(
+        'gradient',
+        {
+          ...currentGradient,
+          stops: currentGradient.stops.map((stop) => ({
+            ...stop,
+            color: '#1F4D3A',
+          })),
+        },
+      );
+      if (!gradientResult.ok) return gradientResult;
+    }
+
+    const updatedDoc = useDesignStore.getState().doc;
+    if (!updatedDoc) return { ok: false, reason: 'The design could not be updated.' };
+    const remaining = runDesignChecks(updatedDoc, answers).contrastProblems;
+    if (remaining.length > 0) {
+      return {
+        ok: false,
+        reason: `Updated the colors, but ${remaining.length} contrast issue${remaining.length === 1 ? '' : 's'} still need attention.`,
+      };
+    }
+    return { ok: true };
+  }
+
+  function runCheckAction(
+    action: () => ActionResult | void,
+    successMessage: string,
+  ) {
+    try {
+      const result = action();
+      if (result && !result.ok) {
+        setCheckFeedback({ message: result.reason, error: true });
+        return;
+      }
+      setCheckFeedback({ message: successMessage, error: false });
+    } catch {
+      setCheckFeedback({
+        message: 'That action could not be completed. Please try again.',
+        error: true,
+      });
+    }
+  }
 
   const { tokens } = doc;
   const matchedLook = STUDIO_LOOKS.find(
@@ -170,9 +249,9 @@ export function StepCheckSave({
     kind: 'contrast' | 'socket' | 'mismatch' | 'other';
     text: string;
     primaryLabel?: string;
-    onPrimary?: () => void;
+    onPrimary?: () => ActionResult | void;
     secondaryLabel?: string;
-    onSecondary?: () => void;
+    onSecondary?: () => ActionResult | void;
   }> = [];
 
   if (report.contrastProblems.length > 0) {
@@ -181,13 +260,7 @@ export function StepCheckSave({
       kind: 'contrast',
       text: 'Some text may be hard to read on your buttons.',
       primaryLabel: 'Fix for me',
-      onPrimary: () => {
-        if (
-          contrast(onColor(tokens.colors.primary), tokens.colors.primary) < 4.5
-        ) {
-          applyMainColour('#1F4D3A');
-        }
-      },
+      onPrimary: fixContrast,
     });
   }
 
@@ -399,6 +472,18 @@ export function StepCheckSave({
         </section>
 
         <section data-tour="check-tab">
+          {checkFeedback ? (
+            <div
+              role={checkFeedback.error ? 'alert' : 'status'}
+              className={`fixed bottom-4 right-4 z-50 max-w-sm rounded-xl border px-4 py-3 text-sm shadow-lg ${
+                checkFeedback.error
+                  ? 'border-coral/40 bg-coral/10 text-coralInk'
+                  : 'border-forest/30 bg-white text-forestDeep'
+              }`}
+            >
+              {checkFeedback.message}
+            </div>
+          ) : null}
           <h2 className="font-display text-lg font-semibold text-forestDeep">
             Things to look at
           </h2>
@@ -438,7 +523,16 @@ export function StepCheckSave({
                       <Button
                         variant="secondary"
                         className="min-h-9! px-2.5! py-1! text-xs!"
-                        onClick={item.onPrimary}
+                        onClick={() =>
+                          runCheckAction(
+                            item.onPrimary!,
+                            item.kind === 'contrast'
+                              ? 'Contrast issues fixed.'
+                              : item.kind === 'socket'
+                                ? 'Design choice added.'
+                                : 'Question opened.',
+                          )
+                        }
                       >
                         {item.primaryLabel}
                       </Button>
@@ -447,7 +541,14 @@ export function StepCheckSave({
                       <Button
                         variant="ghost"
                         className="min-h-9! px-2.5! py-1! text-xs!"
-                        onClick={item.onSecondary}
+                        onClick={() =>
+                          runCheckAction(
+                            item.onSecondary!,
+                            item.kind === 'socket'
+                              ? 'Design choice skipped.'
+                              : 'Mismatch ignored.',
+                          )
+                        }
                       >
                         {item.secondaryLabel}
                       </Button>

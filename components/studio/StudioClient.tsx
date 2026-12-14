@@ -47,6 +47,7 @@ import { StepPages } from './StepPages';
 import { StepPlan, type StepPlanAiState } from './StepPlan';
 import { KineticActionButton } from './KineticAction';
 import { TopBar } from './TopBar';
+import { StudioNavigation } from './StudioNavigation';
 
 const LazyAdvancedDrawer = dynamic(
   () => import('./AdvancedDrawer').then((m) => m.AdvancedDrawer),
@@ -523,6 +524,7 @@ export default function StudioClient() {
         fullscreen ? 'fixed inset-0 z-40' : ''
       }`}
     >
+      {!fullscreen && <StudioNavigation />}
       {fullscreen ? (
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-forest/15 bg-cream px-4 py-2 text-xs">
           <div className="flex items-center gap-3">

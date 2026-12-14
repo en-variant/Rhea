@@ -4,6 +4,7 @@ import {
   type AuthRepo,
   type CreateSessionInput,
   type CreateUserInput,
+  type FreelancerDirectoryUser,
   type SaveBriefInput,
   type UpdateUserProfileInput,
 } from './repo';
@@ -84,14 +85,26 @@ export class MemoryAuthRepo implements AuthRepo {
     if (patch.focus === null) delete updated.focus;
     else if (patch.focus !== undefined) updated.focus = patch.focus;
 
-    if (patch.hourlyRate === null) delete updated.hourlyRate;
-    else if (patch.hourlyRate !== undefined) {
-      updated.hourlyRate = { ...patch.hourlyRate };
+    if (patch.hourlyRate !== undefined && existing.role === 'freelancer') {
+      if (patch.hourlyRate === null) delete updated.hourlyRate;
+      else updated.hourlyRate = { ...patch.hourlyRate };
     }
 
     if (patch.freelancerProfile !== undefined && existing.role === 'freelancer') updated.freelancerProfile = structuredClone(patch.freelancerProfile);
     this.users.set(userId, updated);
     return { ...updated };
+  }
+
+  async listPublishedFreelancerUsers(): Promise<FreelancerDirectoryUser[]> {
+    return Array.from(this.users.values())
+      .filter((user) => user.role === 'freelancer' && user.freelancerProfile?.published)
+      .map(({ _id, name, role, hourlyRate, freelancerProfile }) => ({
+        _id,
+        name,
+        role,
+        ...(hourlyRate ? { hourlyRate: { ...hourlyRate } } : {}),
+        ...(freelancerProfile ? { freelancerProfile: structuredClone(freelancerProfile) } : {}),
+      }));
   }
 
   async updateUserPassword(userId: string, passwordHash: string): Promise<void> {

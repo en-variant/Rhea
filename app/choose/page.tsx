@@ -58,7 +58,7 @@ export default function ChoosePage() {
       setUser(data.user ?? null);
       setAuthChecked(true);
       setSessionReady(true);
-      if (data.user) router.replace('/workspace');
+      if (data.user) router.replace(data.user.role === 'freelancer' ? '/freelancer' : '/workspace');
     } catch (cause) {
       if (
         requestId !== sessionRequestIdRef.current ||

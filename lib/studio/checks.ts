@@ -32,6 +32,65 @@ export interface DesignCheckReport {
   textLimitsReached: TextLimitIssue[];
 }
 
+export function repairContrastColors(
+  colors: DesignDoc['tokens']['colors'],
+  issues: ContrastIssue[],
+): DesignDoc['tokens']['colors'] {
+  const next = { ...colors };
+  const readableColor = (background: string) =>
+    contrast('#000000', background) >= contrast('#FFFFFF', background)
+      ? '#000000'
+      : '#FFFFFF';
+  const safeBrandColor = '#1F4D3A';
+
+  if (
+    issues.some(
+      (issue) =>
+        issue.pair === 'text on background' || issue.pair === 'text on surface',
+    )
+  ) {
+    const backgrounds = [
+      ...(issues.some((issue) => issue.pair === 'text on background')
+        ? [next.background]
+        : []),
+      ...(issues.some((issue) => issue.pair === 'text on surface')
+        ? [next.surface]
+        : []),
+    ];
+    next.text =
+      Math.min(...backgrounds.map((background) => contrast('#000000', background))) >=
+      Math.min(...backgrounds.map((background) => contrast('#FFFFFF', background)))
+        ? '#000000'
+        : '#FFFFFF';
+  }
+
+  for (const issue of issues) {
+    switch (issue.pair) {
+      case 'text on background':
+      case 'text on surface':
+        break;
+      case 'muted on background':
+        next.muted = readableColor(next.background);
+        break;
+      case 'onPrimary on primary':
+        next.primary = safeBrandColor;
+        break;
+      case 'onAccent on accent':
+        next.accent = safeBrandColor;
+        break;
+      case 'border on background':
+        next.border =
+          contrast(safeBrandColor, next.background) >=
+          contrast('#FFFFFF', next.background)
+            ? safeBrandColor
+            : '#FFFFFF';
+        break;
+    }
+  }
+
+  return next;
+}
+
 const PROP_MAX_LENGTHS: Partial<Record<Block['type'], Record<string, number>>> = {
   header: { siteName: 30, ctaLabel: 20 },
   hero: { headline: 80, subtext: 200, primaryLabel: 24, secondaryLabel: 24 },

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Db } from 'mongodb';
 import type { AttachmentMeta, AttachmentData } from './attachments';
 import { getMongoClient } from '@/lib/auth/repo.mongo';
+import { createNotification } from '@/lib/marketplace/repo';
 import type {
   ConversationRecord,
   MessageRecord,
@@ -288,6 +289,13 @@ export async function listConversationsForUser(
     );
   }
 
+  await Promise.all(list.map((conversation) => deliverDueScheduledReplies(conversation.id)));
+  if (db) {
+    list = await db.collection<ConversationRecord>('conversations').find({ $or: [{ clientUserId: userId }, { freelancerUserId: userId }], hiddenFor: { $ne: userId } }, { projection: { _id: 0 } }).sort({ updatedAt: -1 }).limit(100).toArray();
+  } else {
+    list = Array.from(getMem().conversations.values()).filter((c) => (c.clientUserId === userId || c.freelancerUserId === userId) && !c.hiddenFor.includes(userId));
+  }
+  list = list.filter((c) => !(c.status === 'withdrawn' && c.freelancerUserId === userId));
   const unreadTotal = list.reduce(
     (sum, c) =>
       sum +
@@ -353,6 +361,9 @@ export async function updateConversationAction(
     }
     conv.status = 'withdrawn';
   } else if (action === 'block') {
+    if (conv.blockedBy) {
+      return { ok: false, status: 409, error: 'This conversation is already blocked.' };
+    }
     conv.blockedBy = userId;
     conv.status = 'closed';
   } else if (action === 'close') {
@@ -505,10 +516,8 @@ export async function listMessagesForParticipant(
     all = await db
       .collection<MessageRecord>('messages')
       .find({ conversationId }, { projection: { _id: 0, attachmentData: 0 } })
-      .sort({ createdAt: -1, id: -1 })
-      .limit(200)
+      .sort({ createdAt: 1, id: 1 })
       .toArray();
-    all.reverse();
     const field =
       found.conversation.clientUserId === userId
         ? { clientUnread: 0 }
@@ -523,7 +532,9 @@ export async function listMessagesForParticipant(
     const idx = all.findIndex((m) => m.id === afterId);
     if (idx >= 0) result = all.slice(idx + 1);
   }
-  return { ok: true, conversation: found.conversation, messages: result.map(({attachmentData: _data, ...message}) => message) };
+  const updatedConversation = await getConversationForParticipant(conversationId, userId);
+  const conversation = updatedConversation.ok ? updatedConversation.conversation : found.conversation;
+  return { ok: true, conversation, messages: result.map(({attachmentData: _data, ...message}) => message) };
 }
 
 export async function sendMessageInConversation(
@@ -602,6 +613,14 @@ export async function sendMessageInConversation(
   }
 
   const {attachmentData: _data,...message} = msg;
+  const recipientUserId = isClient ? conv.freelancerUserId : conv.clientUserId;
+  await createNotification(
+    recipientUserId,
+    'message',
+    'New message',
+    body.slice(0, 120),
+    `/inbox/${conversationId}`,
+  ).catch(() => {});
   return { ok: true, message };
 }
 
