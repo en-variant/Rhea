@@ -20,20 +20,39 @@ import type { BriefSnapshotRecord } from '@/lib/snapshots/schema';
 
 function FreelancersDirectoryContent() {
   const searchParams = useSearchParams();
-  const snapshotId = searchParams.get('snapshot');
+  const attachedSnapshotId = searchParams.get('snapshot');
+  const [chosenSnapshotId, setChosenSnapshotId] = useState<string | null>(null);
+  const snapshotId = chosenSnapshotId ?? attachedSnapshotId;
   const { loading: authLoading, user, authFetch } = useAuth();
+  const userId = user?.id;
+  const isClient = user?.role === 'client' && !user.guest;
   const [snapshot, setSnapshot] = useState<BriefSnapshotRecord | null>(null);
   const [snapshotError, setSnapshotError] = useState("");
+  const [savedBriefs, setSavedBriefs] = useState<BriefSnapshotRecord[]>([]);
+  const [briefListError, setBriefListError] = useState('');
+  useEffect(() => {
+    if (authLoading || !userId || !isClient) return;
+    let cancelled = false;
+    void authFetch('/api/snapshots', { cache: 'no-store' })
+      .then(async response => {
+        if (!response.ok) throw new Error('Could not load saved briefs.');
+        const data = await response.json() as { snapshots?: BriefSnapshotRecord[] };
+        if (!cancelled) setSavedBriefs((data.snapshots ?? []).filter(row => row.ownerUserId === userId));
+      })
+      .catch(() => { if (!cancelled) setBriefListError('Could not load saved briefs. Refresh to retry.'); });
+    return () => { cancelled = true; };
+  }, [authFetch, authLoading, userId, isClient]);
+
   useEffect(() => {
     if (authLoading) return;
-    if (!snapshotId || !user || user.guest) return;
+    if (!snapshotId || !userId || !isClient) return;
     let cancelled = false;
     authFetch('/api/snapshots/' + encodeURIComponent(snapshotId), { cache: 'no-store' })
       .then(async r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(data => { if (!cancelled) { setSnapshot(data.snapshot); setSnapshotError(""); } })
       .catch(() => { if (!cancelled) setSnapshotError("Could not load the attached brief. Return to your project and reopen it before sending."); })
     return () => { cancelled = true; };
-  }, [authFetch, authLoading, snapshotId, user]);
+  }, [authFetch, authLoading, snapshotId, userId, isClient]);
   const snapshotLoading = Boolean(
     snapshotId &&
     (authLoading || (user && !user.guest && !snapshotError && snapshot?.id !== snapshotId)),
@@ -100,7 +119,7 @@ function FreelancersDirectoryContent() {
   const confirmedCount = summary?.confirmedCount ?? 0;
   const pagesCount = summary?.pagesCount ?? 0;
   const sectionsCount = summary?.sectionsCount ?? 0;
-  const canSendBrief = Boolean(snapshotId && snapshot && !snapshotError);
+  const canSendBrief = Boolean(isClient && snapshotId && snapshot?.id === snapshotId && snapshot.ownerUserId === userId && !snapshotError);
   const hasActiveFilters = Boolean(
     query.trim() ||
     industry !== 'All' ||
@@ -237,10 +256,23 @@ function FreelancersDirectoryContent() {
             ) : (
               <>
                 <p className="text-sm font-semibold">Start with a saved brief</p>
-                <p className="mt-0.5 text-xs text-forestDeep/70">Choose a freelancer now, then return to your brief to send it and start chatting.</p>
+                <p className="mt-0.5 text-xs text-forestDeep/70">Select your saved brief below to send it directly to any freelancer. Comparing is optional.</p>
               </>
             )}
           </div>
+          {user?.role === 'client' && !user.guest && savedBriefs.length > 0 && (
+            <label className="block text-xs font-semibold">
+              Select saved brief
+              <select value={snapshotId ?? ''} onChange={event => {
+                setSnapshotError('');
+                setChosenSnapshotId(event.target.value);
+              }} className="mt-1 block max-w-full rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm">
+                <option value="">Choose a brief</option>
+                {savedBriefs.map(brief => <option key={brief.id} value={brief.id}>{brief.title} · v{brief.version} · {new Date(brief.createdAt).toLocaleString()}</option>)}
+              </select>
+            </label>
+          )}
+          {briefListError && <p role="alert" className="text-xs text-coralInk">{briefListError}</p>}
           {snapshotLoading ? (
             <span role="status" className="text-sm font-medium text-forestDeep/70">Loading your saved brief…</span>
           ) : !canSendBrief && (
@@ -609,7 +641,7 @@ function FreelancersDirectoryContent() {
         {sendTarget ? (
           <SendBriefModal
             freelancer={sendTarget}
-            snapshotId={snapshotId}
+            snapshotId={canSendBrief ? snapshotId : null}
             onClose={() => setSendTarget(null)}
           />
         ) : null}

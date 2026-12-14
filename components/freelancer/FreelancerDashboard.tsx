@@ -1,4 +1,5 @@
 "use client";
+import { ApprovedScopeChanges } from "@/components/brief/ApprovedScopeChanges";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -49,9 +50,11 @@ const colors = {
 export function FreelancerDashboard({
   user,
   onLogout,
+  projectTools = false,
 }: {
   user: AuthUser;
   onLogout: () => Promise<void>;
+  projectTools?: boolean;
 }) {
   const { authFetch, setUser } = useAuth();
   const [profileUser, setProfileUser] = useState(user);
@@ -104,7 +107,7 @@ export function FreelancerDashboard({
       const projectId = params.get("project");
       if (id && /^snap_[a-zA-Z0-9-]{1,80}$/.test(id)) setReceivedId(id);
       if (conversationId && /^conv_[a-zA-Z0-9-]{1,80}$/.test(conversationId)) setReceivedConversationId(conversationId);
-      if (projectId && /^project_[a-f\d]{12,32}$/.test(projectId)) setReceivedProjectId(projectId);
+      if (projectId && /^project_[a-f\d-]{12,32}$/.test(projectId)) setReceivedProjectId(projectId);
     });
     return () => { cancelled = true; };
   }, []);
@@ -183,7 +186,7 @@ export function FreelancerDashboard({
   async function saveImported(parsed: ReturnType<typeof parseBriefLink>, sourceSnapshotId?: string) {
     if (pending.current || loading) return;
     const existing = records.find(
-      (record) => record.encoded === parsed.encoded && (!sourceSnapshotId || !record.sourceSnapshotId || record.sourceSnapshotId === sourceSnapshotId),
+      (record) => (!projectTools || !record.sourceConversationId) && record.encoded === parsed.encoded && (!sourceSnapshotId || !record.sourceSnapshotId || record.sourceSnapshotId === sourceSnapshotId),
     );
     if (existing) {
       if (sourceSnapshotId && existing.sourceSnapshotId !== sourceSnapshotId && !user.guest) {
@@ -378,9 +381,14 @@ export function FreelancerDashboard({
       }),
     [records],
   );
-  const currentProject = projectViews.find(
-    (project) => project.record.id === selected,
-  );
+  const linkedTools = projectTools && Boolean(receivedId || receivedConversationId || receivedProjectId);
+  const currentProject = projectViews.find(({ record }) => linkedTools
+    ? Boolean(receivedId && receivedConversationId && receivedProjectId) &&
+      record.id === receivedProjectId &&
+      record.sourceConversationId === receivedConversationId &&
+      record.sourceSnapshotId === receivedId
+    : record.id === selected && (!projectTools || !record.sourceConversationId));
+
   const current = currentProject?.record;
   const snapshot = currentProject?.snapshot;
   const view = currentProject?.summary;
@@ -460,14 +468,14 @@ export function FreelancerDashboard({
     const a = document.createElement("a"); a.href=url; a.download="rhea-final-project-record." + format; a.click(); setTimeout(()=>URL.revokeObjectURL(url), 1000);
   }
   const designWarnings = snapshot?.v === 4 && snapshot.design ? designScopeWarnings(snapshot.design, snapshot.text, snapshot.answers, snapshot.briefEdits) : [];
-  const visibleProjects = projectViews.filter(({record}) => projectFilter === "all" || (projectFilter === "open" ? record.status !== "completed" : (record.status ?? "reviewing") === projectFilter));
+  const visibleProjects = projectViews.filter(({record}) => (!projectTools || !record.sourceConversationId) && (projectFilter === "all" || (projectFilter === "open" ? record.status !== "completed" : (record.status ?? "reviewing") === projectFilter)));
   function chooseProjectFilter(next: typeof projectFilter) {
     setProjectFilter(next); setSelected(null); setConfirmCompletion(false); setProjectNotice("");
   }
 
   return (
-    <div className="min-h-dvh">
-      <header className="border-b border-forest/15 bg-cream/95">
+    <div className={projectTools ? "min-w-0" : "min-h-dvh"}>
+      {!projectTools && <header className="border-b border-forest/15 bg-cream/95">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-4">
           <Link href="/" aria-label="Rhea home">
             <Logo variant="light" width={100} />
@@ -501,18 +509,19 @@ export function FreelancerDashboard({
             </button>
           </div>
         </div>
-      </header>
-      <main className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6">
+      </header>}
+      <main className={projectTools ? "mx-auto grid max-w-7xl gap-5 min-w-0" : "mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6"}>
         <div>
           <p className="font-mono text-xs uppercase tracking-widest text-coralInk">
-            Freelancer / Workspace
+            {projectTools ? "Projects / Brief tools" : "Freelancer / Workspace"}
           </p>
           <h1 className="mt-2 font-display text-4xl font-semibold">
-            Freelancer workspace
+            {projectTools ? (linkedTools ? "Project brief & tools" : "Imported briefs & estimates") : "Freelancer workspace"}
           </h1>
           <p className="mt-2 text-forestDeep/75">
-            Manage your profile, client briefs and project estimates.
+            {projectTools ? "Review requirements, estimate effort and prepare a design proposal." : "Manage your profile, client briefs and project estimates."}
           </p>
+          {projectTools && <Link href="/freelancer/projects" className={secondary + " mt-3 inline-flex"}>Back to projects</Link>}
         </div>
         {user.guest && (
           <p className="rounded-xl border border-gold/40 bg-gold/10 p-3 text-sm">
@@ -520,6 +529,7 @@ export function FreelancerDashboard({
             Sign in for account-backed storage.
           </p>
         )}
+        {!projectTools && <>
         <nav className="flex flex-wrap gap-2 border-b border-forest/15 pb-3" aria-label="Freelancer navigation">
           <button type="button" aria-pressed={workspaceSection === "projects"} onClick={()=>setWorkspaceSection("projects")} className={workspaceSection === "projects"?btn:secondary}>Projects</button>
           {!user.guest && <Link href="/inbox" className={secondary}>Inbox</Link>}
@@ -529,7 +539,9 @@ export function FreelancerDashboard({
           {!user.guest && <div className={surface}><p className="font-semibold">Freelancer directory</p><p className="mt-1 text-sm">Set your searchable services, industries and directory visibility separately from your professional portfolio.</p><Link href="/account" className="mt-2 inline-block text-sm font-semibold underline">Edit directory settings</Link></div>}
           <FreelancerProfileCard user={profileUser} onSave={saveProfile} completed={records.filter(record=>record.status==="completed").length}/>
         </div>
+        </>}
         <div hidden={workspaceSection !== "projects"} className={workspaceSection === "projects"?"contents":"hidden"}>
+        {!projectTools && <>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Project summary">
           {([{status:"reviewing", label:"Under review", Icon:Inbox}, {status:"active",label:"Active projects",Icon:FolderOpen}, {status:"completed",label:"Completed projects",Icon:CheckCircle2}] as const).map(({status,label,Icon}) => (
             <button type="button" key={status} aria-pressed={projectFilter === status} onClick={() => chooseProjectFilter(projectFilter === status ? "open" : status)} className={surface + " flex items-center gap-4 text-left " + (projectFilter === status ? "ring-2 ring-forest" : "")}>
@@ -555,12 +567,13 @@ export function FreelancerDashboard({
             </li>)}
           </ul>}
         </section>}
-        {receivedId && !user.guest && <section className={surface}>
+        </>}
+        {!projectTools && receivedId && !user.guest && <section className={surface}>
           <h2 className="font-semibold">Received client brief</h2>
           <p className="mt-1 text-sm">Import the shared snapshot to review requirements, design and pricing.</p>
           <button type="button" className={btn + " mt-3"} disabled={loading || busy || savingEstimate} onClick={() => void importReceived()}>Import received brief</button>
         </section>}
-        <form className={surface} onSubmit={importBrief}>
+        {!linkedTools && <form className={surface} onSubmit={importBrief}>
           <label htmlFor="freelancer-link" className="font-semibold">
             Import a client brief
           </label>
@@ -613,15 +626,19 @@ export function FreelancerDashboard({
               {notice}
             </p>
           )}
-        </form>
-        <div className={tab === "design" ? "grid min-w-0 gap-5 lg:grid-cols-[200px_minmax(0,1fr)]" : "grid min-w-0 gap-5 lg:grid-cols-[270px_minmax(0,1fr)]"}>
-          <aside className={surface + " self-start"} aria-label="Imported project briefs">
+        </form>}
+        {linkedTools && error && <p role="alert" className="text-sm text-coralInk">{error}</p>}
+        <div className={linkedTools ? "grid min-w-0 gap-5" : tab === "design" ? "grid min-w-0 gap-5 lg:grid-cols-[200px_minmax(0,1fr)]" : "grid min-w-0 gap-5 lg:grid-cols-[270px_minmax(0,1fr)]"}>
+          {!linkedTools && <aside className={surface + " self-start"} aria-label="Imported project briefs">
             <h2 className="font-display text-xl font-semibold">
-              Your projects{" "}
+              {projectTools ? "Imported briefs" : "Your projects"}{" "}
               <span className="text-sm font-sans font-normal">
                 ({visibleProjects.length})
               </span>
             </h2>
+            {projectTools && <label className="mt-3 block text-sm">Filter imports
+              <select className="mt-1 w-full rounded-lg border border-forest/25 bg-white p-2" value={projectFilter} onChange={e=>chooseProjectFilter(e.target.value as typeof projectFilter)}><option value="open">Open</option><option value="all">All</option><option value="completed">Completed</option></select>
+            </label>}
             {loading ? (
               <p role="status" className="mt-4 text-sm">
                 Loading projects…
@@ -662,7 +679,7 @@ export function FreelancerDashboard({
                 })}
               </div>
             )}
-          </aside>
+          </aside>}
           {snapshot && view && current ? (
             <section
               className="min-w-0 space-y-5"
@@ -675,6 +692,7 @@ export function FreelancerDashboard({
                 <h2 className="mt-2 break-words font-display text-2xl font-semibold">
                   {current.title.length > 95 ? current.title.slice(0,92).trimEnd()+"…" : current.title}
                 </h2>
+                {!linkedTools && <>
                 <label className="mt-3 flex flex-wrap items-center gap-2 text-sm font-medium">Project status
                   <select className="rounded-lg border border-forest/25 bg-white px-3 py-2" value={current.status ?? "reviewing"} disabled={busy || savingEstimate} onChange={e => void changeStatus(e.target.value as ProjectStatus)}>
                     {PROJECT_STATUSES.map(status => <option key={status} value={status}>{PROJECT_STATUS_LABELS[status]}</option>)}
@@ -689,6 +707,8 @@ export function FreelancerDashboard({
                   <div className="mt-4 flex flex-wrap gap-2"><button type="button" className={btn} disabled={!completionChecks.every(Boolean)||busy||savingEstimate} onClick={()=>void completeProject()}>Complete &amp; archive</button><button type="button" className={secondary} onClick={()=>setConfirmCompletion(false)}>Cancel</button></div>
                 </div>}
                 {current.status === "completed" && <div className="mt-4 rounded-xl bg-forest/10 p-4"><p className="font-semibold">Archived project</p><p className="text-sm">{current.completedAt ? "Completed " + new Date(current.completedAt).toLocaleDateString() : "Completion date not recorded."}</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" className={secondary} disabled={busy||savingEstimate} onClick={()=>void changeStatus("active")}>Reopen project</button><button type="button" className={secondary} onClick={()=>downloadFinalRecord("txt")}>Download summary</button><button type="button" className={secondary} onClick={()=>downloadFinalRecord("json")}>Download full record (.json)</button></div></div>}
+                </>}
+                {linkedTools && <div className="mt-3 flex flex-wrap gap-2"><Link href={`/inbox/${encodeURIComponent(receivedConversationId)}`} className={secondary}>Client chat</Link></div>}
                 <div className="mt-4 flex flex-wrap gap-3 text-sm">
                   <span className="rounded-full bg-forest/10 px-3 py-1.5">
                     {view.resolved} of {view.total} confirmed
@@ -830,10 +850,11 @@ export function FreelancerDashboard({
                   </p>
                 )}
               </section>
-              {snapshot.changeRequests.length > 0 && (
+              {linkedTools && receivedProjectId && <><Link href={`/projects/${encodeURIComponent(receivedProjectId)}/scope`} className="inline-flex rounded-lg bg-forest px-4 py-2 text-sm font-semibold text-cream">Scope Guard</Link><ApprovedScopeChanges projectId={receivedProjectId} /></>}
+              {!linkedTools && snapshot.changeRequests.length > 0 && (
                 <section className={surface}>
                   <h3 className="font-display text-xl font-semibold">Changes since agreement</h3>
-                  <p className="mt-1 text-xs text-forestDeep/70">Recorded in the client’s imported snapshot. Live approvals are not connected yet.</p>
+                  <p className="mt-1 text-xs text-forestDeep/70">Recorded in the client’s imported snapshot. {linkedTools ? "Manage live changes using Scope Guard." : "Live approvals are not connected for external imports."}</p>
                   <div className="mt-3 divide-y divide-forest/10">
                     {snapshot.changeRequests.map(change => <article key={change.id} className="py-3">
                       <div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold break-words">{change.title}</h4><span className="rounded-full bg-forest/10 px-2 py-1 text-xs capitalize">{change.status}</span></div>
@@ -879,9 +900,9 @@ export function FreelancerDashboard({
             <div
               className={`${surface} grid min-h-48 place-content-center text-center`}
             >
-              <h2 className="font-display text-xl">Select a brief</h2>
+              <h2 className="font-display text-xl">{linkedTools ? (loading ? "Opening project…" : "Accepted brief unavailable") : "Select a brief"}</h2>
               <p className="mt-2 text-sm text-forestDeep/70">
-                Your client&apos;s requirements will appear here.
+                {linkedTools ? (loading ? "Loading the saved brief." : "Return to the accepted conversation or refresh to retry. No new project has been created.") : "Your client’s requirements will appear here."}
               </p>
             </div>
           )}

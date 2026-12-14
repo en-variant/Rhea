@@ -11,7 +11,7 @@ export const CONVERSATION_STATUSES = [
 
 export type ConversationStatus = (typeof CONVERSATION_STATUSES)[number];
 
-export const MESSAGE_KINDS = ['text', 'system', 'brief', 'proposal', 'attachment'] as const;
+export const MESSAGE_KINDS = ['text', 'system', 'brief', 'proposal', 'attachment', 'change_request'] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
 export const DECLINE_REASONS = [

@@ -269,6 +269,28 @@ function AttachmentCard({
 }) {
   const attachment = message.attachment;
   if (!attachment) return null;
+  if (attachment.kind === 'change_request') {
+    const changeData = message.attachmentData?.kind === 'change_request'
+      ? message.attachmentData
+      : null;
+    return (
+      <article className="w-full max-w-[420px] overflow-hidden rounded-2xl border border-gold/40 bg-white text-forestDeep shadow-sm">
+        <div className="p-4">
+          <p className="text-[10px] font-semibold uppercase tracking-[.13em] text-coralInk">Scope Guard</p>
+          <h3 className="mt-1 font-display text-lg font-semibold">{attachment.title}</h3>
+          <p className="mt-1 text-xs text-forestDeep/70">{attachment.detail}</p>
+        </div>
+        {changeData ? (
+          <Link
+            href={`/projects/${encodeURIComponent(changeData.projectId)}/scope#${encodeURIComponent(changeData.changeRequestId)}`}
+            className="flex items-center justify-between border-t border-forest/10 bg-cream/45 px-4 py-2.5 text-xs font-semibold text-forest hover:bg-cream"
+          >
+            Open change request <ExternalLink size={13} aria-hidden="true" />
+          </Link>
+        ) : null}
+      </article>
+    );
+  }
   if (attachment.kind === 'design') {
     return <DesignProposalCard message={message} projectTitle={projectTitle} authFetch={authFetch} />;
   }
@@ -452,7 +474,7 @@ function ProjectPanel({
   onClose: () => void;
 }) {
   const shared = messages.filter((message) => message.attachment);
-  const freelancerOwnsThread = conversation.freelancerUserId === userId;
+  const freelancerOwnsThread = sameIdentityId(conversation.freelancerUserId, userId);
   const parsedPrototype = useMemo(
     () => snapshot?.state.design ? parseDesignDoc(snapshot.state.design) : null,
     [snapshot],
@@ -465,8 +487,8 @@ function ProjectPanel({
   return (
     <>
       <button type="button" className="fixed inset-0 z-30 bg-forestDeep/35 md:absolute lg:hidden" aria-label="Close project information" onClick={onClose} />
-      <aside aria-label="Project information" className="fixed inset-y-0 right-0 z-40 flex w-[min(88vw,360px)] flex-col border-l border-forest/10 bg-[#fffdf8] shadow-2xl md:absolute md:w-[340px] lg:static lg:z-auto lg:w-[300px] lg:shadow-none">
-        <div className="flex items-center justify-between border-b border-forest/10 px-4 py-4">
+      <aside aria-label="Project information" className="fixed inset-y-0 right-0 z-40 flex min-h-0 max-h-full w-[min(88vw,360px)] flex-col overflow-hidden lg:h-full border-l border-forest/10 bg-[#fffdf8] shadow-2xl md:absolute md:w-[340px] lg:static lg:z-auto lg:w-[300px] lg:shadow-none">
+        <div className="flex shrink-0 items-center justify-between border-b border-forest/10 px-4 py-4">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-forest/65">Project space</p>
             <h2 className="mt-1 max-w-[240px] truncate font-display text-lg font-semibold">{conversation.projectTitle ?? 'Project brief'}</h2>
@@ -475,7 +497,7 @@ function ProjectPanel({
             <X size={17} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 basis-0 space-y-5 overflow-y-auto overscroll-contain p-4">
           <section className="rounded-2xl border border-forest/10 bg-white p-3.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold">Project status</span>
@@ -545,7 +567,7 @@ function ProjectPanel({
                     </button>
                   ) : null}
                   {freelancerOwnsThread && conversation.status === 'accepted' && conversation.projectId ? (
-                    <Link href={`/workspace#received=${encodeURIComponent(conversation.snapshotId)}&conversation=${encodeURIComponent(conversation.id)}&project=${encodeURIComponent(conversation.projectId)}`} className="flex items-center justify-between gap-2 rounded-lg border border-forest/15 px-3 py-2.5 text-xs font-medium hover:bg-cream/50">
+                    <Link href={`/freelancer/projects/estimator#received=${encodeURIComponent(conversation.snapshotId)}&conversation=${encodeURIComponent(conversation.id)}&project=${encodeURIComponent(conversation.projectId)}`} className="flex items-center justify-between gap-2 rounded-lg border border-forest/15 px-3 py-2.5 text-xs font-medium hover:bg-cream/50">
                       Open in estimator <ExternalLink size={13} />
                     </Link>
                   ) : null}
@@ -598,7 +620,7 @@ function ProjectPanel({
             )}
           </section>
         </div>
-        <p className="border-t border-forest/10 px-4 py-3 text-[10px] leading-relaxed text-forestDeep/55">
+        <p className="shrink-0 border-t border-forest/10 px-4 py-3 text-[10px] leading-relaxed text-forestDeep/55">
           Shared estimates and proposals are immutable snapshots. Review the original before agreeing scope.
         </p>
       </aside>
@@ -662,9 +684,15 @@ export function InboxView({ initialConversationId = null }: { initialConversatio
         setErrorMsg('Could not refresh your conversations.');
         return;
       }
-      const data = await response.json() as { ok?: boolean; conversations?: InboxConversation[] };
+      const data = await response.json() as { ok?: boolean; viewerId?: string; conversations?: InboxConversation[] };
       if (data.ok && Array.isArray(data.conversations)) {
-        setConversations(data.conversations);
+        if (data.viewerId) setViewerId(data.viewerId);
+        setConversations(current => data.conversations!.map(incoming => {
+          const previous = current.find(item => item.id === incoming.id);
+          return previous && (previous.updatedAt > incoming.updatedAt || (previous.status === "accepted" && incoming.status === "requested"))
+            ? { ...incoming, ...previous }
+            : { ...incoming, projectId: incoming.projectId ?? previous?.projectId };
+        }));
         setErrorMsg(null);
       }
     } catch {
@@ -716,7 +744,7 @@ export function InboxView({ initialConversationId = null }: { initialConversatio
         setConversations((current) =>
           current.map((conversation) =>
             conversation.id === data.conversation!.id
-              ? { ...conversation, ...data.conversation }
+              ? ((conversation.updatedAt > data.conversation!.updatedAt || (conversation.status === "accepted" && data.conversation!.status === "requested")) ? conversation : { ...conversation, ...data.conversation, projectId: data.conversation!.projectId ?? conversation.projectId })
               : conversation,
           ),
         );
@@ -821,7 +849,21 @@ export function InboxView({ initialConversationId = null }: { initialConversatio
     return searchable.includes(query.trim().toLowerCase());
   }), [conversations, filter, query, user?.id]);
 
-  const isFreelancer = Boolean(activeConv && user && activeConv.freelancerUserId === user.id);
+  const isFreelancer = Boolean(activeConv && sameIdentityId(activeConv.freelancerUserId, viewerId ?? user?.id));
+  // Repair legacy accepted conversations once, without making users accept twice.
+  useEffect(() => {
+    if (!activeConv || !isFreelancer || activeConv.status !== 'accepted' || activeConv.projectId) return;
+    const id = activeConv.id;
+    let live = true;
+    void authFetch(`/api/conversations/${encodeURIComponent(id)}`, { cache: 'no-store' })
+      .then(async response => {
+        if (!response.ok) return;
+        const result = await response.json() as { conversation?: ConversationRecord };
+        if (live && result.conversation?.projectId) setConversations(current => current.map(item =>
+          item.id === id ? { ...item, ...result.conversation } : item));
+      }).catch(() => {});
+    return () => { live = false; };
+  }, [activeConv?.id, activeConv?.status, activeConv?.projectId, isFreelancer, authFetch]);
   const isReadOnly = !activeConv ||
     Boolean(activeConv.blockedBy) ||
     activeConv.status === 'closed' ||
@@ -939,7 +981,8 @@ export function InboxView({ initialConversationId = null }: { initialConversatio
       isFreelancer &&
       reviewedRequestId !== activeConv.id
     ) {
-      setErrorMsg('Review the original brief in Project information before accepting this request.');
+      setErrorMsg('Please review and confirm the project requirements before accepting this request.');
+      setShowProjectInfo(true);
       return;
     }
     setActionBusy(true);
@@ -950,14 +993,15 @@ export function InboxView({ initialConversationId = null }: { initialConversatio
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, reason }),
       });
-      const result = await response.json() as { conversation?: ConversationRecord; message?: string };
+      const result = await response.json() as { conversation?: ConversationRecord; viewerId?: string; projectId?: string; message?: string };
       if (!response.ok || !result.conversation) {
         setErrorMsg(result.message ?? 'Could not update this conversation.');
         return;
       }
+      if (result.viewerId) setViewerId(result.viewerId);
       setConversations((current) => current.map((conversation) =>
         conversation.id === selectedId
-          ? { ...conversation, ...result.conversation }
+          ? { ...conversation, ...result.conversation, projectId: result.projectId ?? result.conversation?.projectId ?? conversation.projectId }
           : conversation,
       ));
       setDeclineOpen(false);
@@ -1002,7 +1046,7 @@ export function InboxView({ initialConversationId = null }: { initialConversatio
     <main className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-[#f5f0e5] text-forestDeep">
       <header className="z-10 flex h-14 shrink-0 items-center justify-between border-b border-forest/10 bg-[#fbf8f0] px-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
-          <Link href="/workspace" className="grid size-9 shrink-0 place-items-center rounded-xl border border-forest/10 bg-white text-forest hover:bg-cream" aria-label="Back to workspace">
+          <Link href={user?.role === 'freelancer' ? '/freelancer' : '/workspace'} className="grid size-9 shrink-0 place-items-center rounded-xl border border-forest/10 bg-white text-forest hover:bg-cream" aria-label="Back to workspace">
             <ArrowLeft size={16} aria-hidden="true" />
           </Link>
           <div className="min-w-0">
@@ -1014,12 +1058,12 @@ export function InboxView({ initialConversationId = null }: { initialConversatio
           {unreadTotal > 0 ? <span className="hidden rounded-full bg-[#e6ede7] px-2.5 py-1 text-[10px] font-semibold text-forest sm:inline">{unreadTotal} unread</span> : null}
           <span className="hidden size-2 rounded-full bg-coral sm:block" aria-hidden="true" />
           <span className="hidden text-[10px] font-semibold uppercase tracking-[.12em] text-forestDeep/60 sm:block">
-            {user?.role === 'freelancer' ? 'Freelancer workspace' : 'Client workspace'}
+            {(activeConv ? isFreelancer : user?.role === 'freelancer') ? 'Freelancer workspace' : 'Client workspace'}
           </span>
         </div>
       </header>
 
-      <div className={`relative grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-white md:grid-cols-[minmax(245px,300px)_minmax(0,1fr)] ${desktopColumns}`}>
+      <div className={`relative grid min-h-0 flex-1 basis-0 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-white md:grid-cols-[minmax(245px,300px)_minmax(0,1fr)] ${desktopColumns}`}>
         <aside
           aria-label="Conversations list"
           className={`min-h-0 flex-col border-r border-forest/10 bg-[#fcfaf5] ${
@@ -1203,6 +1247,24 @@ export function InboxView({ initialConversationId = null }: { initialConversatio
                 </div>
               </header>
 
+              <section className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-forest/10 bg-[#f1f4ef] px-4 py-3">
+                <div>
+                  <span className="text-xs font-semibold">Shared project brief</span>
+                  {isFreelancer && activeConv.status === 'accepted' && <p className="mt-1 text-[11px] text-forestDeep/70">Review the brief, prepare a project estimate and create a design proposal.</p>}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link href={`/brief/${encodeURIComponent(activeConv.snapshotId)}/print`} className="rounded-lg bg-forest px-3 py-2 text-xs font-semibold text-cream">Open brief</Link>
+                  {isFreelancer && activeConv.status === 'requested' && (
+                    <button type="button" onClick={() => setShowProjectInfo(true)} className="rounded-lg border border-forest/20 bg-white px-3 py-2 text-xs font-semibold">Review requirements</button>
+                  )}
+                  {activeConv.status === 'accepted' && activeConv.projectId && (
+                    <>
+                      {isFreelancer && <Link href={`/freelancer/projects/estimator#received=${encodeURIComponent(activeConv.snapshotId)}&conversation=${encodeURIComponent(activeConv.id)}&project=${encodeURIComponent(activeConv.projectId)}`} className="inline-flex items-center gap-2 rounded-lg bg-forest px-4 py-2.5 text-sm font-semibold text-cream shadow-sm hover:bg-forestDeep">Open in estimator <ExternalLink size={14} /></Link>}
+                      <Link href={`/projects/${encodeURIComponent(activeConv.projectId)}/scope`} className="rounded-lg border border-forest/20 bg-white px-3 py-2 text-xs font-semibold">Scope Guard</Link>
+                    </>
+                  )}
+                </div>
+              </section>
               {activeConv.isDemo ? (
                 <div className="flex shrink-0 items-center gap-2 border-b border-[#e7d8b8] bg-[#fff7e6] px-4 py-2 text-[11px] text-[#765b20]">
                   <Sparkles size={13} aria-hidden="true" /> Demo freelancer · replies are automated.
@@ -1214,12 +1276,12 @@ export function InboxView({ initialConversationId = null }: { initialConversatio
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-semibold">{isFreelancer ? 'A new project request is ready for review' : 'Your brief is with the freelancer'}</p>
-                      <p className="mt-0.5 text-[11px] text-forestDeep/60">{isFreelancer ? 'Accept to start chatting and prepare a proposal.' : 'You’ll be notified here when they respond.'}</p>
+                      <p className="mt-0.5 text-[11px] text-forestDeep/60">{isFreelancer ? 'Review and confirm the requirements before accepting to start chatting.' : 'You’ll be notified here when they respond.'}</p>
                     </div>
                     <div className="flex gap-2">
                       {activeConv.viewerCanAccept ? (
                         <>
-                          <button type="button" disabled={actionBusy || (isFreelancer && reviewedRequestId !== activeConv.id)} onClick={() => void runAction('accept')} className="rounded-xl bg-forest px-3.5 py-2 text-[11px] font-semibold text-cream hover:bg-forestDeep disabled:opacity-50">{actionBusy ? 'Updating…' : 'Accept request'}</button>
+                          <button type="button" disabled={actionBusy} onClick={() => void runAction('accept')} className="rounded-xl bg-forest px-3.5 py-2 text-[11px] font-semibold text-cream hover:bg-forestDeep disabled:opacity-50">{actionBusy ? 'Updating…' : 'Accept request'}</button>
                           {activeConv.viewerCanDecline ? <button type="button" disabled={actionBusy} onClick={() => setDeclineOpen((open) => !open)} className="rounded-xl border border-forest/15 bg-white px-3.5 py-2 text-[11px] font-semibold hover:bg-cream disabled:opacity-50">Decline</button> : null}
                         </>
                       ) : activeConv.viewerCanWithdraw ? (
@@ -1408,7 +1470,7 @@ export function InboxView({ initialConversationId = null }: { initialConversatio
             snapshot={projectSnapshot}
             loading={projectLoading}
             messages={messages}
-            userId={user?.id ?? ''}
+            userId={viewerId ?? user?.id ?? ''}
             reviewed={reviewedRequestId === activeConv.id}
             onReview={(reviewed) => setReviewedRequestId(reviewed ? activeConv.id : null)}
             onClose={() => setShowProjectInfo(false)}

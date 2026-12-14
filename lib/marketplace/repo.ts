@@ -273,6 +273,21 @@ export async function listProjectsForUser(userId: string): Promise<ProjectRecord
   return db.collection<ProjectRecord>('projects').find({ $or: [{ clientUserId: userId }, { freelancerUserId: userId }] }, { projection: { _id: 0 } }).sort({ updatedAt: -1 }).toArray();
 }
 
+export async function getProjectForParticipant(
+  projectId: string,
+  userId: string,
+): Promise<{ ok: true; project: ProjectRecord } | { ok: false; status: number; error: string }> {
+  const db = await getDb();
+  const project = !db
+    ? Array.from(memory().projects.values()).find((item) => item.id === projectId) ?? null
+    : await db.collection<ProjectRecord>('projects').findOne({ id: projectId }, { projection: { _id: 0 } });
+  if (!project) return { ok: false, status: 404, error: 'Project not found.' };
+  if (project.clientUserId !== userId && project.freelancerUserId !== userId) {
+    return { ok: false, status: 404, error: 'Project not found.' };
+  }
+  return { ok: true, project };
+}
+
 export async function transitionProject(projectId: string, userId: string, status: ProjectRecord['status'], note?: string): Promise<{ ok: true; project: ProjectRecord } | { ok: false; status: number; error: string }> {
   const db = await getDb();
   let project: ProjectRecord | null;

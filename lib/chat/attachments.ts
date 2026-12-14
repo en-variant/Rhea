@@ -16,7 +16,7 @@ export const FILE_TYPES = {
   pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
 } as const;
-export type AttachmentMeta = { kind: 'estimate' | 'design' | 'file'; title: string; detail: string; mime?: string; size?: number };
+export type AttachmentMeta = { kind: 'estimate' | 'design' | 'file' | 'change_request'; title: string; detail: string; mime?: string; size?: number };
 export type DesignReference = {
   level: DesignLevel; proposal: StudioProposal; context: DesignContext;
   cost: string; extraCost: string; scenarioCost: string; excludedCount: number;
@@ -25,7 +25,8 @@ export type DesignReference = {
 export type AttachmentData =
   | { kind: 'file'; base64: string }
   | { kind: 'estimate'; reference: EstimateReference }
-  | { kind: 'design'; reference: DesignReference };
+  | { kind: 'design'; reference: DesignReference }
+  | { kind: 'change_request'; projectId: string; changeRequestId: string; version: number; status: 'pending' | 'approved' | 'declined' | 'withdrawn' };
 export const SendAttachmentSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('estimate'), projectId: z.string().min(1).max(100) }).strict(),
   z.object({ kind: z.literal('design'), projectId: z.string().min(1).max(100) }).strict(),

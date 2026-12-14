@@ -180,9 +180,12 @@ describe('InboxView project-aware experience', () => {
     expect(await screen.findByText('Build a mobile launch website with a product catalogue.')).toBeInTheDocument();
     expect(screen.getByText('Include product browsing.')).toBeInTheDocument();
     expect(screen.getByText('Home and product detail pages')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close project information' }).at(-1)!);
     const accept = screen.getByRole('button', { name: 'Accept request' });
-    expect(accept).toBeDisabled();
+    expect(accept).toBeEnabled();
     fireEvent.click(accept);
+    expect(screen.getByText('Please review and confirm the project requirements before accepting this request.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /I reviewed the original request/ })).not.toBeChecked();
     expect(authFetch).not.toHaveBeenCalledWith(
       '/api/conversations/conv_mobile',
       expect.objectContaining({ method: 'PATCH' }),
@@ -196,6 +199,11 @@ describe('InboxView project-aware experience', () => {
       '/api/conversations/conv_mobile',
       expect.objectContaining({ method: 'PATCH' }),
     ));
+    const estimator = await screen.findByRole('link', { name: 'Open in estimator' });
+    expect(estimator).toHaveAttribute('href', '/freelancer/projects/estimator#received=snap_mobile&conversation=conv_mobile&project=project_123456789abc');
+    // A list response started before acceptance must not restore the requested state.
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Open in estimator' })).toBeInTheDocument());
   });
 
   it('sends from the composer with Enter and retains the returned message', async () => {

@@ -7,6 +7,7 @@ import type { ChangeRequest } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
 
 export function ChangeRequestPanel() {
+  const user = useRheaStore((s) => s.user);
   const projectType = useRheaStore((s) => s.projectType);
   const analysis = useRheaStore((s) => s.analysis);
   const requests = useRheaStore((s) => s.changeRequests);
@@ -15,6 +16,10 @@ export function ChangeRequestPanel() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [topicId, setTopicId] = useState('');
+
+  // Signed-in clients use the server-backed fifth workflow step instead.
+  // Keep offline recorded agreements for legacy guest briefs only.
+  if (user?.role === 'client' && !user.guest) return null;
 
   function addRequest() {
     if (!title.trim()) return;

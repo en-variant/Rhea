@@ -30,6 +30,7 @@ export function FreelancerShell({
   const router = useRouter();
   const { authFetch, setUser } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   async function handleLogout() {
@@ -84,23 +85,24 @@ export function FreelancerShell({
           <div className="flex items-center gap-2 sm:gap-3">
             {!user.guest && <NotificationCenter authFetch={authFetch} user={user} />}
 
-            <Link
-              href="/account"
-              className="hidden items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-2 text-sm font-medium text-forestDeep hover:bg-forest/5 sm:inline-flex"
-            >
-              <User className="h-4 w-4 text-forest" aria-hidden="true" />
-              <span className="max-w-[140px] truncate">{user.name}</span>
-            </Link>
-
-            <button
-              type="button"
-              disabled={signingOut}
-              onClick={() => void handleLogout()}
-              className="hidden items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-2 text-sm font-medium text-forestDeep hover:bg-forest/5 disabled:opacity-60 sm:inline-flex cursor-pointer"
-            >
-              <LogOut className="h-4 w-4 text-forest" aria-hidden="true" />
-              <span>{signingOut ? 'Signing out...' : 'Sign out'}</span>
-            </button>
+            <div className="relative hidden md:block" onKeyDown={event => { if (event.key === 'Escape') setAccountOpen(false); }}>
+              <button type="button" aria-label="Account menu" aria-expanded={accountOpen}
+                onClick={() => setAccountOpen(open => !open)}
+                className="grid size-11 place-items-center rounded-full border border-forest/20 bg-cream text-forestDeep">
+                {accountOpen ? <X size={20} /> : <Menu size={20} />}
+              </button>
+              {accountOpen && <>
+                <button type="button" tabIndex={-1} aria-label="Close account menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setAccountOpen(false)} />
+                <div className="absolute right-0 top-14 z-20 w-56 rounded-2xl border border-forest/15 bg-cream p-2 shadow-xl">
+                  <Link href="/account" onClick={() => setAccountOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium hover:bg-forest/5">
+                    <User size={18} /> <span className="truncate">{user.name}</span>
+                  </Link>
+                  <button type="button" disabled={signingOut} onClick={() => void handleLogout()} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-coralInk hover:bg-coral/10">
+                    <LogOut size={18} /> {signingOut ? 'Signing out...' : 'Sign out'}
+                  </button>
+                </div>
+              </>}
+            </div>
 
             <button
               type="button"

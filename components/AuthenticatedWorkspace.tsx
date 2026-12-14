@@ -7,7 +7,8 @@ import { StepDecide } from '@/components/steps/StepDecide';
 import { StepPaste } from '@/components/steps/StepPaste';
 import { StepReview } from '@/components/steps/StepReview';
 import { useLayoutEffect } from 'react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { ClientScopeGuard } from '@/components/ClientScopeGuard';
 import type { AuthUser } from '@/lib/auth';
 import { useRheaStore } from '@/lib/store';
 import { aiRequestHash } from '@/lib/ai/requestHash';
@@ -26,6 +27,7 @@ export default function AuthenticatedWorkspace({
   onNewProject,
   projectToolbar,
 }: AuthenticatedWorkspaceProps) {
+  const [scopeGuardOpen, setScopeGuardOpen] = useState(false);
   const currentStep = useRheaStore((state) => state.currentStep);
   const analysis = useRheaStore((state) => state.analysis);
   const text = useRheaStore((state) => state.text);
@@ -85,8 +87,10 @@ export default function AuthenticatedWorkspace({
         currentStep={currentStep}
         hasAnalysis={analysis !== null}
         canReset={analysis !== null || text.length > 0 || projectType !== 'website'}
-        onSelectStep={setCurrentStep}
-        onReset={onNewProject ?? resetFlow}
+        onSelectStep={step => { setScopeGuardOpen(false); setCurrentStep(step); }}
+        onScopeGuard={user.role === 'client' && !user.guest ? () => { setCurrentStep(4); setScopeGuardOpen(true); } : undefined}
+        scopeGuardOpen={currentStep === 4 && scopeGuardOpen}
+        onReset={() => { setScopeGuardOpen(false); (onNewProject ?? resetFlow)(); }}
         onLogout={onLogout}
         aiConsent={aiConsent}
         aiEnabled={aiEnabled}
@@ -104,7 +108,9 @@ export default function AuthenticatedWorkspace({
         {currentStep === 1 && <StepPaste />}
         {currentStep === 2 && <StepReview />}
         {currentStep === 3 && <StepDecide />}
-        {currentStep === 4 && <StepBrief />}
+        {currentStep === 4 && (scopeGuardOpen && user.role === 'client' && !user.guest
+          ? <ClientScopeGuard user={user} mode="manage" />
+          : <><StepBrief />{user.role === 'client' && !user.guest && <ClientScopeGuard user={user} mode="approved" onManage={() => setScopeGuardOpen(true)} />}</>)}
       </main>
     </div>
   );

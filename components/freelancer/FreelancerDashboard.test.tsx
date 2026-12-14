@@ -515,3 +515,27 @@ it("saves current prices and sends both proposal types to the matching accepted 
   await waitFor(()=>expect(calls.at(-1)).toEqual({url:"/api/conversations/conv_share/attachments",body:{kind:"design",projectId:"share-project"}}));
   expect(calls.at(-2)?.body.state.estimate.proposal).toBeDefined();
 });
+
+it("opens the exact accepted project in focused tools without duplicating the dashboard", async () => {
+  const user = {...guest,id:"focused",guest:false,hourlyRate:{amount:500,currency:"INR" as const}};
+  const id = "project_123456789abc";
+  const brief = {_id:id,title:"Accepted brief",updatedAt:new Date().toISOString(),state:{kind:"freelancer-import-v1",encoded,sourceSnapshotId:"snap_focus",sourceConversationId:"conv_focus"}};
+  const unrelated = {...brief,_id:"project_abcdef123456",title:"Unrelated brief"};
+  authFetch.mockResolvedValue({ok:true,json:async()=>({briefs:[unrelated,brief]})});
+  inboxFetch.mockResolvedValue({ok:true,json:async()=>({conversations:[{id:"conv_focus",snapshotId:"snap_focus",projectId:id,freelancerUserId:user.id,clientName:"Client Focus",status:"accepted"}]})});
+  window.history.replaceState(null,"","/freelancer/projects/estimator#received=snap_focus&conversation=conv_focus&project="+id);
+  try {
+    render(<FreelancerDashboard user={user} onLogout={vi.fn()} projectTools/>);
+    expect(await screen.findByRole("heading",{name:"Accepted brief"})).toBeInTheDocument();
+    expect(screen.queryByText("Unrelated brief")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Project status")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Import a client brief")).not.toBeInTheDocument();
+    expect(screen.getByRole("link",{name:"Scope Guard"})).toHaveAttribute("href", "/projects/"+id+"/scope");
+    fireEvent.click(screen.getByRole("button",{name:"Project estimate"}));
+    expect(await screen.findByRole("button",{name:"Send estimate to client"})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button",{name:"Design playground"}));
+    expect(await screen.findByRole("button",{name:"Send design proposal to client"})).toBeInTheDocument();
+    expect(authFetch.mock.calls.some(([,init])=>init?.method==="POST")).toBe(false);
+  } finally { window.history.replaceState(null,"","/"); }
+});

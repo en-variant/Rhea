@@ -366,9 +366,11 @@ function withoutViewerPermissions(
 
 function withoutAttachmentData(
   message: MessageRecord,
-): Omit<MessageRecord, 'attachmentData'> {
+): MessageRecord {
   const publicMessage = { ...message };
-  delete publicMessage.attachmentData;
+  // Scope requests carry only the participant-authorized reference, not file
+  // bytes or full proposals. Keeping it lets either participant open the card.
+  if (publicMessage.attachmentData?.kind !== 'change_request') delete publicMessage.attachmentData;
   return publicMessage;
 }
 
@@ -696,10 +698,13 @@ export async function listMessagesForParticipant(
   } else {
     all = await db
       .collection<MessageRecord>('messages')
-      .find({ conversationId }, { projection: { _id: 0, attachmentData: 0 } })
-      .sort({ sequence: -1, createdAt: -1, id: -1 })
-      .limit(200)
-      .toArray();
+      .aggregate<MessageRecord>([
+        { $match: { conversationId } },
+        { $sort: { sequence: -1, createdAt: -1, id: -1 } },
+        { $limit: 200 },
+        { $set: { attachmentData: { $cond: [{ $eq: ['$attachmentData.kind', 'change_request'] }, '$attachmentData', '$$REMOVE'] } } },
+        { $unset: '_id' },
+      ]).toArray();
     all.reverse();
     await db
       .collection<ConversationRecord>('conversations')
@@ -734,7 +739,14 @@ export async function sendMessageInConversation(
     };
   }
 
-  if (attachment && (conv.status !== 'accepted' || (attachment.meta.kind !== 'file' && conv.freelancerUserId !== senderUserId))) {
+  if (attachment && (
+    conv.status !== 'accepted' ||
+    (
+      attachment.meta.kind !== 'file' &&
+      attachment.meta.kind !== 'change_request' &&
+      conv.freelancerUserId !== senderUserId
+    )
+  )) {
     return { ok:false,status:403,error:'Accept the request first. Only its freelancer can send a proposal.' };
   }
   const db = await getChatDb();
@@ -759,7 +771,13 @@ export async function sendMessageInConversation(
     id: attachmentId ?? `msg_${randomUUID().slice(0, 12)}`,
     conversationId,
     senderUserId,
-    kind: attachment ? (attachment.meta.kind === 'file' ? 'attachment' : 'proposal') : 'text',
+    kind: attachment
+      ? (attachment.meta.kind === 'file'
+          ? 'attachment'
+          : attachment.meta.kind === 'change_request'
+            ? 'change_request'
+            : 'proposal')
+      : 'text',
     body,
     ...(sequence ? { sequence } : {}),
     ...(attachment ? {attachment:attachment.meta, attachmentData:attachment.data} : {}),

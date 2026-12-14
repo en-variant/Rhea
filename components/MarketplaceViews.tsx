@@ -571,6 +571,7 @@ export function ProjectsView() {
       <div className="space-y-1">
         <p className="font-mono text-xs uppercase tracking-widest text-coralText">Active Work</p>
         <h1 className="font-display text-3xl font-semibold text-forestDeep">Projects</h1>
+        <Link href="/freelancer/projects/estimator" className="inline-flex mt-3 rounded-xl border border-forest/20 bg-white px-3 py-2 text-sm font-semibold text-forestDeep">Import an external brief</Link>
       </div>
 
       {error && (
@@ -596,7 +597,9 @@ export function ProjectsView() {
         </Card>
       ) : (
         <div className="grid gap-4">
-          {projects.map((project) => (
+          {projects.map((project) => {
+            const conversation = conversations.find(c => c.status === 'accepted' && c.projectId === project.id && c.snapshotId === project.snapshotId);
+            return (
             <Card key={project.id} tone="cream" className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-mono text-xs text-forestDeep/75">
@@ -607,6 +610,7 @@ export function ProjectsView() {
                 </span>
               </div>
 
+
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Link href={`/brief/${encodeURIComponent(project.snapshotId)}/print`}>
                   <Button variant="secondary" className="min-h-9! px-3! py-1.5! text-xs!">
@@ -614,7 +618,8 @@ export function ProjectsView() {
                     <span>Open full brief</span>
                   </Button>
                 </Link>
-                <Link href="/inbox">
+                {conversation && <Link href={`/freelancer/projects/estimator#received=${encodeURIComponent(conversation.snapshotId)}&conversation=${encodeURIComponent(conversation.id)}&project=${encodeURIComponent(project.id)}`} className="rounded-xl border border-forest/20 bg-white px-3 py-2 text-xs font-semibold">Brief, estimate &amp; design</Link>}
+                <Link href={conversation ? `/inbox/${encodeURIComponent(conversation.id)}` : "/inbox"}>
                   <Button variant="secondary" className="min-h-9! px-3! py-1.5! text-xs!">
                     <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Messages</span>
@@ -632,7 +637,7 @@ export function ProjectsView() {
                 )}
               </div>
             </Card>
-          ))}
+          );})}
           {acceptedConversations.map((conversation) => (
             <Card key={conversation.id} tone="cream" className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">

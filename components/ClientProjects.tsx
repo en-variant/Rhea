@@ -146,6 +146,7 @@ export default function ClientProjects({ user, onLogout }: { user: AuthUser; onL
             <span className="mt-auto flex items-center justify-between font-medium text-forest">Open project <ArrowRight size={17}/></span>
           </button>)}
         </div>
+
         {!!latestSnapshots.length && <section className="space-y-3">
           <h2 className="font-display text-2xl">Previously saved briefs</h2>
           <p className="text-sm text-forestDeep/70">Reopen a saved snapshot as an editable project. The original shared version stays unchanged.</p>

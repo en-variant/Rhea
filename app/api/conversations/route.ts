@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
   ]);
   return authJson({
     ok: true,
+    viewerId: user.id,
     conversations: conversations.map((conversation) => ({
       ...conversation,
       projectTitle: projectTitles[conversation.snapshotId] ?? 'Project brief',
