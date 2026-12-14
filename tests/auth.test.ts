@@ -155,6 +155,59 @@ describe('Auth routes & security invariants', () => {
     expect(extractCookie(response, getRefreshCookieName())).toBeTruthy();
   });
 
+  it('blocks a client from signing in through the freelancer side and vice versa', async () => {
+    await registerPost(
+      jsonRequest('http://localhost:3000/api/auth/register', 'POST', {
+        name: 'Client User',
+        email: 'client-only@example.com',
+        password: 'ValidLongPassword99!',
+        confirmPassword: 'ValidLongPassword99!',
+        role: 'client',
+        acceptedTerms: true,
+      }),
+    );
+    await registerPost(
+      jsonRequest('http://localhost:3000/api/auth/register', 'POST', {
+        name: 'Freelancer User',
+        email: 'freelancer-only@example.com',
+        password: 'ValidLongPassword99!',
+        confirmPassword: 'ValidLongPassword99!',
+        role: 'freelancer',
+        acceptedTerms: true,
+      }),
+    );
+
+    const clientAsFreelancer = await loginPost(
+      jsonRequest('http://localhost:3000/api/auth/login', 'POST', {
+        email: 'client-only@example.com',
+        password: 'ValidLongPassword99!',
+        expectedRole: 'freelancer',
+      }),
+    );
+    expect(clientAsFreelancer.status).toBe(403);
+    expect(await clientAsFreelancer.json()).toMatchObject({
+      ok: false,
+      code: 'forbidden',
+      message: 'This account is registered as a Client. Please sign in through the Client side.',
+    });
+    expect(extractCookie(clientAsFreelancer, getAccessCookieName())).toBeUndefined();
+
+    const freelancerAsClient = await loginPost(
+      jsonRequest('http://localhost:3000/api/auth/login', 'POST', {
+        email: 'freelancer-only@example.com',
+        password: 'ValidLongPassword99!',
+        expectedRole: 'client',
+      }),
+    );
+    expect(freelancerAsClient.status).toBe(403);
+    expect(await freelancerAsClient.json()).toMatchObject({
+      ok: false,
+      code: 'forbidden',
+      message: 'This account is registered as a Freelancer. Please sign in through the Freelancer side.',
+    });
+    expect(extractCookie(freelancerAsClient, getAccessCookieName())).toBeUndefined();
+  });
+
   it('rejects duplicate email registration with 409 email_taken', async () => {
     const payload = {
       name: 'Alice Client',

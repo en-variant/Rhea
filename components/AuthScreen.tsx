@@ -75,6 +75,7 @@ export function AuthScreen({
           email: values.email,
           password: values.password,
           remember: values.remember,
+          expectedRole: role,
         }),
       true,
     );
