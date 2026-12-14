@@ -3,6 +3,7 @@
 import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { RoleRefusal } from '@/components/auth/RoleRefusal';
+import { useAuth } from '@/components/auth/AuthProvider';
 import AuthenticatedWorkspace from '@/components/AuthenticatedWorkspace';
 import ClientProjects from '@/components/ClientProjects';
 import type { AuthUser } from '@/lib/auth';
@@ -34,10 +35,11 @@ export default function WorkspaceClient({ user }: { user: AuthUser }) {
     } catch {
       // Storage unavailable
     }
+    setAuthUser(null);
     setUser(null);
     setAuthChecked(true);
     router.replace('/choose');
-  }, [router, setAuthChecked, setUser, user.id]);
+  }, [router, setAuthChecked, setAuthUser, setUser, user.id]);
 
   if (user.role === 'freelancer') {
     return <RoleRefusal requiredRole="client" currentUser={user} />;
