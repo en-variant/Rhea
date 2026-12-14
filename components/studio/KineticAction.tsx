@@ -8,6 +8,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatedButtonLabel } from '@/components/AnimatedButtonLabel';
 
 export type KineticKind = 'exit' | 'delete' | 'save' | 'copy';
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -94,14 +95,14 @@ export function KineticActionButton({
     const effectiveDelay = prefersReduced || isTestEnv ? 0 : actionDelayMs;
 
     if (prefersReduced) {
-      if (kind === 'save' || kind === 'copy') {
+      if (kind === 'save' || kind === 'copy' || kind === 'delete') {
         setPhase('done');
         schedule(1500, () => setPhase('idle'));
       }
     } else {
       setBurstSeq((sequence) => sequence + 1);
       setPhase('burst');
-      if (kind === 'save' || kind === 'copy') {
+      if (kind === 'save' || kind === 'copy' || kind === 'delete') {
         schedule(360, () => setPhase('done'));
         schedule(1500, () => setPhase('idle'));
       } else {
@@ -116,108 +117,11 @@ export function KineticActionButton({
     }
   };
 
-  const shownText =
-    phase === 'done'
-      ? feedbackLabel ??
-        (kind === 'save' ? 'Saved!' : kind === 'copy' ? 'Copied!' : label)
-      : label;
-  const chars = Array.from(shownText);
-  const compactChars = compactLabel ? Array.from(compactLabel) : null;
-
-  const renderChars = (list: string[], keyPrefix: string) =>
-    list.map((char, index) => {
-      const display = char === ' ' ? '\u00A0' : char;
-      if (prefersReduced) {
-        return <span key={`${keyPrefix}-${index}`}>{display}</span>;
-      }
-      if (kind === 'delete') {
-        const pullX = -(index * 5.2 + 12);
-        const arcY = index % 2 === 0 ? -11 : -7;
-        return (
-          <motion.span
-            key={`${keyPrefix}-${burstSeq}-${index}`}
-            className="inline-block will-change-transform"
-            animate={
-              phase === 'burst'
-                ? {
-                    x: [0, pullX * 0.35, pullX],
-                    y: [0, arcY, 5],
-                    rotate: [0, (index % 2 === 0 ? -1 : 1) * (36 + index * 14)],
-                    scale: [1, 0.85, 0.08],
-                    opacity: [1, 0.95, 0],
-                  }
-                : hovered
-                  ? { x: -1.5, y: index % 2 === 0 ? -1 : 1, rotate: index % 2 === 0 ? -4 : 4 }
-                  : { x: 0, y: 0, rotate: 0, scale: 1, opacity: 1 }
-            }
-            transition={{
-              duration: phase === 'burst' ? 0.38 : 0.22,
-              delay: phase === 'burst' ? index * 0.016 : index * 0.008,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-          >
-            {display}
-          </motion.span>
-        );
-      }
-      if (kind === 'exit') {
-        return (
-          <motion.span
-            key={`${keyPrefix}-${burstSeq}-${index}`}
-            className="inline-block will-change-transform"
-            animate={
-              phase === 'burst'
-                ? { x: [0, -6, -24 - index * 2], skewX: [0, -10, -18], opacity: [1, 0.9, 0] }
-                : hovered
-                  ? { x: -2.5 }
-                  : { x: 0, skewX: 0, opacity: 1 }
-            }
-            transition={{ duration: phase === 'burst' ? 0.3 : 0.22, delay: index * 0.014 }}
-          >
-            {display}
-          </motion.span>
-        );
-      }
-      if (kind === 'save') {
-        const flyX = -(index * 5.2 + 12);
-        return (
-          <motion.span
-            key={`${keyPrefix}-${burstSeq}-${index}`}
-            className="inline-block will-change-transform"
-            animate={
-              phase === 'burst'
-                ? { x: [0, flyX * 0.4, flyX], y: [0, -14 - (index % 3) * 2, 4], scale: [1, 0.9, 0.1], opacity: [1, 1, 0] }
-                : phase === 'done'
-                  ? { y: [6, 0], opacity: [0, 1], scale: [0.85, 1] }
-                  : hovered
-                    ? { y: -1.5 }
-                    : { x: 0, y: 0, scale: 1, opacity: 1 }
-            }
-            transition={{ duration: phase === 'burst' ? 0.34 : 0.24, delay: index * 0.015 }}
-          >
-            {display}
-          </motion.span>
-        );
-      }
-      return (
-        <motion.span
-          key={`${keyPrefix}-${burstSeq}-${index}`}
-          className="inline-block will-change-transform"
-          animate={
-            phase === 'burst'
-              ? { y: [0, -4, 0], rotateX: [0, 75, 0], scale: [1, 0.92, 1] }
-              : phase === 'done'
-                ? { y: [4, 0], opacity: [0, 1] }
-                : hovered
-                  ? { y: -1 }
-                  : { y: 0, rotateX: 0, scale: 1, opacity: 1 }
-          }
-          transition={{ duration: 0.26, delay: index * 0.014 }}
-        >
-          {display}
-        </motion.span>
-      );
-    });
+  const activeLabel =
+    feedbackLabel ??
+    (kind === 'save' ? 'Saved!' : kind === 'copy' ? 'Copied!' : 'Removed');
+  const feedbackActive =
+    phase === 'done' || (kind === 'delete' && phase === 'burst');
 
   return (
     <motion.button
@@ -241,8 +145,8 @@ export function KineticActionButton({
       data-tour={dataTour}
       data-tour-target={dataTourTarget}
     >
-      <span className="sr-only">{label}</span>
-      <span aria-hidden="true" className="relative inline-flex items-center gap-2">
+      <span className="sr-only">{feedbackActive ? activeLabel : label}</span>
+      <span aria-hidden="true" className="relative inline-flex min-w-0 items-center gap-2">
         <KineticIcon
           kind={kind}
           hovered={hovered}
@@ -250,27 +154,22 @@ export function KineticActionButton({
           reduced={prefersReduced}
           burstSeq={burstSeq}
         />
-        <span className={compactChars ? 'hidden sm:inline-flex items-center' : 'inline-flex items-center'}>
-          {renderChars(chars, 'full')}
+        <span className={compactLabel ? 'hidden min-w-0 sm:inline-flex' : 'inline-flex min-w-0'}>
+          <AnimatedButtonLabel
+            idleText={label}
+            activeText={activeLabel}
+            isActive={feedbackActive}
+          />
         </span>
-        {compactChars ? (
-          <span className="inline-flex items-center sm:hidden">
-            {renderChars(compactChars, 'compact')}
+        {compactLabel ? (
+          <span className="inline-flex min-w-0 sm:hidden">
+            <AnimatedButtonLabel
+              idleText={compactLabel}
+              activeText={activeLabel}
+              isActive={feedbackActive}
+            />
           </span>
         ) : null}
-        <AnimatePresence>
-          {kind === 'copy' && phase === 'burst' && !prefersReduced ? (
-            <motion.span
-              initial={{ opacity: 0.85, x: 0, y: 0, scale: 1 }}
-              animate={{ opacity: 0, x: 10, y: -16, scale: 1.06 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.42 }}
-              className="pointer-events-none absolute left-6 top-0 whitespace-nowrap font-semibold"
-            >
-              {label}
-            </motion.span>
-          ) : null}
-        </AnimatePresence>
       </span>
     </motion.button>
   );
@@ -291,12 +190,12 @@ function KineticIcon({
 }) {
   if (kind === 'delete') {
     return (
-      <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center">
+      <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden">
         <svg viewBox="0 0 24 24" className="h-4 w-4 overflow-visible" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <motion.g
             style={{ originX: '4px', originY: '6px' }}
-            animate={reduced ? undefined : phase === 'burst' ? { rotate: [-38, -42, 6, 0], y: [-1, -2, 0, 0] } : hovered ? { rotate: -30, y: -1 } : { rotate: 0, y: 0 }}
-            transition={{ duration: 0.44 }}
+            animate={reduced ? undefined : phase === 'burst' ? { rotate: [-16, -20, 4, 0], y: [-1, -1.5, 0, 0] } : hovered ? { rotate: -12, y: -0.5 } : { rotate: 0, y: 0 }}
+            transition={{ duration: 0.36 }}
           >
             <path d="M3 6h18" />
             <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
@@ -312,7 +211,7 @@ function KineticIcon({
   }
   if (kind === 'save') {
     return (
-      <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center">
+      <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden">
         <AnimatePresence>
           {phase === 'burst' && !reduced
             ? [0, 60, 120, 180, 240, 300].map((degree) => (
@@ -363,7 +262,7 @@ function KineticIcon({
   }
   if (kind === 'exit') {
     return (
-      <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center">
+      <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden">
         <svg viewBox="0 0 24 24" className="h-4 w-4 overflow-visible" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
           <motion.path d="M15 3h4v18h-4" style={{ originX: '19px', originY: '12px' }} animate={reduced ? undefined : phase === 'burst' ? { scaleX: 0.25, opacity: 0.5 } : hovered ? { scaleX: 0.65 } : { scaleX: 1, opacity: 1 }} />
@@ -376,7 +275,7 @@ function KineticIcon({
     );
   }
   return (
-    <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center">
+    <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden">
       <svg viewBox="0 0 24 24" className="h-4 w-4 overflow-visible" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <motion.path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" animate={reduced ? undefined : phase === 'burst' ? { x: [-2, 3, 0], y: [-2, -4, 0] } : hovered ? { x: -1.5, y: -1.5 } : { x: 0, y: 0 }} />
         <motion.rect width="14" height="14" x="8" y="8" rx="2" ry="2" animate={reduced ? undefined : phase === 'burst' ? { scale: [1, 0.88, 1.06, 1], x: [0, 2, 0] } : hovered ? { x: 1.5, y: 1.5 } : { scale: 1, x: 0, y: 0 }} />

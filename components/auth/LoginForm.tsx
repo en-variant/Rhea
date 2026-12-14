@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { AnimatedButtonLabel } from '@/components/AnimatedButtonLabel';
 import {
   AuthErrorSummary,
   AuthField,
@@ -15,10 +17,12 @@ import { Button } from '@/components/ui/AuthPrimitives';
 import type { AuthUser, UserRole } from '@/lib/auth';
 import { LoginSchema } from '@/lib/auth/schemas';
 import { continueAsGuest } from '@/lib/auth-client';
+import { SemanticActionButton } from '@/components/anim/SemanticActionButton';
 
 export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
   const router = useRouter();
   const { user, accountsAvailable, setUser } = useAuth();
+  const reducedMotion = useReducedMotion() ?? false;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,9 +33,20 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [guestPending, setGuestPending] = useState<string | null>(null);
   const [accountsDisabled, setAccountsDisabled] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
+  const backTimerRef = useRef<number | null>(null);
 
   const unavailable = !accountsAvailable || accountsDisabled;
+
+  useEffect(
+    () => () => {
+      if (backTimerRef.current !== null) {
+        window.clearTimeout(backTimerRef.current);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (user && !user.guest) {
@@ -191,7 +206,49 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
 
   return (
     <AuthLayout headline="Welcome back to your project notebook.">
-      <div>
+      <motion.div
+        initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+        animate={{ opacity: leaving ? 0 : 1, y: leaving ? 6 : 0 }}
+        transition={{ duration: reducedMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <Link
+          href="/studio"
+          aria-busy={leaving}
+          onClick={(event) => {
+            if (
+              event.button !== 0 ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey
+            ) {
+              return;
+            }
+            event.preventDefault();
+            if (leaving) return;
+            if (reducedMotion) {
+              router.push('/studio');
+              return;
+            }
+            setLeaving(true);
+            backTimerRef.current = window.setTimeout(
+              () => router.push('/studio'),
+              280,
+            );
+          }}
+          className="group mb-5 inline-flex items-center gap-2 rounded-lg py-1 text-sm font-medium text-[#1A3C2B] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest"
+        >
+          <motion.span
+            aria-hidden="true"
+            initial={reducedMotion ? false : { x: -6, opacity: 0.4 }}
+            animate={{ x: 0, opacity: 1 }}
+            transition={{ duration: reducedMotion ? 0 : 0.38, ease: [0.16, 1, 0.3, 1] }}
+          className="inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden"
+          >
+          <ArrowLeft className="h-4 w-4 shrink-0" />
+          </motion.span>
+        <span className="min-w-0 overflow-hidden whitespace-nowrap">Back to Puzzle board</span>
+        </Link>
         <h1 className="font-display text-3xl font-semibold tracking-tight text-forestDeep">
           Sign in
         </h1>
@@ -250,8 +307,14 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
             aria-busy={submitting}
             className="w-full"
           >
-            <span>{submitting ? 'Signing in…' : 'Sign in'}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <AnimatedButtonLabel
+              idleText="Sign in"
+              activeText="Signing in…"
+              isActive={submitting}
+            />
+            <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden" aria-hidden="true">
+              <ArrowRight className="h-4 w-4 shrink-0" />
+            </span>
           </Button>
         </form>
 
@@ -263,36 +326,37 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
             >
               Create an account
             </Link>
-            <Button
+            <SemanticActionButton
               id="login-guest-btn"
+              kind="go"
               variant="secondary"
               disabled={guestPending !== null}
               onClick={() => void handleGuest('client', 'guest')}
-            >
-              {guestPending === 'guest' ? 'Opening guest…' : 'Continue as guest'}
-            </Button>
+              label={guestPending === 'guest' ? 'Opening guest…' : 'Continue as guest'}
+              className="min-h-11! px-4! text-sm!"
+            />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Button
+            <SemanticActionButton
+              kind="try"
               variant="secondary"
               disabled={guestPending !== null}
               onClick={() => void handleGuest('client', 'client')}
-              className="w-full"
-            >
-              {guestPending === 'client' ? 'Opening…' : 'Try demo as Client'}
-            </Button>
-            <Button
+              label={guestPending === 'client' ? 'Opening…' : 'Try demo as Client'}
+              className="w-full min-h-11! px-4! text-sm!"
+            />
+            <SemanticActionButton
+              kind="try"
               variant="secondary"
               disabled={guestPending !== null}
               onClick={() => void handleGuest('freelancer', 'freelancer')}
-              className="w-full"
-            >
-              {guestPending === 'freelancer' ? 'Opening…' : 'Try demo as Freelancer'}
-            </Button>
+              label={guestPending === 'freelancer' ? 'Opening…' : 'Try demo as Freelancer'}
+              className="w-full min-h-11! px-4! text-sm!"
+            />
           </div>
         </div>
-      </div>
+      </motion.div>
     </AuthLayout>
   );
 }

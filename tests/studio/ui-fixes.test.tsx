@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProgressPath } from '@/components/steps/ProgressPath';
 import { AddSectionButton } from '@/components/studio/AddSectionButton';
@@ -13,6 +13,13 @@ import { tokensToCssVars } from '@/lib/studio/cssVars';
 import { createDefaultBlock } from '@/lib/studio/blocks';
 import { seedFromAnswers } from '@/lib/studio/seed';
 import { useDesignStore } from '@/lib/studio/store';
+
+const motionPreference = vi.hoisted(() => ({ reduced: false }));
+
+vi.mock('motion/react', async (importOriginal) => ({
+  ...await importOriginal<typeof import('motion/react')>(),
+  useReducedMotion: () => motionPreference.reduced,
+}));
 
 vi.mock('next/font/google', () => {
   const font = () => ({ variable: 'font-stub', className: 'font-stub' });
@@ -31,6 +38,8 @@ vi.mock('next/font/google', () => {
 describe('UI fixes verification', () => {
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
+    motionPreference.reduced = false;
     useDesignStore.getState().clearAll();
   });
 
@@ -45,7 +54,7 @@ describe('UI fixes verification', () => {
     expect(onAddSection).toHaveBeenCalledOnce();
   });
 
-  it('closes TopBar dropdowns and ExportMenu when clicking outside on the page', () => {
+  it('animates Help before opening TopBar dropdowns and closes them on outside click', async () => {
     render(
       <div>
         <div data-testid="outside">Outside area</div>
@@ -71,7 +80,16 @@ describe('UI fixes verification', () => {
 
     const helpBtn = screen.getByRole('button', { name: 'Help tour' });
     fireEvent.click(helpBtn);
-    expect(screen.getByRole('menu', { name: 'Help and tutorial level' })).toBeTruthy();
+    expect(helpBtn.getAttribute('aria-busy')).toBe('true');
+    expect(helpBtn.querySelector('.animate-question-wiggle')).not.toBeNull();
+    expect(
+      screen.queryByRole('menu', { name: 'Help and tutorial level' }),
+    ).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('menu', { name: 'Help and tutorial level' }),
+      ).toBeTruthy(),
+    );
 
     fireEvent.pointerDown(screen.getByTestId('outside'));
     expect(screen.queryByRole('menu', { name: 'Help and tutorial level' })).toBeNull();
@@ -171,7 +189,8 @@ describe('UI fixes verification', () => {
     expect(container.querySelector('.sc-hero-split')).not.toBeNull();
   });
 
-  it('repairs reported contrast problems and confirms the result in the Studio check panel', async () => {
+  it('animates the contrast repair before resolving the Check & Save card', () => {
+    vi.useFakeTimers();
     const doc = seedFromAnswers(null, []);
     const colors = {
       ...doc.tokens.colors,
@@ -206,12 +225,108 @@ describe('UI fixes verification', () => {
         answers={[]}
         onOpenQuestion={() => {}}
         onSaveDesign={() => {}}
+        onFindFreelancer={() => {}}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Fix for me' }));
+    const fixButton = screen.getByRole('button', { name: 'Fix for me' });
+    fireEvent.click(fixButton);
 
-    expect(await screen.findByText('Contrast issues fixed.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Fixing…' }).getAttribute('aria-busy')).toBe('true');
+    expect(fixButton.querySelector('.animate-gear-spin')).not.toBeNull();
+    expect(fixButton.querySelector('.animate-gear-spin-reverse')).not.toBeNull();
+    expect(fixButton.querySelector('.animate-wrench-turn')).not.toBeNull();
+    expect(checkContrast(useDesignStore.getState().doc!)).not.toEqual([]);
+
+    act(() => vi.advanceTimersByTime(519));
+    expect(checkContrast(useDesignStore.getState().doc!)).not.toEqual([]);
+
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.queryByText('Contrast issues fixed.')).not.toBeNull();
     expect(checkContrast(useDesignStore.getState().doc!)).toEqual([]);
+  });
+
+  it('animates adding a socket feature before updating its card', () => {
+    vi.useFakeTimers();
+    const doc = seedFromAnswers(null, []);
+    useDesignStore.setState({ doc, history: [], future: [] });
+    render(
+      <StepCheckSave
+        device="desktop"
+        answers={[]}
+        onOpenQuestion={() => {}}
+        onSaveDesign={() => {}}
+        onFindFreelancer={() => {}}
+      />,
+    );
+    const initialSocketCount = useDesignStore.getState().doc!.sockets.length;
+    const addButton = screen.getAllByRole('button', { name: 'Add one' })[0];
+
+    fireEvent.click(addButton);
+
+    expect(screen.getByRole('button', { name: 'Adding…' }).getAttribute('aria-busy')).toBe('true');
+    expect(screen.queryByText('+1')).not.toBeNull();
+    expect(addButton.querySelector('.animate-plus-rotate')).not.toBeNull();
+    expect(useDesignStore.getState().doc!.sockets).toHaveLength(initialSocketCount);
+
+    act(() => vi.advanceTimersByTime(479));
+    expect(useDesignStore.getState().doc!.sockets).toHaveLength(initialSocketCount);
+    act(() => vi.advanceTimersByTime(1));
+
+    expect(useDesignStore.getState().doc!.sockets).toHaveLength(initialSocketCount - 1);
+  });
+
+  it('slides and fades socket cards before skipping them', () => {
+    vi.useFakeTimers();
+    const doc = seedFromAnswers(null, []);
+    useDesignStore.setState({ doc, history: [], future: [] });
+    const { container } = render(
+      <StepCheckSave
+        device="desktop"
+        answers={[]}
+        onOpenQuestion={() => {}}
+        onSaveDesign={() => {}}
+        onFindFreelancer={() => {}}
+      />,
+    );
+    const initialSocketCount = useDesignStore.getState().doc!.sockets.length;
+    const skipButton = screen.getAllByRole('button', { name: 'Skip' })[0];
+    const card = skipButton.closest('li');
+
+    fireEvent.click(skipButton);
+
+    expect(screen.getByRole('button', { name: 'Skipping…' }).getAttribute('aria-busy')).toBe('true');
+    expect(card?.classList.contains('animate-card-skip-out')).toBe(true);
+    expect(card?.querySelector('.animate-skip-forward')).not.toBeNull();
+    expect(useDesignStore.getState().doc!.sockets).toHaveLength(initialSocketCount);
+
+    act(() => vi.advanceTimersByTime(319));
+    expect(useDesignStore.getState().doc!.sockets).toHaveLength(initialSocketCount);
+    act(() => vi.advanceTimersByTime(1));
+
+    expect(useDesignStore.getState().doc!.sockets).toHaveLength(initialSocketCount - 1);
+    expect(container.querySelector('.animate-card-skip-out')).toBeNull();
+  });
+
+  it('resolves Check & Save actions immediately when reduced motion is preferred', () => {
+    motionPreference.reduced = true;
+    const doc = seedFromAnswers(null, []);
+    useDesignStore.setState({ doc, history: [], future: [] });
+    render(
+      <StepCheckSave
+        device="desktop"
+        answers={[]}
+        onOpenQuestion={() => {}}
+        onSaveDesign={() => {}}
+        onFindFreelancer={() => {}}
+      />,
+    );
+    const initialSocketCount = useDesignStore.getState().doc!.sockets.length;
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add one' })[0]);
+
+    expect(useDesignStore.getState().doc!.sockets).toHaveLength(initialSocketCount - 1);
+    expect(screen.getAllByText('Adding…').every((label) => label.getAttribute('aria-hidden') === 'true')).toBe(true);
+    expect(screen.queryByText('+1')).toBeNull();
   });
 
   it('SpotlightTour never applies scale transform to studio-overview and cleans up target styles', () => {

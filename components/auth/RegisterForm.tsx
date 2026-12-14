@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatedButtonLabel } from '@/components/AnimatedButtonLabel';
 import {
   AlertCircle,
   ArrowLeft,
@@ -687,8 +688,10 @@ export function RegisterForm({
                   }}
                   className="sm:w-1/3"
                 >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  <span>Back</span>
+                  <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden" aria-hidden="true">
+                    <ArrowLeft className="h-4 w-4 shrink-0" />
+                  </span>
+                  <span className="min-w-0 overflow-hidden whitespace-nowrap">Back</span>
                 </Button>
                 <Button
                   type="submit"
@@ -696,8 +699,14 @@ export function RegisterForm({
                   aria-busy={submitting}
                   className="sm:w-2/3"
                 >
-                  <span>{submitting ? 'Creating account…' : 'Create account'}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <AnimatedButtonLabel
+                    idleText="Create account"
+                    activeText="Creating account…"
+                    isActive={submitting}
+                  />
+                  <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden" aria-hidden="true">
+                    <ArrowRight className="h-4 w-4 shrink-0" />
+                  </span>
                 </Button>
               </div>
             </motion.form>

@@ -8,11 +8,14 @@ interface ProgressPathProps {
   currentStep: WorkflowStep;
   hasAnalysis: boolean;
   onSelectStep: (step: WorkflowStep) => void;
+  activeStep?: WorkflowStep | null;
+  alwaysNavigable?: boolean;
+  isPuzzleBoardOpen?: boolean;
 }
 
 const STEPS: { step: WorkflowStep; label: string; Icon: typeof PenLine }[] = [
   { step: 1, label: 'Paste', Icon: PenLine },
-  { step: 2, label: 'Review', Icon: ListChecks },
+  { step: 2, label: 'Preview', Icon: ListChecks },
   { step: 3, label: 'Decide', Icon: HelpCircle },
   { step: 4, label: 'Brief', Icon: FileCheck2 },
 ];
@@ -21,24 +24,32 @@ export function ProgressPath({
   currentStep,
   hasAnalysis,
   onSelectStep,
+  activeStep = currentStep,
+  alwaysNavigable = false,
+  isPuzzleBoardOpen = false,
 }: ProgressPathProps) {
   return (
     <nav aria-label="Workflow steps" className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
       {STEPS.map(({ step, label, Icon }, idx) => {
-        const isCurrent = step === currentStep;
-        const canNavigate = step === 1 || hasAnalysis;
+        const isCurrent = step === activeStep;
+        const canNavigate = alwaysNavigable || step === 1 || hasAnalysis;
 
         return (
           <div key={step} className="flex items-center gap-1 sm:gap-2">
             {step === 4 ? (
               <>
-                {hasAnalysis ? (
+                {hasAnalysis || isPuzzleBoardOpen ? (
                   <Link
-                    href="/studio/gate"
-                    className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-forest/45 bg-white px-2.5 sm:px-3.5 py-1 text-[11px] sm:text-xs font-semibold text-forestDeep shadow-xs hover:border-forest hover:bg-forest hover:text-cream transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                    href={isPuzzleBoardOpen ? '/studio' : '/studio/gate'}
+                    aria-current={isPuzzleBoardOpen ? 'page' : undefined}
+                    className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-full border px-2.5 sm:px-3.5 py-1 text-[11px] sm:text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
+                      isPuzzleBoardOpen
+                        ? 'border-forest bg-forest text-cream shadow-xs'
+                        : 'border-forest/45 bg-white text-forestDeep shadow-xs hover:border-forest hover:bg-forest hover:text-cream'
+                    }`}
                   >
                     <Puzzle className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-[#B8432F]" aria-hidden="true" />
-                    <span>Puzzle Board</span>
+                    <span>Puzzle board</span>
                   </Link>
                 ) : (
                   <span
@@ -46,7 +57,7 @@ export function ProgressPath({
                     className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-creamSoft/60 px-2 sm:px-3 py-1 text-[11px] sm:text-xs font-medium text-forestDeep/55 cursor-not-allowed"
                   >
                     <Puzzle className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Puzzle Board</span>
+                    <span>Puzzle board</span>
                   </span>
                 )}
                 <span

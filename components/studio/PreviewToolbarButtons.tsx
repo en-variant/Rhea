@@ -42,6 +42,7 @@ export function PreviewToolbarButtons({
             : 'border-forest/20 bg-cream text-forestDeep hover:border-[#1A4733] hover:bg-[#FAF8F2]'
         }`}
       >
+        <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden">
         <svg viewBox="0 0 18 18" className="h-3.5 w-3.5 overflow-visible" fill="none" aria-hidden="true">
           <motion.g
             animate={
@@ -102,6 +103,7 @@ export function PreviewToolbarButtons({
             />
           </motion.g>
         </svg>
+        </span>
         <span>{isFullScreen ? 'Exit full screen' : 'Full screen'}</span>
       </motion.button>
 
@@ -118,7 +120,7 @@ export function PreviewToolbarButtons({
             : 'border-[#E6A492] bg-[#FAF6EC] text-[#0B3B2E] hover:border-[#1A4733] hover:bg-white'
         }`}
       >
-        <span className="inline-flex h-4 w-4 items-center justify-center" aria-hidden="true">
+        <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden" aria-hidden="true">
           <AnimatePresence mode="wait" initial={false}>
             {isTryMode ? (
               <motion.svg
@@ -184,17 +186,20 @@ export function PreviewToolbarButtons({
             )}
           </AnimatePresence>
         </span>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={isTryMode ? 'editing-label' : 'try-label'}
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 3 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-          >
-            {isTryMode ? 'Back to editing' : 'Try it'}
-          </motion.span>
-        </AnimatePresence>
+        <span className="min-w-0 overflow-hidden whitespace-nowrap">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={isTryMode ? 'editing-label' : 'try-label'}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 3 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
+              className="block"
+            >
+              {isTryMode ? 'Back to editing' : 'Try it'}
+            </motion.span>
+          </AnimatePresence>
+        </span>
       </motion.button>
 
       <AnimatePresence initial={false}>
@@ -209,8 +214,8 @@ export function PreviewToolbarButtons({
             onClick={onGoToWebsite}
             className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0B3B2E] px-3.5 py-1.5 text-xs font-semibold text-[#F6F3EA] hover:bg-[#145240]"
           >
-            <span>Go to website</span>
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="min-w-0 overflow-hidden whitespace-nowrap">Go to website</span>
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </motion.button>
         )}
       </AnimatePresence>

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Globe, Palette, Sparkles } from 'lucide-react';
+import { ArrowRight, Globe, Palette } from 'lucide-react';
 import { BackgroundMedia } from '@/components/background/BackgroundMedia';
 import { SplitText } from '@/components/anim/SplitText';
 import { HandUnderline } from '@/components/HandUnderline';
@@ -12,6 +12,7 @@ import { EMPTY_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
 import RM from '@/lib/rhea-motion';
 import type { ProjectType } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
+import { SemanticIcon } from '@/components/anim/SemanticActionButton';
 
 const PROJECT_TYPE_ITEMS = [
   { value: 'website', label: 'Website', icon: <Globe className="h-3.5 w-3.5" aria-hidden="true" /> },
@@ -256,13 +257,15 @@ export function StepPaste() {
               className="mt-4 flex flex-wrap items-center gap-2"
             >
               <span className="mr-1 inline-flex items-center gap-1 text-xs font-medium text-forestDeep/70">
-                <Sparkles className="h-3.5 w-3.5 text-coral" aria-hidden="true" />
+                <SemanticIcon kind="try" hovered={false} active pulseSeq={0} reduced={Boolean(prefersReduced)} />
                 <span>Try a sample:</span>
               </span>
               {SAMPLES[projectType].map((sample) => (
-                <button
+                <motion.button
                   key={sample.id}
                   type="button"
+                  whileHover={prefersReduced ? undefined : { y: -2, scale: 1.03 }}
+                  whileTap={prefersReduced ? undefined : { scale: 0.95 }}
                   onClick={() => {
                     if (requestRef.current) {
                       void RM.typeInto(requestRef.current, sample.text, { cps: 110 });
@@ -271,7 +274,7 @@ export function StepPaste() {
                   className="cursor-pointer rounded-full border border-forest/20 bg-cream px-3 py-1 text-xs font-medium text-forestDeep transition-colors hover:border-forest hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-forest"
                 >
                   {sample.label}
-                </button>
+                </motion.button>
               ))}
             </motion.div>
           </AnimatePresence>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Check, Search, X } from 'lucide-react';
 import type { MouseEvent } from 'react';
+import { AnimatedButtonLabel } from '@/components/AnimatedButtonLabel';
 import { Button } from '@/components/ui/AuthPrimitives';
 import { BLOCK_CATALOG_MAP } from '@/lib/studio/blocks';
 import { FRIENDLY_BLOCKS, PICKER_GROUPS } from '@/lib/studio/copy';
@@ -128,50 +129,53 @@ function SectionPickerCard({
             className="absolute inset-0 bg-[#1A4733]"
           />
         )}
-        {justAdded ? (
-          <span className="relative z-10 inline-flex items-center gap-2">
-            <motion.span
-              initial={prefersReducedMotion ? false : { scale: 0.5, rotate: -20 }}
-              animate={{ scale: 1, rotate: 0 }}
-              transition={prefersReducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 450, damping: 20 }}
-            >
-              <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
-            </motion.span>
-            Added to page
+        <span className="relative z-10 inline-flex min-w-0 items-center justify-center gap-2">
+          <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden" aria-hidden="true">
+            {justAdded ? (
+              <motion.span
+                initial={prefersReducedMotion ? false : { scale: 0.5, rotate: -20 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={prefersReducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 450, damping: 20 }}
+              >
+                <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+              </motion.span>
+            ) : !isDisabled ? (
+              <svg viewBox="0 0 20 20" className="h-4 w-4 overflow-visible" fill="none">
+                <motion.rect
+                  x="3"
+                  y="3"
+                  width="14"
+                  height="4.5"
+                  rx="1.5"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  animate={isActive ? { y: -1.5 } : { y: 0 }}
+                  transition={iconTransition}
+                />
+                <motion.rect
+                  x="3"
+                  y="10"
+                  width="14"
+                  height="7"
+                  rx="1.5"
+                  fill="#F5F1E4"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  animate={isActive ? { y: 1.5 } : { y: 0 }}
+                  transition={iconTransition}
+                />
+                <path d="M10 11.7V15.3M8.2 13.5H11.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
+            ) : null}
           </span>
-        ) : isDisabled ? (
-          <span>{reason ?? 'Unavailable'}</span>
-        ) : (
-          <span className="relative z-10 inline-flex items-center gap-2">
-            <svg viewBox="0 0 20 20" className="h-4 w-4 overflow-visible" fill="none" aria-hidden="true">
-              <motion.rect
-                x="3"
-                y="3"
-                width="14"
-                height="4.5"
-                rx="1.5"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                animate={isActive ? { y: -1.5 } : { y: 0 }}
-                transition={iconTransition}
-              />
-              <motion.rect
-                x="3"
-                y="10"
-                width="14"
-                height="7"
-                rx="1.5"
-                fill="#F5F1E4"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                animate={isActive ? { y: 1.5 } : { y: 0 }}
-                transition={iconTransition}
-              />
-              <path d="M10 11.7V15.3M8.2 13.5H11.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
-            Add
+          <span className="min-w-0 overflow-hidden whitespace-nowrap">
+            <AnimatedButtonLabel
+              idleText={isDisabled && !justAdded ? reason ?? 'Unavailable' : 'Add'}
+              activeText="Added to page"
+              isActive={justAdded}
+            />
           </span>
-        )}
+        </span>
       </motion.button>
     </motion.div>
   );
