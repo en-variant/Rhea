@@ -39,7 +39,7 @@ const VARIANT_STYLES: Record<Variant, string> = {
   secondary: 'border border-forest/25 bg-cream text-forestDeep hover:border-forest hover:bg-creamSoft/70',
   ghost: 'border border-transparent bg-transparent text-forestDeep hover:bg-forest/5',
   link: 'border border-transparent bg-transparent text-forest hover:text-forestDeep underline underline-offset-4',
-  coral: 'border border-[#E6A492] bg-[#FAF6EC] text-[#0B3B2E] hover:border-[#C54B2F] hover:bg-[#FCEEE9]',
+  coral: 'border border-coral/50 bg-coral/10 text-forestDeep hover:border-coralInk hover:bg-coral/5',
   cream: 'border border-cream/30 bg-cream/10 text-cream hover:bg-cream/20',
 };
 
@@ -142,7 +142,7 @@ export function SemanticIcon({
     return (
       <motion.svg viewBox="0 0 18 18" className="h-3.5 w-3.5 shrink-0 overflow-visible" fill="none" aria-hidden="true" animate={reduced ? undefined : pulseSeq > 0 ? { rotate: [0, -18, 22, 0], scale: [1, 1.3, 1] } : engaged ? { rotate: [0, 12, -8, 0], scale: 1.12 } : { rotate: 0, scale: 1 }} transition={{ duration: 0.42 }}>
         <path d="M9 2.2L10.6 6.4L14.8 8L10.6 9.6L9 13.8L7.4 9.6L3.2 8L7.4 6.4L9 2.2Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" fill="currentColor" fillOpacity={engaged ? 0.25 : 0.08} />
-        <motion.circle cx="14.5" cy="3.5" r="1.1" fill="#D9A441" animate={reduced ? undefined : engaged ? { scale: [1, 1.5, 1], opacity: [0.6, 1, 0.7] } : { scale: 0.9, opacity: 0.55 }} />
+        <motion.circle cx="14.5" cy="3.5" r="1.1" fill="var(--color-gold)" animate={reduced ? undefined : engaged ? { scale: [1, 1.5, 1], opacity: [0.6, 1, 0.7] } : { scale: 0.9, opacity: 0.55 }} />
       </motion.svg>
     );
   }
@@ -165,7 +165,7 @@ export function SemanticIcon({
           <path d="M6 8.5L9 11.5L12 8.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
         </motion.g>
         <motion.path d="M3.5 13V14.2C3.5 14.9 4.1 15.5 4.8 15.5H13.2C13.9 15.5 14.5 14.9 14.5 14.2V13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" animate={reduced ? undefined : engaged ? { scaleX: 1.06 } : { scaleX: 1 }} />
-        {pulseSeq > 0 && !reduced ? <motion.path d="M7.2 14.3L8.5 15.6L11.1 12.9" stroke="#D9A441" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} /> : null}
+        {pulseSeq > 0 && !reduced ? <motion.path d="M7.2 14.3L8.5 15.6L11.1 12.9" stroke="var(--color-gold)" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} /> : null}
       </svg>
     );
   }
@@ -202,8 +202,8 @@ export function SemanticIcon({
     return (
       <motion.svg viewBox="0 0 18 18" className="h-3.5 w-3.5 shrink-0 overflow-visible" fill="none" aria-hidden="true" animate={reduced ? undefined : pulseSeq > 0 ? { rotate: [0, -16, 12, 0], scale: [1, 1.22, 1] } : engaged ? { rotate: -10, scale: 1.08 } : { rotate: 0, scale: 1 }} transition={{ duration: 0.32 }}>
         <path d="M3.5 14.5L11.5 6.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-        <path d="M12.5 2.5L13.3 4.7L15.5 5.5L13.3 6.3L12.5 8.5L11.7 6.3L9.5 5.5L11.7 4.7L12.5 2.5Z" fill="#D9A441" />
-        {pulseSeq > 0 && !reduced ? <motion.path d="M2.5 11.5L4.5 13.5L7 11" stroke="#1A4733" strokeWidth="1.4" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} /> : null}
+        <path d="M12.5 2.5L13.3 4.7L15.5 5.5L13.3 6.3L12.5 8.5L11.7 6.3L9.5 5.5L11.7 4.7L12.5 2.5Z" fill="var(--color-gold)" />
+        {pulseSeq > 0 && !reduced ? <motion.path d="M2.5 11.5L4.5 13.5L7 11" stroke="var(--color-forestDeep)" strokeWidth="1.4" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} /> : null}
       </motion.svg>
     );
   }
@@ -316,7 +316,7 @@ export function AnimatedCloseButton({
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       whileTap={reduced ? undefined : { scale: 0.92 }}
-      animate={{ borderColor: closing || hovered ? '#C54B2F' : '#E6A492', backgroundColor: closing ? '#C54B2F' : hovered ? '#FCEEE9' : '#FAF6EC', color: closing ? '#FFFFFF' : '#0B3B2E', scale: closing && !reduced ? 0.93 : 1 }}
+      animate={{ borderColor: closing || hovered ? 'coralInk' : 'coral/50', backgroundColor: closing ? 'coralInk' : hovered ? 'coral/10' : 'coral/5', color: closing ? '#FFFFFF' : 'forestDeep', scale: closing && !reduced ? 0.93 : 1 }}
       transition={{ duration: reduced ? 0 : 0.16 }}
       className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C54B2F] ${className}`}
     >
@@ -343,20 +343,20 @@ export function AnimatedSectionMoreToggle({
   const active = hovered || open;
 
   return (
-    <motion.button type="button" aria-expanded={open} onClick={onToggle} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} className="flex w-full min-h-10 items-center justify-between text-xs font-medium text-[#0B3B2E] cursor-pointer">
+    <motion.button type="button" aria-expanded={open} onClick={onToggle} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} className="flex w-full min-h-10 items-center justify-between text-xs font-medium text-forestDeep cursor-pointer">
       <span className="inline-flex items-center gap-2">
         <svg viewBox="0 0 20 18" className="h-4 w-4 overflow-visible" fill="none" aria-hidden="true">
           {[4.5, 9.5, 14.5].map((cy, index) => (
             <motion.g key={cy}>
               <line x1="2" y1={cy} x2="18" y2={cy} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-              <motion.circle cy={cy} r="1.7" fill="#F6F3EA" stroke="currentColor" strokeWidth="1.6" animate={{ cx: active ? [13, 6, 14][index] : [6.5, 12.5, 9][index] }} transition={{ type: reduced ? 'tween' : 'spring', stiffness: 380, damping: 22, delay: index * 0.03 }} />
+              <motion.circle cy={cy} r="1.7" fill="cream" stroke="currentColor" strokeWidth="1.6" animate={{ cx: active ? [13, 6, 14][index] : [6.5, 12.5, 9][index] }} transition={{ type: reduced ? 'tween' : 'spring', stiffness: 380, damping: 22, delay: index * 0.03 }} />
             </motion.g>
           ))}
         </svg>
         <span>{label}</span>
       </span>
       <AnimatePresence mode="wait" initial={false}>
-        <motion.span key={open ? 'minus' : 'plus'} aria-hidden="true" initial={reduced ? false : { rotate: -90, opacity: 0, scale: 0.7 }} animate={{ rotate: 0, opacity: 1, scale: 1 }} exit={reduced ? undefined : { rotate: 90, opacity: 0, scale: 0.7 }} transition={{ duration: reduced ? 0 : 0.16 }} className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-forest/20 bg-white font-bold text-[#1A4733]">
+        <motion.span key={open ? 'minus' : 'plus'} aria-hidden="true" initial={reduced ? false : { rotate: -90, opacity: 0, scale: 0.7 }} animate={{ rotate: 0, opacity: 1, scale: 1 }} exit={reduced ? undefined : { rotate: 90, opacity: 0, scale: 0.7 }} transition={{ duration: reduced ? 0 : 0.16 }} className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-forest/20 bg-cream font-bold text-forestDeep">
           {open ? '−' : '+'}
         </motion.span>
       </AnimatePresence>
@@ -376,10 +376,10 @@ export function AnimatedTryHint({
   const reduced = useReducedMotion() ?? false;
   if (!visible) return null;
   return (
-    <motion.p initial={reduced ? false : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className={`mb-2 inline-flex items-center gap-2 rounded-full border border-[#1F4D3A]/20 bg-[#FAF6EC] px-2.5 py-1 text-xs font-medium text-[#14352A] ${className}`}>
+    <motion.p initial={reduced ? false : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className={`mb-2 inline-flex items-center gap-2 rounded-full border border-forest/20 bg-coral/5 px-2.5 py-1 text-xs font-medium text-forestDeep ${className}`}>
       <span className="relative inline-flex h-3 w-3 items-center justify-center" aria-hidden="true">
-        {!reduced ? <motion.span animate={{ scale: [0.8, 1.85], opacity: [0.65, 0] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'easeOut' }} className="absolute inset-0 rounded-full bg-[#1F4D3A]/40" /> : null}
-        <motion.span animate={reduced ? undefined : { scale: [1, 0.78, 1] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }} className="h-2 w-2 rounded-full bg-[#1F4D3A]" />
+        {!reduced ? <motion.span animate={{ scale: [0.8, 1.85], opacity: [0.65, 0] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'easeOut' }} className="absolute inset-0 rounded-full bg-forest/40" /> : null}
+        <motion.span animate={reduced ? undefined : { scale: [1, 0.78, 1] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }} className="h-2 w-2 rounded-full bg-forest" />
       </span>
       {label}
     </motion.p>

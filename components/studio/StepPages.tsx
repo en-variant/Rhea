@@ -395,7 +395,7 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
         ) : null}
       </AnimatePresence>
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-visible lg:flex-row lg:overflow-hidden">
         {fullscreen && sectionsDrawerOpen ? (
           <aside
             aria-label="Sections drawer"
@@ -464,7 +464,13 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
         ) : null}
 
         {/* Full-width canvas */}
-        <div className="stable-scroll-canvas min-h-0 flex-1 overflow-y-auto px-4 py-6">
+        <div
+          className={`stable-scroll-canvas min-h-0 flex-1 px-4 py-6 ${
+            fullscreen
+              ? 'overflow-y-auto'
+              : 'overflow-y-visible lg:overflow-y-auto'
+          }`}
+        >
         <DeviceFrame device={device}>
           <CanvasRoot pageName={activePage.name} editMode={!trying}>
             {activePage.blocks.length === 0 ? (

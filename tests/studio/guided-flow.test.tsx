@@ -62,28 +62,54 @@ describe('Guided Studio acceptance flow and wording rules', () => {
     });
   });
 
-  it('keeps the Studio shell viewport-bound and scrolls inside the Look panes', () => {
+  it('locks desktop Studio scrolling while leaving mobile content page-scrollable', () => {
     const { container } = render(<StudioClient />);
 
     const shell = container.querySelector('[data-tour="studio-overview"]');
-    expect(shell?.classList.contains('h-dvh')).toBe(true);
-    expect(shell?.classList.contains('lg:h-screen')).toBe(true);
-    expect(shell?.classList.contains('overflow-hidden')).toBe(true);
+    expect(shell?.classList.contains('min-h-dvh')).toBe(true);
+    expect(shell?.classList.contains('lg:h-dvh')).toBe(true);
+    expect(shell?.classList.contains('lg:overflow-hidden')).toBe(true);
+    expect(shell?.classList.contains('overflow-hidden')).toBe(false);
     expect(container.querySelector('header')?.classList.contains('shrink-0')).toBe(true);
 
     const splitPane = container.querySelector('main');
     expect(splitPane?.classList.contains('flex-1')).toBe(true);
     expect(splitPane?.classList.contains('min-h-0')).toBe(true);
+    expect(splitPane?.classList.contains('lg:overflow-hidden')).toBe(true);
     expect(
       container
         .querySelector('[data-tour="look-cards"]')
         ?.parentElement?.classList.contains('overflow-y-auto'),
+    ).toBe(false);
+    expect(
+      container
+        .querySelector('[data-tour="look-cards"]')
+        ?.parentElement?.classList.contains('lg:overflow-y-auto'),
     ).toBe(true);
     expect(
       container
         .querySelector('[data-tour="preview"]')
-        ?.classList.contains('overflow-y-auto'),
+        ?.classList.contains('overflow-y-visible'),
     ).toBe(true);
+    expect(
+      container
+        .querySelector('[data-tour="preview"]')
+        ?.classList.contains('lg:overflow-y-auto'),
+    ).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: '2. Pages' }));
+    const pagesCanvas = container.querySelector('.stable-scroll-canvas');
+    expect(pagesCanvas?.classList.contains('overflow-y-visible')).toBe(true);
+    expect(pagesCanvas?.classList.contains('lg:overflow-y-auto')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: '3. Check & Save' }));
+    const reviewPanes = container.querySelectorAll('main > div.grid > div');
+    expect(reviewPanes).toHaveLength(2);
+    reviewPanes.forEach((pane) => {
+      expect(pane.classList.contains('overflow-y-visible')).toBe(true);
+      expect(pane.classList.contains('lg:overflow-y-auto')).toBe(true);
+    });
+
   });
 
   it('reveals advanced settings from the animated More options control', async () => {

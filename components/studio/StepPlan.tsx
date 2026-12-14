@@ -277,7 +277,7 @@ export function StepPlan({
   };
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
+    <div className="min-h-0 flex-1 overflow-y-visible px-4 py-6 lg:overflow-y-auto">
       <div className="mx-auto max-w-3xl space-y-6 rounded-2xl border border-forest/15 bg-creamSoft/60 p-6 shadow-sm">
         <div data-tour="plan-card" className="space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">

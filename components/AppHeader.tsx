@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, FileText, LogIn, LogOut, Menu, MessageSquare, RotateCcw, SlidersHorizontal, Sparkles, UserCircle2, UserPlus, Users } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ChevronRight, FileText, LogIn, LogOut, MessageSquare, RotateCcw, SlidersHorizontal, Sparkles, UserCircle2, UserPlus, Users } from 'lucide-react';
 import { Logo, LogoIcon } from '@/components/Logo';
 import { HeaderRow } from '@/components/HeaderRow';
 import { ProgressPath } from '@/components/steps/ProgressPath';
@@ -138,7 +139,6 @@ export function AppHeader({
             aiConsent={aiConsent}
             aiEnabled={aiEnabled}
             onSetAiEnabled={onSetAiEnabled}
-            unreadCount={unreadCount}
           /></div>
         }
       />
@@ -284,7 +284,7 @@ function HeaderActionsMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   const rowClass =
-    'flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[#14352A] transition-colors hover:bg-[#EFE6D0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4D3A]';
+    'flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-left text-sm font-medium text-forestDeep transition-colors hover:bg-creamSoft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest';
 
   function closeMenu() {
     setOpen(false);
@@ -332,10 +332,10 @@ function HeaderActionsMenu({
             setOpen(true);
           }
         }}
-        className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4D3A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F7F1E3] cursor-pointer ${
+        className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 focus-visible:ring-offset-cream cursor-pointer ${
           open
-            ? 'border-[#14352A] bg-[#14352A] text-[#FBF8F1]'
-            : 'border-[#14352A]/20 bg-[#FBF8F1] text-[#14352A] hover:bg-[#EFE6D0]'
+            ? 'border-forest bg-forestDeep text-cream'
+            : 'border-forest/20 bg-cream text-forestDeep hover:bg-creamSoft'
         }`}
       >
         <FloatingMenuTriggerIcon open={open} reduced={prefersReduced} />
@@ -349,7 +349,7 @@ function HeaderActionsMenu({
           variants={prefersReduced ? undefined : menuContainerVariants}
           initial={prefersReduced ? false : 'hidden'}
           animate="visible"
-          className="origin-top-right absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-[#14352A]/15 bg-[#FBF8F1] p-1.5 shadow-xl"
+          className="origin-top-right absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-forest/15 bg-cream p-1.5 shadow-xl"
         >
           <motion.div variants={prefersReduced ? undefined : menuItemVariants}>
             {user.guest ? (
@@ -357,9 +357,9 @@ function HeaderActionsMenu({
                 role="menuitem"
                 aria-disabled="true"
                 tabIndex={-1}
-                className="flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium text-[#14352A]/70"
+                className="flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium text-forestDeep/70"
               >
-                <UserCircle2 className="h-4 w-4 shrink-0 text-[#1F4D3A]" aria-hidden="true" />
+                <UserCircle2 className="h-4 w-4 shrink-0 text-forestDeep" aria-hidden="true" />
                 <span>Guest account</span>
               </div>
             ) : (
@@ -370,9 +370,9 @@ function HeaderActionsMenu({
                 onClick={closeMenu}
                 className={rowClass}
               >
-                <UserCircle2 className="h-4 w-4 shrink-0 text-[#1F4D3A]" aria-hidden="true" />
+                <UserCircle2 className="h-4 w-4 shrink-0 text-forestDeep" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{user.name}</span>
-                <span className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-[#1F4D3A]">
+                <span className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-forestDeep">
                   {user.role}
                 </span>
               </Link>
@@ -391,7 +391,7 @@ function HeaderActionsMenu({
               <MessageSquare className="h-4 w-4 shrink-0 text-[#1F4D3A]" aria-hidden="true" />
               <span className="flex-1">Inbox &amp; chat</span>
               {unreadCount > 0 ? (
-                <span className="rounded-full bg-[#B8432F] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                <span className="rounded-full bg-coralInk px-1.5 py-0.5 text-[10px] font-bold text-white">
                   {unreadCount}
                 </span>
               ) : null}
@@ -412,7 +412,7 @@ function HeaderActionsMenu({
             <MessageSquare className="h-4 w-4 shrink-0 text-[#1F4D3A]" aria-hidden="true" />
             <span className="flex-1">Inbox &amp; chat</span>
             {unreadCount > 0 ? (
-              <span className="rounded-full bg-[#B8432F] px-1.5 py-0.5 text-[10px] font-bold text-white">
+              <span className="rounded-full bg-coralInk px-1.5 py-0.5 text-[10px] font-bold text-white">
                 {unreadCount}
               </span>
             ) : null}
@@ -462,7 +462,7 @@ function HeaderActionsMenu({
                   transition={{ duration: prefersReduced ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
                   className="overflow-hidden"
                 >
-                  <div className="mx-2 mb-1 rounded-xl border border-[#14352A]/10 bg-[#EFE6D0]/60 p-2 text-xs text-[#14352A]">
+                  <div className="mx-2 mb-1 rounded-xl border border-forest/10 bg-creamSoft/60 p-2 text-xs text-[#14352A]">
                     <label className="flex cursor-pointer items-center justify-between gap-3 text-sm font-medium">
                       <span className="inline-flex items-center gap-2">
                         <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -515,7 +515,7 @@ function HeaderActionsMenu({
                 closeMenu();
                 onRequestSignOut();
               }}
-              className="flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[#C84331] transition-colors hover:bg-[#FF6F59]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4D3A]"
+              className="flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-left text-sm font-medium text-coralInk transition-colors hover:bg-coral/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{user.guest ? 'Exit guest' : 'Sign out'}</span>

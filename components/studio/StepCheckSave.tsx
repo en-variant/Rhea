@@ -312,7 +312,7 @@ export function StepCheckSave({
 
   return (
     <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(360px,42%)_minmax(0,58%)]">
-      <div className="min-h-0 overflow-y-auto border-r border-forest/15 bg-cream p-5 space-y-6">
+      <div className="min-h-0 overflow-y-visible border-r border-forest/15 bg-cream p-5 space-y-6 lg:overflow-y-auto">
         {/* Top quick actions: Save, Find a freelancer, Download */}
         <section className="space-y-3 rounded-2xl border border-forest/15 bg-white p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -562,7 +562,7 @@ export function StepCheckSave({
       </div>
 
       {/* Right: full-page preview with page tabs */}
-      <div className="stable-scroll-canvas min-h-0 overflow-y-auto bg-creamSoft/30 p-4">
+      <div className="stable-scroll-canvas min-h-0 overflow-y-visible bg-creamSoft/30 p-4 lg:overflow-y-auto">
         <div className="mb-3 flex flex-wrap gap-1 border-b border-forest/15 pb-2">
           {doc.pages.map((p) => (
             <button

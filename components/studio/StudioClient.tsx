@@ -520,7 +520,7 @@ export default function StudioClient() {
       }}
       data-tour="studio-overview"
       data-fullscreen={fullscreen ? 'true' : 'false'}
-      className={`${STUDIO_FONT_VARIABLES_CLASS} flex h-dvh flex-col overflow-hidden bg-cream text-forestDeep font-sans lg:h-screen lg:overflow-hidden ${
+      className={`${STUDIO_FONT_VARIABLES_CLASS} flex min-h-dvh flex-col bg-cream text-forestDeep font-sans lg:h-dvh lg:overflow-hidden ${
         fullscreen ? 'fixed inset-0 z-40' : ''
       }`}
     >
@@ -675,7 +675,7 @@ export default function StudioClient() {
         </div>
       ) : null}
 
-      <main className="flex min-h-0 flex-1 flex-col">
+      <main className="flex min-h-0 flex-1 flex-col lg:overflow-hidden">
         {step === 0 ? (
           <StepPlan
             requestText={requestText}

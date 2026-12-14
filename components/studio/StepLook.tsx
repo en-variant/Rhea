@@ -295,11 +295,11 @@ export function StepLook({ device, answers }: StepLookProps) {
   );
 
   return (
-    <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(360px,40%)_minmax(0,60%)]">
+    <div className="grid min-h-0 flex-1 grid-cols-1 lg:overflow-hidden lg:grid-cols-[minmax(360px,40%)_minmax(0,60%)]">
       {/* Left 40%: Look & Make it yours */}
       <div
         style={{ overflowAnchor: 'none' }}
-        className="min-h-0 overflow-x-hidden overflow-y-auto border-r border-forest/15 bg-cream p-5 space-y-6"
+        className="min-h-0 overflow-x-clip overflow-y-visible border-r border-forest/15 bg-cream p-5 space-y-6 lg:overflow-y-auto"
       >
         <section data-tour="look-cards">
           <div className="flex items-center justify-between gap-2">
@@ -1365,7 +1365,7 @@ export function StepLook({ device, answers }: StepLookProps) {
       {/* Right 60%: Read-only first page preview */}
       <div
         data-tour="preview"
-        className="stable-scroll-canvas min-h-0 overflow-y-auto bg-creamSoft/30 p-4"
+        className="stable-scroll-canvas min-h-0 overflow-y-visible bg-creamSoft/30 p-4 lg:overflow-y-auto"
       >
         <DeviceFrame device={device}>
           <div className="transition-colors duration-200">
