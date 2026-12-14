@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowLeft,
@@ -29,6 +29,141 @@ import { DecideWorkspace } from '@/components/layout/DecideWorkspace';
 import { aiRequestHash as createAiRequestHash } from '@/lib/ai/requestHash';
 
 const FRIENDLY_AI_LINES = ['Finding useful follow-ups…', 'Checking what your brief may have missed…', 'Grounding each question in your words…'];
+
+type CardNavDirection = 'forward' | 'fast-forward' | 'backward';
+
+const RECOMMEND_REVEAL_MS = 380;
+const PUZZLE_SOLVE_REDIRECT_MS = 850;
+const CHOOSE_CONFIRM_MS = 420;
+
+const JIGSAW_PIECES = [
+  {
+    id: 'tl',
+    d: 'M12 12 H60 V22 C68 22 68 38 60 38 V60 H38 C38 68 22 68 22 60 H12 Z',
+    fill: '#1F4D3A',
+    from: { x: -34, y: -28, rotate: -14 },
+    delay: 0,
+  },
+  {
+    id: 'tr',
+    d: 'M60 12 H108 V60 H92 C92 68 76 68 76 60 H60 V38 C68 38 68 22 60 22 Z',
+    fill: '#E5A93C',
+    from: { x: 34, y: -24, rotate: 12 },
+    delay: 0.1,
+  },
+  {
+    id: 'bl',
+    d: 'M12 60 H22 C22 68 38 68 38 60 H60 V76 C68 76 68 92 60 92 V108 H12 Z',
+    fill: '#D4654A',
+    from: { x: -30, y: 30, rotate: 10 },
+    delay: 0.2,
+  },
+  {
+    id: 'br',
+    d: 'M60 60 H76 C76 68 92 68 92 60 H108 V108 H60 V92 C68 92 68 76 60 76 Z',
+    fill: '#2E6B52',
+    from: { x: 32, y: 28, rotate: -12 },
+    delay: 0.3,
+  },
+] as const;
+
+const questionCardVariants = {
+  initial: (dir: CardNavDirection) => ({
+    opacity: 0,
+    x: dir === 'backward' ? -64 : dir === 'fast-forward' ? 56 : 24,
+    rotate: dir === 'backward' ? -1.4 : dir === 'fast-forward' ? 1.4 : 0,
+    scale: dir === 'forward' ? 0.99 : 0.965,
+  }),
+  animate: {
+    opacity: 1,
+    x: 0,
+    rotate: 0,
+    scale: 1,
+  },
+  exit: (dir: CardNavDirection) => ({
+    opacity: 0,
+    x: dir === 'backward' ? 64 : dir === 'fast-forward' ? -72 : -24,
+    rotate: dir === 'backward' ? 1.4 : dir === 'fast-forward' ? -1.8 : 0,
+    scale: dir === 'forward' ? 0.99 : 0.96,
+  }),
+};
+
+function PuzzleButtonIcon({ reduced }: { reduced: boolean | null }) {
+  return (
+    <svg viewBox="0 0 120 120" className="h-4 w-4 shrink-0 overflow-visible" aria-hidden="true">
+      {JIGSAW_PIECES.map((piece, idx) => (
+        <motion.path
+          key={piece.id}
+          d={piece.d}
+          fill={idx === 1 ? '#F2BE5C' : idx === 2 ? '#E87A5D' : '#FBF8F1'}
+          stroke="#14352A"
+          strokeWidth={3}
+          strokeLinejoin="round"
+          initial={reduced ? false : { x: piece.from.x * 0.14, y: piece.from.y * 0.14 }}
+          animate={{ x: 0, y: 0 }}
+          transition={{ duration: reduced ? 0 : 0.4, delay: reduced ? 0 : idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
+        />
+      ))}
+    </svg>
+  );
+}
+
+function PuzzleSolveOverlay({ open, reduced }: { open: boolean; reduced: boolean | null }) {
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          role="status"
+          aria-live="polite"
+          initial={reduced ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduced ? 0 : 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-forestDeep/35 px-4 backdrop-blur-[2px]"
+        >
+          <motion.div
+            initial={reduced ? false : { opacity: 0, scale: 0.92, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: reduced ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="paper-card flex w-full max-w-xs flex-col items-center rounded-3xl border border-forest/20 bg-cream p-6 text-center shadow-2xl"
+          >
+            <div className="relative mb-4 flex h-28 w-28 items-center justify-center rounded-2xl border border-forest/15 bg-creamSoft/80 p-2">
+              <svg viewBox="0 0 120 120" className="h-24 w-24 overflow-visible" aria-hidden="true">
+                <rect x="12" y="12" width="96" height="96" rx="4" fill="none" stroke="#214D3B" strokeOpacity="0.18" strokeDasharray="4 4" strokeWidth="2" />
+                {JIGSAW_PIECES.map((piece) => (
+                  <motion.path
+                    key={piece.id}
+                    d={piece.d}
+                    fill={piece.fill}
+                    stroke="#FBF8F1"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                    initial={reduced ? false : { ...piece.from, opacity: 0.35, scale: 0.9 }}
+                    animate={{ x: 0, y: 0, rotate: 0, opacity: 1, scale: [1, 1.04, 1] }}
+                    transition={{
+                      duration: reduced ? 0 : 0.38,
+                      delay: reduced ? 0 : piece.delay,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                  />
+                ))}
+              </svg>
+              <motion.span
+                aria-hidden="true"
+                initial={reduced ? false : { opacity: 0, scale: 0.7 }}
+                animate={{ opacity: [0, 1, 0], scale: [0.8, 1.12, 1.2] }}
+                transition={{ duration: reduced ? 0 : 0.4, delay: reduced ? 0 : 0.48 }}
+                className="pointer-events-none absolute inset-0 rounded-2xl ring-2 ring-gold"
+              />
+            </div>
+            <p className="font-display text-lg font-semibold text-forestDeep">Solving your Puzzle Board…</p>
+            <p className="mt-1 text-xs text-forestDeep/70">Putting your decisions into place</p>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
 
 export function StepDecide() {
   const router = useRouter();
@@ -106,7 +241,48 @@ export function StepDecide() {
   const [toast, setToast] = useState<string | null>(null);
   const [friendlyLineIndex, setFriendlyLineIndex] = useState(0);
   const [showReceiptContext, setShowReceiptContext] = useState(false);
+  const [navDirection, setNavDirection] = useState<CardNavDirection>('forward');
+  const [twinklingTopicId, setTwinklingTopicId] = useState<string | null>(null);
+  const [pendingSuggestTopicId, setPendingSuggestTopicId] = useState<string | null>(null);
+  const [isFastForwarding, setIsFastForwarding] = useState(false);
+  const [isRewinding, setIsRewinding] = useState(false);
+  const [isSolvingPuzzle, setIsSolvingPuzzle] = useState(false);
+  const [confirmingOptionId, setConfirmingOptionId] = useState<OptionId | null>(null);
+  const recommendTimerRef = useRef<number | null>(null);
+  const skipTimerRef = useRef<number | null>(null);
+  const rewindTimerRef = useRef<number | null>(null);
+  const puzzleTimerRef = useRef<number | null>(null);
+  const puzzleResetTimerRef = useRef<number | null>(null);
+  const chooseTimerRef = useRef<number | null>(null);
   const previousAiStatus = useRef(aiQuestionState.status);
+
+  useEffect(() => {
+    const clearPuzzleOverlay = () => {
+      if (puzzleTimerRef.current) {
+        window.clearTimeout(puzzleTimerRef.current);
+        puzzleTimerRef.current = null;
+      }
+      if (puzzleResetTimerRef.current) {
+        window.clearTimeout(puzzleResetTimerRef.current);
+        puzzleResetTimerRef.current = null;
+      }
+      setIsSolvingPuzzle(false);
+    };
+
+    window.addEventListener('pageshow', clearPuzzleOverlay);
+    window.addEventListener('popstate', clearPuzzleOverlay);
+
+    return () => {
+      window.removeEventListener('pageshow', clearPuzzleOverlay);
+      window.removeEventListener('popstate', clearPuzzleOverlay);
+      if (recommendTimerRef.current) window.clearTimeout(recommendTimerRef.current);
+      if (skipTimerRef.current) window.clearTimeout(skipTimerRef.current);
+      if (rewindTimerRef.current) window.clearTimeout(rewindTimerRef.current);
+      if (chooseTimerRef.current) window.clearTimeout(chooseTimerRef.current);
+      if (puzzleTimerRef.current) window.clearTimeout(puzzleTimerRef.current);
+      if (puzzleResetTimerRef.current) window.clearTimeout(puzzleResetTimerRef.current);
+    };
+  }, []);
 
   const safeIndex = Math.min(index, Math.max(0, openItems.length - 1));
   const currentItem: Item | undefined = reviewTopicId
@@ -207,6 +383,24 @@ export function StepDecide() {
   const existingAnswer = currentItem
     ? answers.find((a) => a.topicId === currentItem.topicId)
     : undefined;
+  const isLastQuestion = openItems.length > 0 && safeIndex === openItems.length - 1 && !reviewTopicId;
+  const showSuggestedBanner =
+    existingAnswer?.status === 'suggested' && pendingSuggestTopicId !== currentItem?.topicId;
+  const pinnedSingleId = stage.pinned[0] && stage.pinned[1] === null ? stage.pinned[0] : null;
+  const confirmedChoiceId =
+    existingAnswer?.status === 'confirmed' &&
+    (existingAnswer.choice === 'A' || existingAnswer.choice === 'B' || existingAnswer.choice === 'C')
+      ? existingAnswer.choice
+      : null;
+  const isSwitchingConfirmedOption =
+    Boolean(confirmedChoiceId && pinnedSingleId && pinnedSingleId !== confirmedChoiceId);
+  const showPuzzleBoardCta =
+    isLastQuestion && existingAnswer?.status === 'confirmed' && !isSwitchingConfirmedOption && !confirmingOptionId;
+  const activeOptionId = pinnedSingleId ?? confirmedChoiceId;
+  const activeCandidateOption =
+    activeOptionId && displayQuestion
+      ? displayQuestion.options.find((option) => option.id === activeOptionId) ?? null
+      : null;
 
   const customDraft = currentItem
     ? customDrafts[currentItem.topicId] ??
@@ -294,7 +488,8 @@ export function StepDecide() {
     );
   }
 
-  function goNextOrFinish() {
+  function goNextOrFinish(direction: CardNavDirection = 'forward') {
+    setNavDirection(direction);
     if (reviewTopicId) {
       setReviewTopicId(null);
       return;
@@ -391,7 +586,25 @@ export function StepDecide() {
       at: answer.at,
       ...(aiQuestion ? { origin: 'ai' as const } : {}),
     });
+    if (isLastQuestion) {
+      return;
+    }
     goNextOrFinish();
+  }
+
+  function handleConfirmBottomChoice() {
+    if (!activeCandidateOption || confirmingOptionId) return;
+    const chosen = activeCandidateOption;
+    if (prefersReduced) {
+      handleChooseOption(chosen);
+      return;
+    }
+    setConfirmingOptionId(chosen.id);
+    if (chooseTimerRef.current) window.clearTimeout(chooseTimerRef.current);
+    chooseTimerRef.current = window.setTimeout(() => {
+      setConfirmingOptionId(null);
+      handleChooseOption(chosen);
+    }, CHOOSE_CONFIRM_MS);
   }
 
   function handleRecommendForMe() {
@@ -399,16 +612,31 @@ export function StepDecide() {
     const recOption = displayQuestion.options.find((o) => o.id === displayQuestion.recommended);
     if (!recOption) return;
 
+    const topicId = currentItem.topicId;
     saveAnswer({
       itemId: currentItem.id,
-      topicId: currentItem.topicId,
+      topicId,
       choice: 'suggested',
       value: recOption.preview ? describeOption(recOption.preview) : recOption.title,
       status: 'suggested',
       at: new Date().toISOString(),
     });
-    openStageTopic(currentItem.topicId);
+    openStageTopic(topicId);
     lockDecideOption(recOption.id);
+
+    if (recommendTimerRef.current) window.clearTimeout(recommendTimerRef.current);
+    if (prefersReduced) {
+      setTwinklingTopicId(null);
+      setPendingSuggestTopicId(null);
+      return;
+    }
+
+    setTwinklingTopicId(topicId);
+    setPendingSuggestTopicId(topicId);
+    recommendTimerRef.current = window.setTimeout(() => {
+      setTwinklingTopicId((prev) => (prev === topicId ? null : prev));
+      setPendingSuggestTopicId((prev) => (prev === topicId ? null : prev));
+    }, RECOMMEND_REVEAL_MS);
   }
 
   function handleAcceptSuggestion() {
@@ -438,9 +666,57 @@ export function StepDecide() {
 
   function handleDecideLater() {
     if (!currentItem) return;
+    if (chooseTimerRef.current) window.clearTimeout(chooseTimerRef.current);
+    setConfirmingOptionId(null);
     clearAnswer(currentItem.topicId);
     deferDecisionTopic(currentItem.topicId);
-    goNextOrFinish();
+    if (!prefersReduced) {
+      setIsFastForwarding(true);
+      if (skipTimerRef.current) window.clearTimeout(skipTimerRef.current);
+      skipTimerRef.current = window.setTimeout(() => setIsFastForwarding(false), 320);
+    }
+    goNextOrFinish('fast-forward');
+  }
+
+  function handleBack() {
+    setNavDirection('backward');
+    if (chooseTimerRef.current) window.clearTimeout(chooseTimerRef.current);
+    setConfirmingOptionId(null);
+    if (!prefersReduced) {
+      setIsRewinding(true);
+      if (rewindTimerRef.current) window.clearTimeout(rewindTimerRef.current);
+      rewindTimerRef.current = window.setTimeout(() => setIsRewinding(false), 320);
+    }
+    if (reviewTopicId) {
+      setReviewTopicId(null);
+      return;
+    }
+    if (safeIndex > 0) setIndex(safeIndex - 1);
+  }
+
+  function handleSolveAndOpenPuzzleBoard() {
+    if (chooseTimerRef.current) window.clearTimeout(chooseTimerRef.current);
+    setConfirmingOptionId(null);
+    clearStage();
+    if (prefersReduced) {
+      setIsSolvingPuzzle(false);
+      router.push('/studio/gate');
+      return;
+    }
+
+    router.prefetch('/studio/gate');
+    setIsSolvingPuzzle(true);
+    if (puzzleTimerRef.current) window.clearTimeout(puzzleTimerRef.current);
+    if (puzzleResetTimerRef.current) window.clearTimeout(puzzleResetTimerRef.current);
+
+    puzzleTimerRef.current = window.setTimeout(() => {
+      puzzleTimerRef.current = null;
+      router.push('/studio/gate');
+      puzzleResetTimerRef.current = window.setTimeout(() => {
+        puzzleResetTimerRef.current = null;
+        setIsSolvingPuzzle(false);
+      }, 250);
+    }, PUZZLE_SOLVE_REDIRECT_MS);
   }
 
   return (
@@ -451,6 +727,7 @@ export function StepDecide() {
       className="relative h-full min-h-0 w-full overflow-hidden"
     >
       <DecideWorkspace stageOpen={stageOpen} stageWidthPercent={stageWidthPercent}>
+        <PuzzleSolveOverlay open={isSolvingPuzzle} reduced={prefersReduced} />
         {toast && <div role="status" aria-live="polite" className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl border border-forest/20 bg-forestDeep px-4 py-3 text-sm text-cream shadow-xl"><CircleCheck className="h-4 w-4" aria-hidden="true" />{toast}</div>}
         <p className="sr-only" aria-live="polite">
           Preview stage {stageOpen ? 'open' : 'closed'}
@@ -499,13 +776,23 @@ export function StepDecide() {
             </div>
 
       {/* Active Question Card */}
-      <motion.div
-        key={displayQuestion.itemId}
-        initial={prefersReduced ? false : { opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
-        className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-7"
-      >
+      <AnimatePresence mode="wait" custom={navDirection} initial={false}>
+        <motion.div
+          key={displayQuestion.itemId}
+          custom={navDirection}
+          variants={questionCardVariants}
+          initial={prefersReduced ? false : 'initial'}
+          animate="animate"
+          exit={prefersReduced ? undefined : 'exit'}
+          transition={
+            prefersReduced
+              ? { duration: 0 }
+              : navDirection === 'fast-forward'
+                ? { duration: 0.22, ease: [0.32, 0, 0.2, 1] }
+                : { type: 'spring', stiffness: 350, damping: 30, mass: 0.85 }
+          }
+          className="paper-card rounded-3xl border border-forest/15 p-5 sm:p-7"
+        >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs uppercase tracking-wider text-forestDeep/70">
@@ -563,11 +850,16 @@ export function StepDecide() {
         ) : null}
 
         {/* Suggested Banner */}
-        {existingAnswer?.status === 'suggested' && (
-          <div
-            role="status"
-            className="mb-6 rounded-2xl border-2 border-gold bg-gold/15 p-4 flex flex-wrap items-center justify-between gap-3"
-          >
+        <AnimatePresence>
+          {showSuggestedBanner && existingAnswer?.status === 'suggested' && (
+            <motion.div
+              role="status"
+              initial={prefersReduced ? false : { opacity: 0, y: -8, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={prefersReduced ? undefined : { opacity: 0, y: -6, scale: 0.98 }}
+              transition={prefersReduced ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 26 }}
+              className="mb-6 rounded-2xl border-2 border-gold bg-gold/15 p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm"
+            >
             <div className="flex items-start gap-2.5">
               <AlertCircle className="w-5 h-5 text-forestDeep shrink-0 mt-0.5" aria-hidden="true" />
               <div>
@@ -594,14 +886,20 @@ export function StepDecide() {
                 Change
               </button>
             </div>
-          </div>
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Two Option Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
-        {displayQuestion.options.map((opt) => {
+          {displayQuestion.options.map((opt) => {
             const isSelected =
               existingAnswer?.status === 'confirmed' && existingAnswer.choice === opt.id;
+            const isPinned = stage.pinned[0] === opt.id && stage.pinned[1] === null;
+            const isConfirmingThis = confirmingOptionId === opt.id;
+            const showTopRightTick = isConfirmingThis || isSelected;
+            const isTwinkleTarget =
+              !prefersReduced && twinklingTopicId === currentItem.topicId && displayQuestion.recommended === opt.id;
             return (
               <button
                 key={opt.id}
@@ -610,18 +908,48 @@ export function StepDecide() {
                 onMouseEnter={(event) => previewOptionFromCard(opt.id, event.currentTarget)}
                 onFocus={(event) => previewOptionFromCard(opt.id, event.currentTarget)}
                 aria-pressed={stage.pinned.includes(opt.id)}
-                className={`text-left rounded-2xl border-2 p-5 focus-visible:outline-2 focus-visible:outline-forest cursor-pointer ${
-                  isSelected
+                className={`relative text-left rounded-2xl border-2 p-5 focus-visible:outline-2 focus-visible:outline-forest cursor-pointer transition-colors ${
+                  isSelected || isConfirmingThis
                     ? 'border-forest bg-forest/10 shadow-md'
-                    : 'border-forest/15 bg-cream hover:border-forest hover:shadow-sm'
-                }`}
+                    : isPinned
+                      ? 'border-forest/70 bg-cream shadow-sm'
+                      : 'border-forest/15 bg-cream hover:border-forest hover:shadow-sm'
+                } ${isTwinkleTarget ? 'ring-2 ring-gold/80 border-gold bg-gold/10' : ''}`}
               >
+                <AnimatePresence>
+                  {showTopRightTick && (
+                    <motion.span
+                      key={`card-tick-${opt.id}`}
+                      aria-hidden="true"
+                      initial={prefersReduced ? false : { scale: 0, opacity: 0, rotate: -20 }}
+                      animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                      exit={prefersReduced ? undefined : { scale: 0, opacity: 0 }}
+                      transition={prefersReduced ? { duration: 0 } : { type: 'spring', stiffness: 460, damping: 22 }}
+                      className="absolute top-3 right-3 inline-flex h-6 w-6 items-center justify-center rounded-full bg-forest text-cream shadow-sm"
+                    >
+                      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none">
+                        <motion.path
+                          d="M3.5 8.5 6.5 11.5 12.5 4.5"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          initial={prefersReduced ? false : { pathLength: 0 }}
+                          animate={{ pathLength: 1 }}
+                          transition={{ duration: prefersReduced ? 0 : 0.24, delay: prefersReduced ? 0 : 0.05 }}
+                        />
+                      </svg>
+                    </motion.span>
+                  )}
+                </AnimatePresence>
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-forest text-cream text-xs font-mono font-semibold">
                     {opt.id}
                   </span>
                   {displayQuestion.recommended === opt.id && (
-                    <span className="font-mono text-[11px] text-forestDeep">Common choice</span>
+                    <span className={`font-mono text-[11px] text-forestDeep ${showTopRightTick ? 'pr-8' : ''}`}>
+                      Common choice
+                    </span>
                   )}
                 </div>
 
@@ -696,60 +1024,201 @@ export function StepDecide() {
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 bg-creamSoft py-2 min-[1100px]:sticky min-[1100px]:bottom-0 min-[1100px]:z-10">
-          <div className="flex flex-wrap items-center gap-2">
-            {displayQuestion.recommended && <button
-              type="button"
-              onClick={handleRecommendForMe}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-gold bg-gold/20 px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-gold/30 transition-colors cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-forestDeep" aria-hidden="true" />
-              <span>Recommend for me</span>
-            </button>}
-            {displayQuestion.origin === 'ai' && <button type="button" aria-disabled="true" aria-label="Recommend for me is unavailable" title="Not available for AI-suggested questions" className="group relative inline-flex cursor-not-allowed items-center gap-1 rounded-xl px-2 py-2 text-xs text-forestDeep/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"><Info className="h-3.5 w-3.5" aria-hidden="true" /><span className="pointer-events-none absolute bottom-full left-0 mb-2 hidden w-56 rounded-lg bg-forestDeep px-3 py-2 text-left text-xs text-cream shadow group-hover:block group-focus-visible:block">Not available for AI-suggested questions</span></button>}
+        <div className="mt-4 bg-creamSoft py-2 min-[1100px]:sticky min-[1100px]:bottom-0 min-[1100px]:z-10">
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              {displayQuestion.recommended && (
+                <motion.button
+                  type="button"
+                  onClick={handleRecommendForMe}
+                  whileTap={prefersReduced ? undefined : { scale: 0.96 }}
+                  animate={
+                    !prefersReduced && twinklingTopicId === currentItem.topicId
+                      ? { scale: [1, 1.05, 0.98, 1.03, 1] }
+                      : { scale: 1 }
+                  }
+                  transition={{ duration: 0.36 }}
+                  className="relative inline-flex items-center gap-1.5 overflow-visible rounded-xl border border-gold bg-gold/20 px-3.5 py-2 text-xs font-medium text-forestDeep hover:bg-gold/30 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <motion.span
+                    animate={
+                      !prefersReduced && twinklingTopicId === currentItem.topicId
+                        ? { rotate: [0, -22, 24, -12, 0], scale: [1, 1.4, 0.95, 1.25, 1] }
+                        : { rotate: 0, scale: 1 }
+                    }
+                    transition={{ duration: 0.36 }}
+                    className="inline-flex"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-forestDeep" aria-hidden="true" />
+                  </motion.span>
+                  <span>Recommend for me</span>
+                  <AnimatePresence>
+                    {!prefersReduced && twinklingTopicId === currentItem.topicId && (
+                      <>
+                        <motion.span
+                          aria-hidden="true"
+                          initial={{ opacity: 0, scale: 0.5 }}
+                          animate={{ opacity: [0, 1, 0], scale: [0.7, 1.25, 1.4], y: [0, -6, -9] }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.36 }}
+                          className="pointer-events-none absolute -top-1.5 right-1 text-xs text-gold"
+                        >
+                          ✦
+                        </motion.span>
+                        <motion.span
+                          aria-hidden="true"
+                          initial={{ opacity: 0, scale: 0.4 }}
+                          animate={{ opacity: [0, 1, 0], scale: [0.6, 1.15, 1.3], x: [0, -4, -6], y: [0, -4, -7] }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.34, delay: 0.05 }}
+                          className="pointer-events-none absolute -top-1 left-2 text-[10px] text-forest"
+                        >
+                          ✦
+                        </motion.span>
+                      </>
+                    )}
+                  </AnimatePresence>
+                </motion.button>
+              )}
 
-            <button
-              type="button"
-              onClick={handleDecideLater}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep/80 hover:bg-creamSoft transition-colors cursor-pointer"
-            >
-              <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Decide later</span>
-            </button>
+              {displayQuestion.origin === 'ai' && (
+                <button
+                  type="button"
+                  aria-disabled="true"
+                  aria-label="Recommend for me is unavailable"
+                  title="Not available for AI-suggested questions"
+                  className="group relative inline-flex cursor-not-allowed items-center gap-1 rounded-xl px-2 py-2 text-xs text-forestDeep/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                >
+                  <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="pointer-events-none absolute bottom-full left-0 mb-2 hidden w-56 rounded-lg bg-forestDeep px-3 py-2 text-left text-xs text-cream shadow group-hover:block group-focus-visible:block">
+                    Not available for AI-suggested questions
+                  </span>
+                </button>
+              )}
+
+              <motion.button
+                type="button"
+                onClick={handleDecideLater}
+                whileTap={prefersReduced ? undefined : { scale: 0.97, x: 3 }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep/80 hover:bg-creamSoft transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <motion.span
+                  animate={!prefersReduced && isFastForwarding ? { x: [0, 6, 0], scale: [1, 1.15, 1] } : { x: 0, scale: 1 }}
+                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                  className="inline-flex"
+                >
+                  <SkipForward className="w-3.5 h-3.5" aria-hidden="true" />
+                </motion.span>
+                <span>Decide later</span>
+              </motion.button>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {(safeIndex > 0 || Boolean(reviewTopicId)) && (
+                <motion.button
+                  type="button"
+                  onClick={handleBack}
+                  whileTap={prefersReduced ? undefined : { scale: 0.97, x: -3 }}
+                  className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-3 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer whitespace-nowrap"
+                >
+                  <motion.span
+                    animate={!prefersReduced && isRewinding ? { x: [0, -5, 0] } : { x: 0 }}
+                    transition={{ duration: 0.28 }}
+                    className="inline-flex"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  </motion.span>
+                  <span>Back</span>
+                </motion.button>
+              )}
+
+              <AnimatePresence mode="wait" initial={false}>
+                {showPuzzleBoardCta ? (
+                  <motion.button
+                    key="puzzle-board-cta"
+                    type="button"
+                    onClick={handleSolveAndOpenPuzzleBoard}
+                    onMouseEnter={() => router.prefetch('/studio/gate')}
+                    onFocus={() => router.prefetch('/studio/gate')}
+                    initial={prefersReduced ? false : { opacity: 0, scale: 0.92, y: 4 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={prefersReduced ? undefined : { opacity: 0, scale: 0.94 }}
+                    transition={prefersReduced ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 26 }}
+                    whileHover={prefersReduced ? undefined : { scale: 1.02 }}
+                    whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+                    className="inline-flex items-center gap-2 rounded-xl bg-forestDeep px-4 py-2 text-xs font-medium text-cream hover:bg-forest transition-colors cursor-pointer whitespace-nowrap shadow-sm"
+                  >
+                    <PuzzleButtonIcon reduced={prefersReduced} />
+                    <span>Puzzle Board</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </motion.button>
+                ) : (
+                  <motion.button
+                    key="choose-this-cta"
+                    type="button"
+                    disabled={!activeCandidateOption || Boolean(confirmingOptionId)}
+                    onClick={handleConfirmBottomChoice}
+                    initial={prefersReduced ? false : { opacity: 0, scale: 0.96 }}
+                    animate={
+                      confirmingOptionId
+                        ? { opacity: 1, scale: [1, 1.04, 1] }
+                        : { opacity: 1, scale: 1 }
+                    }
+                    exit={prefersReduced ? undefined : { opacity: 0, scale: 0.92 }}
+                    transition={{ duration: prefersReduced ? 0 : 0.24 }}
+                    whileTap={!prefersReduced && activeCandidateOption ? { scale: 0.96 } : undefined}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-medium transition-colors duration-300 whitespace-nowrap ${
+                      confirmingOptionId
+                        ? 'border-forest bg-forest text-cream shadow-sm cursor-default'
+                        : activeCandidateOption
+                          ? 'border-forest/35 bg-white text-forestDeep hover:border-forest cursor-pointer shadow-xs'
+                          : 'border-forest/20 bg-white text-forestDeep/45 cursor-not-allowed'
+                    }`}
+                  >
+                    <AnimatePresence mode="wait" initial={false}>
+                      {confirmingOptionId ? (
+                        <motion.span
+                          key="chosen-tick"
+                          initial={prefersReduced ? false : { scale: 0, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          transition={prefersReduced ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 24 }}
+                          className="inline-flex items-center"
+                        >
+                          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" aria-hidden="true">
+                            <motion.path
+                              d="M3.5 8.5 6.5 11.5 12.5 4.5"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              initial={prefersReduced ? false : { pathLength: 0 }}
+                              animate={{ pathLength: 1 }}
+                              transition={{ duration: prefersReduced ? 0 : 0.22 }}
+                            />
+                          </svg>
+                        </motion.span>
+                      ) : null}
+                    </AnimatePresence>
+                    <span>Choose this</span>
+                  </motion.button>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => (safeIndex > 0 ? setIndex(safeIndex - 1) : setCurrentStep(2))}
-              className="inline-flex items-center gap-1 rounded-xl border border-forest/20 bg-cream px-3 py-2 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Back</span>
-            </button>
-
-            {safeIndex >= openItems.length - 1 ? (
-              <button
-                type="button"
-                onClick={goNextOrFinish}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-forest px-4 py-2 text-xs font-medium text-cream hover:bg-forestDeep cursor-pointer"
-              >
-                <span>Design studio</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            ) : null}
-
+          <div className="mt-2 flex justify-end">
             <button
               type="button"
               onClick={() => setCurrentStep(4)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-forestDeep px-4 py-2 text-xs font-medium text-cream hover:bg-forest cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-forestDeep/65 hover:text-forestDeep hover:underline underline-offset-4 transition-colors cursor-pointer"
             >
               <span>View brief</span>
-              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              <ArrowRight className="w-3 h-3" aria-hidden="true" />
             </button>
           </div>
         </div>
-      </motion.div>
+        </motion.div>
+      </AnimatePresence>
         </div>
       </div>
       {checklistTopic && (

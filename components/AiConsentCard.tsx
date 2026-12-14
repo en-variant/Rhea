@@ -10,14 +10,6 @@ interface AiConsentCardProps {
   onReadPrivacy?: () => void;
 }
 
-const VOICE_BARS = [
-  { id: 'b1', minH: 6, maxH: 13, delay: 0 },
-  { id: 'b2', minH: 10, maxH: 22, delay: 0.14 },
-  { id: 'b3', minH: 14, maxH: 28, delay: 0.28 },
-  { id: 'b4', minH: 10, maxH: 21, delay: 0.42 },
-  { id: 'b5', minH: 6, maxH: 13, delay: 0.56 },
-] as const;
-
 export function AiConsentCard({
   onAskAi,
   onDecline,
@@ -38,7 +30,7 @@ export function AiConsentCard({
       onAskAi();
       return;
     }
-    timerRef.current = window.setTimeout(onAskAi, 240);
+    timerRef.current = window.setTimeout(onAskAi, 260);
   };
 
   return (
@@ -101,122 +93,122 @@ export function AiConsentCard({
             className="group flex shrink-0 flex-col items-center gap-2 rounded-2xl p-1 disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4D3A] focus-visible:ring-offset-4 focus-visible:ring-offset-[#F7F1E3]"
           >
             <div className="relative flex h-[78px] w-[78px] items-center justify-center">
+              {/* Soft warm halo */}
               {!prefersReducedMotion && (
                 <motion.span
                   aria-hidden="true"
-                  animate={{ scale: [1, 1.12, 1], opacity: [0.3, 0.55, 0.3] }}
-                  transition={{ duration: 3.6, repeat: Infinity, ease: 'easeInOut' }}
-                  className="pointer-events-none absolute -inset-2 rounded-full bg-[radial-gradient(circle,rgba(217,164,65,0.28),rgba(255,111,89,0.14),rgba(31,77,58,0.12),transparent_72%)] blur-xs"
+                  animate={{ scale: [1, 1.07, 1], opacity: [0.35, 0.58, 0.35] }}
+                  transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
+                  className="pointer-events-none absolute -inset-1.5 rounded-full bg-[radial-gradient(circle,rgba(217,164,65,0.26),rgba(31,77,58,0.12),transparent_72%)]"
                 />
               )}
 
+              {/* Click pulse ring */}
               {clicked && !prefersReducedMotion && (
                 <motion.span
                   aria-hidden="true"
-                  initial={{ scale: 0.9, opacity: 0.75 }}
-                  animate={{ scale: 1.7, opacity: 0 }}
-                  transition={{ duration: 0.45, ease: 'easeOut' }}
+                  initial={{ scale: 0.9, opacity: 0.8 }}
+                  animate={{ scale: 1.55, opacity: 0 }}
+                  transition={{ duration: 0.4, ease: 'easeOut' }}
                   className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#D9A441]"
                 />
               )}
 
-              <div className="relative h-full w-full overflow-hidden rounded-full border border-[#F7F1E3]/30 bg-[#14352A] shadow-[0_10px_24px_-6px_rgba(20,53,42,0.45),inset_0_0_18px_rgba(10,28,22,0.75)] transition-transform duration-300 group-hover:scale-105">
+              {/* Warm circular editorial seal */}
+              <motion.div
+                whileHover={prefersReducedMotion ? undefined : { scale: 1.05 }}
+                transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+                className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-[#D9A441]/45 bg-[#14352A] shadow-[0_10px_22px_-8px_rgba(20,53,42,0.45)]"
+              >
+                {/* Back stacked question card */}
                 <motion.div
                   aria-hidden="true"
-                  animate={prefersReducedMotion
-                    ? undefined
-                    : { rotate: [0, 360], scale: [1, 1.12, 0.96, 1] }}
-                  transition={{
-                    rotate: { duration: 11, repeat: Infinity, ease: 'linear' },
-                    scale: { duration: 5.5, repeat: Infinity, ease: 'easeInOut' },
-                  }}
-                  className="absolute -inset-4 rounded-full bg-[radial-gradient(circle_at_30%_30%,rgba(68,143,108,0.85),transparent_55%),radial-gradient(circle_at_75%_70%,rgba(31,77,58,0.95),transparent_60%)] blur-sm"
+                  animate={
+                    prefersReducedMotion
+                      ? undefined
+                      : clicked
+                        ? { rotate: -14, x: -4, y: -3 }
+                        : { rotate: [-6, -9, -6], x: [-2, -3, -2] }
+                  }
+                  whileHover={prefersReducedMotion ? undefined : { rotate: -12, x: -5, y: -4 }}
+                  transition={
+                    clicked
+                      ? { duration: 0.24, ease: 'easeOut' }
+                      : { duration: 4, repeat: Infinity, ease: 'easeInOut' }
+                  }
+                  className="absolute h-10 w-9 rounded-lg border border-[#F7F1E3]/25 bg-[#1F4D3A] shadow-xs"
                 />
 
+                {/* Front question card */}
                 <motion.div
                   aria-hidden="true"
-                  animate={prefersReducedMotion
-                    ? undefined
-                    : { rotate: [360, 0], x: [-4, 6, -4], y: [4, -5, 4] }}
-                  transition={{
-                    rotate: { duration: 9, repeat: Infinity, ease: 'linear' },
-                    x: { duration: 4.5, repeat: Infinity, ease: 'easeInOut' },
-                    y: { duration: 5.2, repeat: Infinity, ease: 'easeInOut' },
-                  }}
-                  className="absolute -inset-3 rounded-full bg-[radial-gradient(circle_at_68%_28%,rgba(217,164,65,0.68),transparent_48%)] blur-xs mix-blend-screen"
-                />
-
-                <motion.div
-                  aria-hidden="true"
-                  animate={prefersReducedMotion
-                    ? undefined
-                    : { x: [5, -6, 5], y: [-4, 5, -4], scale: [0.95, 1.1, 0.95] }}
-                  transition={{ duration: 6.2, repeat: Infinity, ease: 'easeInOut' }}
-                  className="absolute -inset-2 rounded-full bg-[radial-gradient(circle_at_28%_72%,rgba(255,111,89,0.52),transparent_45%),radial-gradient(circle_at_45%_40%,rgba(247,241,227,0.22),transparent_42%)] blur-xs"
-                />
-
-                <motion.svg
-                  viewBox="0 0 80 80"
-                  fill="none"
-                  aria-hidden="true"
-                  animate={prefersReducedMotion ? undefined : { rotate: 360 }}
-                  transition={{ duration: 18, repeat: Infinity, ease: 'linear' }}
-                  className="pointer-events-none absolute inset-0 h-full w-full opacity-45 transition-opacity duration-300 group-hover:opacity-75"
+                  animate={
+                    prefersReducedMotion
+                      ? undefined
+                      : clicked
+                        ? { scale: [1, 1.12, 1.04], rotate: 4, y: -2 }
+                        : { y: [0, -1.5, 0], rotate: [2, 4, 2] }
+                  }
+                  whileHover={prefersReducedMotion ? undefined : { y: -3, rotate: 7, scale: 1.03 }}
+                  transition={
+                    clicked
+                      ? { duration: 0.26, ease: [0.22, 1, 0.36, 1] }
+                      : { duration: 3.2, repeat: Infinity, ease: 'easeInOut' }
+                  }
+                  className="relative z-10 flex h-11 w-10 flex-col justify-between rounded-lg border border-[#D9A441]/55 bg-[#FBF8F1] p-1.5 shadow-sm"
                 >
-                  <ellipse
-                    cx="40"
-                    cy="40"
-                    rx="30"
-                    ry="13"
-                    transform="rotate(-24 40 40)"
-                    stroke="#F7F1E3"
-                    strokeWidth="0.9"
-                    strokeOpacity="0.45"
-                  />
-                  <ellipse
-                    cx="40"
-                    cy="40"
-                    rx="30"
-                    ry="13"
-                    transform="rotate(34 40 40)"
-                    stroke="#D9A441"
-                    strokeWidth="0.9"
-                    strokeOpacity="0.55"
-                  />
-                </motion.svg>
-
-                <div
-                  aria-hidden="true"
-                  className="relative z-10 flex h-full w-full items-center justify-center gap-1"
-                >
-                  {VOICE_BARS.map((bar) => (
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-xs font-bold leading-none text-[#1F4D3A]">?</span>
                     <motion.span
-                      key={bar.id}
-                      animate={prefersReducedMotion
-                        ? { height: bar.minH + 4 }
-                        : { height: [bar.minH, bar.maxH, bar.minH + 2, bar.minH] }}
-                      transition={{
-                        duration: 1.5,
-                        delay: bar.delay,
-                        repeat: prefersReducedMotion ? 0 : Infinity,
-                        ease: 'easeInOut',
-                      }}
-                      className="w-[3px] rounded-full bg-[#F7F1E3]/90 shadow-[0_0_8px_rgba(247,241,227,0.45)] transition-colors duration-200 group-hover:bg-[#FFF9EB]"
-                    />
-                  ))}
-                  <motion.span
-                    aria-hidden="true"
-                    animate={prefersReducedMotion ? undefined : { scale: [0.8, 1.15, 0.8], opacity: [0.7, 1, 0.7] }}
-                    transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
-                    className="absolute ml-10 mt-[-18px] h-1.5 w-1.5 rounded-full bg-[#D9A441]"
-                  />
-                </div>
+                      animate={
+                        prefersReducedMotion
+                          ? undefined
+                          : { scale: [0.85, 1.25, 0.85], opacity: [0.7, 1, 0.7] }
+                      }
+                      transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+                      className="text-[9px] leading-none text-[#D9A441]"
+                    >
+                      ✦
+                    </motion.span>
+                  </div>
 
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-1 rounded-full bg-[radial-gradient(circle_at_30%_18%,rgba(247,241,227,0.36),transparent_48%)]"
-                />
-              </div>
+                  <div className="space-y-1">
+                    <motion.span
+                      animate={
+                        prefersReducedMotion
+                          ? { scaleX: 1 }
+                          : clicked
+                            ? { scaleX: 1 }
+                            : { scaleX: [0.45, 1, 1, 0.45] }
+                      }
+                      transition={{ duration: 2.6, repeat: prefersReducedMotion ? 0 : Infinity, ease: 'easeInOut' }}
+                      className="block h-[2.5px] w-full origin-left rounded-full bg-[#14352A]/75"
+                    />
+                    <motion.span
+                      animate={
+                        prefersReducedMotion
+                          ? { scaleX: 0.75 }
+                          : clicked
+                            ? { scaleX: 0.85 }
+                            : { scaleX: [0.2, 0.8, 0.8, 0.2] }
+                      }
+                      transition={{ duration: 2.6, delay: 0.2, repeat: prefersReducedMotion ? 0 : Infinity, ease: 'easeInOut' }}
+                      className="block h-[2.5px] w-full origin-left rounded-full bg-[#1F4D3A]/45"
+                    />
+                    <motion.span
+                      animate={
+                        prefersReducedMotion
+                          ? { scaleX: 0.55 }
+                          : clicked
+                            ? { scaleX: 0.65 }
+                            : { scaleX: [0.15, 0.55, 0.55, 0.15] }
+                      }
+                      transition={{ duration: 2.6, delay: 0.4, repeat: prefersReducedMotion ? 0 : Infinity, ease: 'easeInOut' }}
+                      className="block h-[2.5px] w-full origin-left rounded-full bg-[#D9A441]/80"
+                    />
+                  </div>
+                </motion.div>
+              </motion.div>
             </div>
 
             <span className="font-mono text-xs font-semibold tracking-wide text-[#14352A] transition-colors group-hover:text-[#1F4D3A]">

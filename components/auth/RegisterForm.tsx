@@ -41,7 +41,13 @@ const FOCUS_OPTIONS: readonly { value: FocusArea; label: string }[] = [
   { value: 'both', label: 'Both' },
 ];
 
-export function RegisterForm({ nextPath = '/workspace' }: { nextPath?: string }) {
+export function RegisterForm({
+  nextPath = '/workspace',
+  initialRole = 'client',
+}: {
+  nextPath?: string;
+  initialRole?: UserRole;
+}) {
   const router = useRouter();
   const prefersReduced = useReducedMotion();
   const { user, accountsAvailable, setUser } = useAuth();
@@ -52,7 +58,7 @@ export function RegisterForm({ nextPath = '/workspace' }: { nextPath?: string })
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  const [role, setRole] = useState<UserRole>('client');
+  const [role, setRole] = useState<UserRole>(initialRole);
   const [business, setBusiness] = useState('');
   const [focus, setFocus] = useState<FocusArea>('websites');
   const [rateAmount, setRateAmount] = useState('');
@@ -319,10 +325,10 @@ export function RegisterForm({ nextPath = '/workspace' }: { nextPath?: string })
           {step === 1 ? (
             <motion.form
               key="register-step-1"
-              initial={prefersReduced ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={prefersReduced ? undefined : { opacity: 0 }}
-              transition={{ duration: prefersReduced ? 0 : 0.25 }}
+              initial={prefersReduced ? false : { opacity: 0, x: -16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={prefersReduced ? undefined : { opacity: 0, x: -16 }}
+              transition={{ duration: prefersReduced ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
               onSubmit={handleNextStep}
               noValidate
               className="space-y-5"
@@ -400,17 +406,25 @@ export function RegisterForm({ nextPath = '/workspace' }: { nextPath?: string })
                         className="flex items-center justify-between gap-2 text-forestDeep"
                       >
                         <span className="flex items-center gap-2">
-                          {req.met ? (
-                            <CheckCircle2
-                              className="h-4 w-4 shrink-0 text-forest"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Circle
-                              className="h-4 w-4 shrink-0 text-forestDeep/45"
-                              aria-hidden="true"
-                            />
-                          )}
+                          <motion.span
+                            key={req.met ? 'met' : 'unmet'}
+                            initial={prefersReduced ? false : { scale: 0.7 }}
+                            animate={{ scale: 1 }}
+                            transition={{ type: 'spring', stiffness: 420, damping: 20 }}
+                            className="inline-flex"
+                          >
+                            {req.met ? (
+                              <CheckCircle2
+                                className="h-4 w-4 shrink-0 text-forest"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Circle
+                                className="h-4 w-4 shrink-0 text-forestDeep/45"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </motion.span>
                           <span>{req.label}</span>
                         </span>
                         <span className="font-mono text-xs text-forestDeep/80">
@@ -459,10 +473,10 @@ export function RegisterForm({ nextPath = '/workspace' }: { nextPath?: string })
           ) : (
             <motion.form
               key="register-step-2"
-              initial={prefersReduced ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={prefersReduced ? undefined : { opacity: 0 }}
-              transition={{ duration: prefersReduced ? 0 : 0.25 }}
+              initial={prefersReduced ? false : { opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={prefersReduced ? undefined : { opacity: 0, x: 16 }}
+              transition={{ duration: prefersReduced ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
               onSubmit={handleFinalSubmit}
               noValidate
               className="space-y-6"

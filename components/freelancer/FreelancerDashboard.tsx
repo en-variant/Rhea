@@ -437,7 +437,7 @@ export function FreelancerDashboard({
     <div className="min-h-dvh">
       <header className="border-b border-forest/15 bg-cream/95">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <Link href="/">
+          <Link href="/" aria-label="Rhea home">
             <Logo variant="light" width={100} />
           </Link>
           <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Freelancer navigation">
@@ -465,7 +465,7 @@ export function FreelancerDashboard({
                 )
               }
             >
-              Sign out
+              {user.guest ? 'Exit guest mode' : 'Sign out'}
             </button>
           </div>
         </div>

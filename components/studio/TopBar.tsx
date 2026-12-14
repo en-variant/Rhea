@@ -1,20 +1,24 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
-  ChevronLeft,
   HelpCircle,
   Laptop,
   MoreHorizontal,
   Puzzle,
   Redo2,
-  Save,
   Smartphone,
   Tablet,
   Undo2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
-import { STEP_LABELS, type StudioStep } from '@/lib/studio/copy';
+import { KineticActionButton } from '@/components/studio/KineticAction';
+import {
+  STEP_LABELS,
+  STEP_PRIMARY_LABELS,
+  type StudioStep,
+} from '@/lib/studio/copy';
 import {
   getStudioLevel,
   setStudioLevel,
@@ -45,6 +49,126 @@ interface TopBarProps {
   onSaveDesign: () => void;
 }
 
+interface StepIconProps {
+  pulseKey: number;
+  active: boolean;
+  reduced: boolean;
+}
+
+function AnimatedEyeIcon({ pulseKey, active, reduced }: StepIconProps) {
+  const pulsing = pulseKey > 0 && !reduced;
+  return (
+    <span className="inline-flex h-5 w-5 items-center justify-center" aria-hidden="true">
+      <motion.svg
+        key={pulseKey}
+        viewBox="0 0 24 24"
+        className="h-5 w-5 overflow-visible"
+        fill="none"
+        initial={pulsing ? { scaleY: 0.1 } : false}
+        animate={reduced ? undefined : pulsing ? { scaleY: [0.1, 1.08, 0.15, 1] } : { scaleY: 1 }}
+        transition={{ duration: 0.7, times: [0, 0.45, 0.72, 1], ease: [0.16, 1, 0.3, 1] }}
+        style={{ transformOrigin: '12px 12px' }}
+      >
+        <path
+          d="M2.5 12C4.8 7.6 8.2 5.5 12 5.5C15.8 5.5 19.2 7.6 21.5 12C19.2 16.4 15.8 18.5 12 18.5C8.2 18.5 4.8 16.4 2.5 12Z"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          fill={active ? 'rgba(255,255,255,0.14)' : 'none'}
+        />
+        <motion.g
+          initial={pulsing ? { x: -2.4 } : false}
+          animate={reduced ? undefined : pulsing ? { x: [-2.4, 2.4, 0] } : { x: 0 }}
+          transition={{ duration: 0.9, delay: 0.18, ease: 'easeInOut' }}
+        >
+          <circle cx="12" cy="12" r="3.1" stroke="currentColor" strokeWidth="1.7" />
+          <circle cx="12" cy="12" r="1.3" fill="currentColor" />
+        </motion.g>
+      </motion.svg>
+    </span>
+  );
+}
+
+function AnimatedScrollingPagesIcon({ pulseKey, active, reduced }: StepIconProps) {
+  const pulsing = pulseKey > 0 && !reduced;
+  return (
+    <span
+      className={`inline-flex h-5 w-5 items-center justify-center overflow-hidden rounded-md border ${
+        active ? 'border-white/35 bg-white/10' : 'border-forest/25 bg-creamSoft'
+      }`}
+      aria-hidden="true"
+    >
+      <motion.span
+        key={pulseKey}
+        className="flex flex-col gap-1 py-0.5"
+        initial={pulsing ? { y: '0%' } : false}
+        animate={reduced ? undefined : pulsing ? { y: ['0%', '-50%', '0%'] } : { y: '0%' }}
+        transition={{ duration: 0.72, ease: 'easeInOut' }}
+      >
+        {[0, 1, 2, 3].map((index) => (
+          <span
+            key={index}
+            className="w-3 rounded-[2px] border border-current/40 bg-white/20 px-0.5 py-0.5"
+          >
+            <span className="block h-[1.5px] w-2 rounded-full bg-current" />
+            <span className="mt-[1.5px] block h-[1.5px] w-1.5 rounded-full bg-current opacity-70" />
+          </span>
+        ))}
+      </motion.span>
+    </span>
+  );
+}
+
+function AnimatedCreativeSaveIcon({ pulseKey, active, reduced }: StepIconProps) {
+  const pulsing = pulseKey > 0 && !reduced;
+  return (
+    <span className="relative inline-flex h-5 w-5 items-center justify-center" aria-hidden="true">
+      <AnimatePresence>
+        {pulsing
+          ? [0, 60, 120, 180, 240, 300].map((degree) => (
+              <motion.span
+                key={`${pulseKey}-${degree}`}
+                initial={{ scale: 0, opacity: 0.95, x: 0, y: 0 }}
+                animate={{
+                  scale: [0, 1.1, 0],
+                  opacity: [0.95, 1, 0],
+                  x: Math.cos((degree * Math.PI) / 180) * 13,
+                  y: Math.sin((degree * Math.PI) / 180) * 13,
+                }}
+                transition={{ duration: 0.65, ease: 'easeOut' }}
+                className={`absolute h-1 w-1 rounded-full ${active ? 'bg-amber-300' : 'bg-forest'}`}
+              />
+            ))
+          : null}
+      </AnimatePresence>
+      <motion.svg
+        key={pulseKey}
+        viewBox="0 0 24 24"
+        className="h-5 w-5"
+        fill="none"
+        initial={pulsing ? { scale: 0.65, rotate: -14 } : false}
+        animate={reduced ? undefined : { scale: 1, rotate: 0 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 20 }}
+      >
+        <path
+          d="M12 2.75L14.3 4.35L17.05 4.1L17.85 6.75L20.3 8.05L19.7 10.75L21.25 13.05L19.45 15.15L19.55 17.9L16.85 18.6L15.4 20.95L12.75 20.15L10.35 21.55L8.35 19.65L5.6 19.6L5.05 16.9L2.75 15.35L3.65 12.75L2.35 10.3L4.35 8.4L4.55 5.65L7.25 5.2L8.9 2.95L11.5 3.95L12 2.75Z"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        />
+        <motion.path
+          d="M8.5 12.3L10.9 14.6L15.7 9.6"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          initial={pulsing ? { pathLength: 0.2 } : false}
+          animate={reduced ? { pathLength: active ? 1 : 0.2 } : { pathLength: 1 }}
+          transition={{ duration: 0.45, ease: 'easeOut' }}
+        />
+      </motion.svg>
+    </span>
+  );
+}
+
 export function TopBar({
   from,
   step,
@@ -68,6 +192,12 @@ export function TopBar({
   const [moreOpen, setMoreOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [jumpOpen, setJumpOpen] = useState(false);
+  const [stepPulseKeys, setStepPulseKeys] = useState<Record<1 | 2 | 3, number>>({
+    1: 0,
+    2: 0,
+    3: 0,
+  });
+  const prefersReduced = useReducedMotion() ?? false;
   const [level, setLevel] = useState<StudioKnowledgeLevel>(() =>
     getStudioLevel(),
   );
@@ -81,20 +211,18 @@ export function TopBar({
   useDismissOnOutside(moreRef, moreOpen, () => setMoreOpen(false));
 
   return (
-    <header className="flex flex-wrap sm:flex-nowrap sm:h-14 items-center justify-between gap-1.5 sm:gap-2 border-b border-forest/15 bg-cream px-2 sm:px-3 py-1.5 sm:py-0 text-forestDeep">
+    <header className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-forest/15 bg-cream px-2 py-1.5 text-forestDeep sm:h-14 sm:flex-nowrap sm:gap-2 sm:px-3 sm:py-0">
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <Button
+        <KineticActionButton
+          kind="exit"
           variant="ghost"
+          label={from === 'brief' ? 'Back to brief' : 'Back to questions'}
+          compactLabel="Back"
+          actionDelayMs={200}
           aria-label={from === 'brief' ? 'Back to brief' : 'Back to questions'}
           className="min-h-10! sm:min-h-11! px-2! sm:px-2.5! py-1! sm:py-1.5! text-xs! whitespace-nowrap shrink-0"
           onClick={onBack}
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          <span className="hidden sm:inline">
-            {from === 'brief' ? 'Back to brief' : 'Back to questions'}
-          </span>
-          <span className="sm:hidden">Back</span>
-        </Button>
+        />
         <span className="hidden lg:inline-flex items-center gap-1 rounded-full bg-forest/10 px-2.5 py-1 text-[11px] font-semibold text-forestDeep">
           <Puzzle className="h-3.5 w-3.5 text-forest" aria-hidden="true" />
           <span>Puzzle Board</span>
@@ -113,15 +241,38 @@ export function TopBar({
             <button
               key={s}
               type="button"
+              aria-label={`${s}. ${STEP_LABELS[s]}`}
               aria-current={isCurrent ? 'step' : undefined}
-              onClick={() => onSelectStep(s)}
-              className={`min-h-9 sm:min-h-11 rounded-xl px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+              onClick={() => {
+                setStepPulseKeys((keys) => ({ ...keys, [s]: keys[s] + 1 }));
+                onSelectStep(s);
+              }}
+              className={`inline-flex min-h-9 sm:min-h-11 items-center gap-1.5 rounded-xl px-2 sm:px-3 text-[10px] sm:text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                 isCurrent
                   ? 'bg-forest text-cream'
                   : 'text-forestDeep/75 hover:bg-forest/10 hover:text-forestDeep'
               }`}
             >
-              {s}. {STEP_LABELS[s]}
+              {s === 1 ? (
+                <AnimatedEyeIcon
+                  pulseKey={stepPulseKeys[s]}
+                  active={isCurrent}
+                  reduced={prefersReduced}
+                />
+              ) : s === 2 ? (
+                <AnimatedScrollingPagesIcon
+                  pulseKey={stepPulseKeys[s]}
+                  active={isCurrent}
+                  reduced={prefersReduced}
+                />
+              ) : (
+                <AnimatedCreativeSaveIcon
+                  pulseKey={stepPulseKeys[s]}
+                  active={isCurrent}
+                  reduced={prefersReduced}
+                />
+              )}
+              <span>{s}. {STEP_LABELS[s]}</span>
             </button>
           );
         })}
@@ -383,15 +534,15 @@ export function TopBar({
         </div>
 
         {step === 3 ? (
-          <Button
+          <KineticActionButton
             variant="primary"
+            kind="save"
+            label={STEP_PRIMARY_LABELS[3]}
+            feedbackLabel="Design stamped!"
             data-tour="save-share"
             className="min-h-11! px-3.5! py-1.5! text-xs! whitespace-nowrap"
             onClick={onSaveDesign}
-          >
-            <Save className="h-3.5 w-3.5" aria-hidden="true" />
-            Save my design
-          </Button>
+          />
         ) : null}
       </div>
     </header>

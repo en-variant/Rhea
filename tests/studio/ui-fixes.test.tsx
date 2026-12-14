@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProgressPath } from '@/components/steps/ProgressPath';
+import { AddSectionButton } from '@/components/studio/AddSectionButton';
 import { ExportMenu } from '@/components/studio/ExportMenu';
 import { TopBar } from '@/components/studio/TopBar';
 import { HeroBlock } from '@/components/studio/blocks/HeroBlock';
@@ -31,6 +32,17 @@ describe('UI fixes verification', () => {
   afterEach(() => {
     cleanup();
     useDesignStore.getState().clearAll();
+  });
+
+  it('animates the section insertion control without changing its action semantics', () => {
+    const onAddSection = vi.fn();
+    render(<AddSectionButton onAddSection={onAddSection} />);
+
+    const button = screen.getByRole('button', { name: '+ Add a section' });
+    expect(button.getAttribute('data-tour')).toBe('add-section');
+    fireEvent.mouseEnter(button);
+    fireEvent.click(button);
+    expect(onAddSection).toHaveBeenCalledOnce();
   });
 
   it('closes TopBar dropdowns and ExportMenu when clicking outside on the page', () => {
@@ -84,6 +96,37 @@ describe('UI fixes verification', () => {
 
     fireEvent.pointerDown(screen.getByTestId('outside2'));
     expect(screen.queryByRole('menu', { name: 'Export options' })).toBeNull();
+  });
+
+  it('renders the three animated studio steps and selects each step', () => {
+    const onSelectStep = vi.fn();
+    render(
+      <TopBar
+        from={null}
+        step={1}
+        device="desktop"
+        canUndo={false}
+        canRedo={false}
+        onBack={() => {}}
+        onSelectStep={onSelectStep}
+        onChangeDevice={() => {}}
+        onUndo={() => {}}
+        onRedo={() => {}}
+        onOpenTour={() => {}}
+        onRequestReset={() => {}}
+        onOpenAdvanced={() => {}}
+        onOpenDownloads={() => {}}
+        onSaveDesign={() => {}}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: '1. Look' }).getAttribute('aria-current'),
+    ).toBe('step');
+    fireEvent.click(screen.getByRole('button', { name: '1. Look' }));
+    fireEvent.click(screen.getByRole('button', { name: '2. Pages' }));
+    fireEvent.click(screen.getByRole('button', { name: '3. Check & Save' }));
+    expect(onSelectStep.mock.calls.map(([step]) => step)).toEqual([1, 2, 3]);
   });
 
   it('applyBlend updates both Hero CSS vars and button gradient even when no extra buttons exist', () => {

@@ -18,6 +18,7 @@ export interface CreateUserInput {
   business?: string;
   focus?: FocusArea;
   hourlyRate?: HourlyRate;
+  freelancerProfile?: FreelancerProfile;
 }
 
 export interface UpdateUserProfileInput {

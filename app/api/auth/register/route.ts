@@ -86,6 +86,9 @@ export async function POST(request: NextRequest) {
             currency: input.hourlyRate.currency as Currency,
           }
         : undefined,
+      ...(input.role === 'freelancer'
+        ? { freelancerProfile: EMPTY_FREELANCER_PROFILE }
+        : {}),
     });
 
     if (user.role === 'freelancer') {

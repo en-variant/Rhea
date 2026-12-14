@@ -135,6 +135,9 @@ class MongoAuthRepo implements AuthRepo {
       ...(input.business ? { business: input.business } : {}),
       ...(input.focus ? { focus: input.focus } : {}),
       ...(input.hourlyRate ? { hourlyRate: input.hourlyRate } : {}),
+      ...(input.freelancerProfile
+        ? { freelancerProfile: structuredClone(input.freelancerProfile) }
+        : {}),
       createdAt: now,
       updatedAt: now,
     };

@@ -6,14 +6,14 @@ export const STEP_LABELS: Record<StudioStep, string> = {
   0: 'Plan',
   1: 'Look',
   2: 'Pages',
-  3: 'Check and save',
+  3: 'Check & Save',
 };
 
 export const STEP_PRIMARY_LABELS: Record<StudioStep, string> = {
   0: 'Looks good, start',
   1: 'Next: choose pages and sections',
   2: 'Next: check and save',
-  3: 'Save my design',
+  3: 'Save & Stamp Design',
 };
 
 export const COACH_DEFAULTS: Record<StudioStep, string> = {
@@ -389,7 +389,7 @@ export const EMPTY_COPY = {
   addSection: '+ Add a section',
   addSectionHere: '+ Add a section here',
   tryingBanner:
-    'You are trying your site. Click around. Nothing is sent or saved.',
+    'Try-it mode: Click buttons, menu links, and actions as your visitors will.',
   nothingToFix: 'Nothing to fix. Looks good.',
   socketPrefix: 'You have not decided on',
   socketSuffix: 'yet.',

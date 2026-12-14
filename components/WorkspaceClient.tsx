@@ -12,6 +12,7 @@ import { useDesignStore } from '@/lib/studio/store';
 
 export default function WorkspaceClient({ user }: { user: AuthUser }) {
   const router = useRouter();
+  const { setUser: setAuthUser } = useAuth();
   const setUser = useRheaStore((state) => state.setUser);
   const setAuthChecked = useRheaStore((state) => state.setAuthChecked);
 
