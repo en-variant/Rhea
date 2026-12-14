@@ -5,16 +5,13 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import {
   ArrowDown,
   ArrowUp,
-  Eye,
   Layers,
-  Maximize2,
-  Minimize2,
   MoreVertical,
-  Pencil,
   Plus,
   Puzzle,
   X,
 } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import { KineticActionButton } from './KineticAction';
 import {
@@ -29,6 +26,7 @@ import { BlockRenderer } from './blocks/BlockRenderer';
 import { AddSectionButton } from './AddSectionButton';
 import { CanvasRoot } from './CanvasRoot';
 import { DeviceFrame, type DeviceMode } from './DeviceFrame';
+import { PreviewToolbarButtons } from './PreviewToolbarButtons';
 import { useDismissOnOutside } from './useDismissOnOutside';
 
 const LazySectionCard = dynamic(
@@ -60,6 +58,7 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
   const pickerOpen = useDesignStore((s) => s.ui.pickerOpen);
   const pickerAfterBlockId = useDesignStore((s) => s.ui.pickerAfterBlockId);
   const fullscreen = useDesignStore((s) => s.ui.fullscreen);
+  const prefersReducedMotion = useReducedMotion() ?? false;
   const advancedOpen = useDesignStore((s) => s.ui.advancedOpen);
   const storageTooLarge = useDesignStore((s) => s.storageTooLarge);
 
@@ -86,9 +85,24 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
   const [confirmRemovePage, setConfirmRemovePage] = useState(false);
   const [pagePickerOpen, setPagePickerOpen] = useState(false);
   const [sectionsDrawerOpen, setSectionsDrawerOpen] = useState(false);
+  const pickerCloseTimerRef = useRef<number | null>(null);
   const pageMenuRef = useRef<HTMLDivElement | null>(null);
   const fullscreenBtnRef = useRef<HTMLButtonElement | null>(null);
   useDismissOnOutside(pageMenuRef, pageMenuOpen, () => setPageMenuOpen(false));
+
+  const closePicker = useCallback(() => {
+    if (pickerCloseTimerRef.current !== null) {
+      window.clearTimeout(pickerCloseTimerRef.current);
+      pickerCloseTimerRef.current = null;
+    }
+    setPickerOpen(false);
+  }, [setPickerOpen]);
+
+  useEffect(() => () => {
+    if (pickerCloseTimerRef.current !== null) {
+      window.clearTimeout(pickerCloseTimerRef.current);
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.innerWidth < 640) {
@@ -102,7 +116,7 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
       if (e.key !== 'Escape') return;
       if (openSectionId) return;
       if (pickerOpen) {
-        setPickerOpen(false);
+        closePicker();
         return;
       }
       if (pagePickerOpen) {
@@ -132,7 +146,7 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
     pagePickerOpen,
     advancedOpen,
     sectionsDrawerOpen,
-    setPickerOpen,
+    closePicker,
     setAdvancedOpen,
     setFullscreen,
   ]);
@@ -190,12 +204,20 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
     }
   };
 
-  const handlePickSection = (type: BlockType) => {
+  const handlePickSection = (type: BlockType): boolean => {
     const res = addBlock(activePage.id, type, pickerAfterBlockId);
-    setPickerOpen(false);
-    if (res.ok) {
-      const friendly = FRIENDLY_BLOCKS[type].name;
-      setCoachMessage(COACH_MESSAGES.sectionAdded(friendly));
+    if (!res.ok) {
+      closePicker();
+      return false;
+    }
+    const friendly = FRIENDLY_BLOCKS[type].name;
+    setCoachMessage(COACH_MESSAGES.sectionAdded(friendly));
+    if (pickerCloseTimerRef.current !== null) {
+      window.clearTimeout(pickerCloseTimerRef.current);
+    }
+    pickerCloseTimerRef.current = window.setTimeout(() => {
+      pickerCloseTimerRef.current = null;
+      setPickerOpen(false);
       setOpenSectionId(res.data.id);
       requestAnimationFrame(() => {
         const el = document.querySelector<HTMLElement>(
@@ -203,11 +225,23 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
         );
         el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
       });
-    }
+    }, 900);
+    return true;
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-creamSoft/30">
+    <motion.div
+      layout
+      transition={{
+        duration: prefersReducedMotion ? 0 : 0.32,
+        ease: [0.16, 1, 0.3, 1],
+      }}
+      className={`flex min-h-0 flex-1 flex-col bg-creamSoft/30 ${
+        fullscreen
+          ? 'fixed inset-x-3 top-24 bottom-3 z-40 overflow-hidden rounded-xl border border-forest/15 shadow-xl sm:top-16 lg:top-14'
+          : ''
+      }`}
+    >
       {/* Page tabs + Try it */}
       <div
         data-tour="pages-tab"
@@ -334,46 +368,31 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
             </Button>
           ) : null}
 
-          <button
-            ref={fullscreenBtnRef}
-            type="button"
-            data-fullscreen-toggle="true"
-            onClick={() => setFullscreen(!fullscreen)}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft cursor-pointer"
-          >
-            {fullscreen ? (
-              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            <span>{fullscreen ? 'Exit full screen' : 'Full screen'}</span>
-          </button>
-
-          <Button
-            variant="secondary"
-            className="min-h-10! px-3! py-1.5! text-xs!"
-            onClick={() => setTrying(!trying)}
-          >
-            {trying ? (
-              <>
-                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                Back to editing
-              </>
-            ) : (
-              <>
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                Try it
-              </>
-            )}
-          </Button>
+          <PreviewToolbarButtons
+            isFullScreen={fullscreen}
+            onToggleFullScreen={() => setFullscreen(!fullscreen)}
+            fullScreenButtonRef={fullscreenBtnRef}
+            isTryMode={trying}
+            onToggleTryMode={() => setTrying(!trying)}
+            onGoToWebsite={() => setTrying(true)}
+          />
         </div>
       </div>
 
-      {trying ? (
-        <div className="border-b border-forest/15 bg-forestDeep px-4 py-2 text-center text-xs font-medium text-cream">
-          {EMPTY_COPY.tryingBanner}
-        </div>
-      ) : null}
+      <AnimatePresence initial={false}>
+        {trying ? (
+          <motion.div
+            key="try-mode-prompt"
+            initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
+            className="shrink-0 border-b border-forest/15 bg-forestDeep px-4 py-2 text-center text-xs font-medium text-cream"
+          >
+            {EMPTY_COPY.tryingBanner}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {fullscreen && sectionsDrawerOpen ? (
@@ -680,7 +699,7 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
           page={activePage}
           storageTooLarge={storageTooLarge}
           onSelect={handlePickSection}
-          onClose={() => setPickerOpen(false)}
+          onClose={closePicker}
         />
       ) : null}
 
@@ -728,6 +747,6 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
           onClose={() => setPagePickerOpen(false)}
         />
       ) : null}
-    </div>
+    </motion.div>
   );
 }

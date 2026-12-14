@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import { Check, Search, X } from 'lucide-react';
+import type { MouseEvent } from 'react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import { BLOCK_CATALOG_MAP } from '@/lib/studio/blocks';
 import { FRIENDLY_BLOCKS, PICKER_GROUPS } from '@/lib/studio/copy';
@@ -15,8 +17,164 @@ interface SectionPickerProps {
   open: boolean;
   page: Page;
   storageTooLarge: boolean;
-  onSelect: (type: BlockType) => void;
+  onSelect: (type: BlockType) => boolean | void;
   onClose: () => void;
+}
+
+interface FlyingSection {
+  id: number;
+  left: number;
+  top: number;
+  deltaX: number;
+  deltaY: number;
+  accent: string;
+}
+
+interface SectionPickerCardProps {
+  type: BlockType;
+  disabled: boolean;
+  reason: string | null;
+  onAdd: (type: BlockType, source: DOMRect) => boolean;
+  prefersReducedMotion: boolean;
+}
+
+function SectionPickerCard({
+  type,
+  disabled,
+  reason,
+  onAdd,
+  prefersReducedMotion,
+}: SectionPickerCardProps) {
+  const friendly = FRIENDLY_BLOCKS[type];
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
+  const resetTimerRef = useRef<number | null>(null);
+  const isActive = isHovered || isFocused;
+
+  useEffect(() => () => {
+    if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current);
+  }, []);
+
+  const handleAdd = (event: MouseEvent<HTMLButtonElement>) => {
+    if (disabled || justAdded) return;
+    if (!onAdd(type, event.currentTarget.getBoundingClientRect())) return;
+    setJustAdded(true);
+    if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current);
+    resetTimerRef.current = window.setTimeout(() => {
+      setJustAdded(false);
+      resetTimerRef.current = null;
+    }, 780);
+  };
+
+  const isDisabled = disabled || justAdded;
+  const iconTransition = prefersReducedMotion
+    ? { duration: 0 }
+    : { type: 'spring' as const, stiffness: 360, damping: 22 };
+
+  return (
+    <motion.div
+      onMouseEnter={() => !disabled && setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onFocusCapture={() => !disabled && setIsFocused(true)}
+      onBlurCapture={() => setIsFocused(false)}
+      whileHover={disabled || prefersReducedMotion ? undefined : { y: -1, boxShadow: '0 10px 24px -16px rgba(20,53,42,0.28)' }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
+      className={`flex flex-col justify-between gap-2 rounded-xl border p-3 ${
+        isDisabled
+          ? 'cursor-not-allowed border-forest/10 bg-creamSoft/40 opacity-75'
+          : 'border-forest/15 bg-white hover:border-forest/40'
+      }`}
+    >
+      <div className="space-y-2">
+        <motion.div
+          whileHover={disabled || prefersReducedMotion ? undefined : { y: -2, scale: 1.02 }}
+          animate={isActive && !disabled && !prefersReducedMotion ? { y: -2, scale: 1.02 } : { y: 0, scale: 1 }}
+          transition={iconTransition}
+          className="origin-bottom"
+        >
+          <SectionThumbSvg type={type} />
+        </motion.div>
+        <div>
+          <p className="text-sm font-semibold text-forestDeep">{friendly.name}</p>
+          <p className="text-xs text-forestDeep/75">{friendly.description}</p>
+          {reason && !justAdded ? (
+            <p className="mt-1 text-[11px] font-medium text-[#B8432F]">{reason}</p>
+          ) : null}
+        </div>
+      </div>
+
+      <motion.button
+        type="button"
+        disabled={isDisabled}
+        aria-label={justAdded ? `Added ${friendly.name} to page` : `Add ${friendly.name}`}
+        className={`relative mt-2 flex min-h-9 w-full items-center justify-center gap-2 overflow-hidden rounded-xl border px-3 py-1 text-xs font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest ${
+          justAdded
+            ? 'border-[#1A4733] bg-[#1A4733] text-white cursor-default'
+            : isDisabled
+              ? 'border-forest/10 bg-creamSoft/60 text-forestDeep/50 cursor-not-allowed'
+              : 'border-[#CFC9B6] bg-[#F5F1E4] text-[#0B3B2E] hover:border-[#1A4733] hover:bg-[#EFEADB] cursor-pointer'
+        }`}
+        onClick={handleAdd}
+        whileTap={isDisabled || prefersReducedMotion ? undefined : { scale: 0.97 }}
+      >
+        {justAdded && !prefersReducedMotion && (
+          <motion.span
+            aria-hidden="true"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+            style={{ transformOrigin: 'left center' }}
+            className="absolute inset-0 bg-[#1A4733]"
+          />
+        )}
+        {justAdded ? (
+          <span className="relative z-10 inline-flex items-center gap-2">
+            <motion.span
+              initial={prefersReducedMotion ? false : { scale: 0.5, rotate: -20 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={prefersReducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 450, damping: 20 }}
+            >
+              <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
+            </motion.span>
+            Added to page
+          </span>
+        ) : isDisabled ? (
+          <span>{reason ?? 'Unavailable'}</span>
+        ) : (
+          <span className="relative z-10 inline-flex items-center gap-2">
+            <svg viewBox="0 0 20 20" className="h-4 w-4 overflow-visible" fill="none" aria-hidden="true">
+              <motion.rect
+                x="3"
+                y="3"
+                width="14"
+                height="4.5"
+                rx="1.5"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                animate={isActive ? { y: -1.5 } : { y: 0 }}
+                transition={iconTransition}
+              />
+              <motion.rect
+                x="3"
+                y="10"
+                width="14"
+                height="7"
+                rx="1.5"
+                fill="#F5F1E4"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                animate={isActive ? { y: 1.5 } : { y: 0 }}
+                transition={iconTransition}
+              />
+              <path d="M10 11.7V15.3M8.2 13.5H11.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            Add
+          </span>
+        )}
+      </motion.button>
+    </motion.div>
+  );
 }
 
 export function SectionPicker({
@@ -31,11 +189,17 @@ export function SectionPicker({
   const addBlock = useDesignStore((s) => s.addBlock);
 
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const countBadgeRef = useRef<HTMLDivElement | null>(null);
+  const flightIdRef = useRef(0);
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [linkedPrompt, setLinkedPrompt] = useState<'checkout' | 'login' | null>(
     null,
   );
+  const [flyingSections, setFlyingSections] = useState<FlyingSection[]>([]);
+  const [countPulseKey, setCountPulseKey] = useState(0);
+  const prefersReducedMotion = useReducedMotion() ?? false;
+  const livePage = doc?.pages.find((entry) => entry.id === page.id) ?? page;
 
   useEffect(() => {
     if (!open) return;
@@ -61,7 +225,7 @@ export function SectionPicker({
       | null
       | undefined;
     if (!stored?.plan || !stored?.understanding) return [];
-    const pagePlan = stored.plan.pages.find((p) => p.name === page.name);
+    const pagePlan = stored.plan.pages.find((p) => p.name === livePage.name);
     if (!pagePlan) return [];
     const excluded = new Set(
       stored.understanding.excluded.map((e) => e.sectionKey),
@@ -72,14 +236,14 @@ export function SectionPicker({
       if (
         BLOCK_CATALOG_MAP[key] &&
         canSuggestSection(key, stored.plan.type, excluded) &&
-        !page.blocks.some((b) => b.type === key) &&
+        !livePage.blocks.some((b) => b.type === key) &&
         !out.includes(key)
       ) {
         out.push(key);
       }
     }
     return out;
-  }, [doc?.plan, page.name, page.blocks]);
+  }, [doc?.plan, livePage.name, livePage.blocks]);
 
   const filteredGroups = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -110,9 +274,9 @@ export function SectionPicker({
 
   if (!open) return null;
 
-  const atPageLimit = page.blocks.length >= 24;
+  const atPageLimit = livePage.blocks.length >= 24;
 
-  const handleCardSelect = (type: BlockType) => {
+  const handleCardSelect = (type: BlockType, source: DOMRect): boolean => {
     if (type === 'checkoutForm') {
       const hasCart = doc?.pages.some((p) =>
         p.blocks.some((b) => b.type === 'cart'),
@@ -122,7 +286,7 @@ export function SectionPicker({
       );
       if (!hasCart || !hasConfirm) {
         setLinkedPrompt('checkout');
-        return;
+        return false;
       }
     }
     if (type === 'loginForm') {
@@ -131,10 +295,37 @@ export function SectionPicker({
       );
       if (!hasReg) {
         setLinkedPrompt('login');
-        return;
+        return false;
       }
     }
-    onSelect(type);
+    if (onSelect(type) === false) return false;
+
+    setCountPulseKey((key) => key + 1);
+    if (!prefersReducedMotion) {
+      const sourceX = source.left + source.width / 2;
+      const sourceY = source.top + source.height / 2;
+      const target = countBadgeRef.current?.getBoundingClientRect();
+      if (target) {
+        const targetX = target.left + target.width / 2;
+        const targetY = target.top + target.height / 2;
+        setFlyingSections((sections) => [
+          ...sections,
+          {
+            id: flightIdRef.current++,
+            left: sourceX,
+            top: sourceY,
+            deltaX: targetX - sourceX,
+            deltaY: targetY - sourceY,
+            accent: type === 'announcementBar' ? '#B93822' : '#1A4733',
+          },
+        ]);
+      }
+    }
+    return true;
+  };
+
+  const handleFlightComplete = (id: number) => {
+    setFlyingSections((sections) => sections.filter((section) => section.id !== id));
   };
 
   const handleAddCheckoutFlow = () => {
@@ -174,9 +365,8 @@ export function SectionPicker({
   };
 
   const renderCard = (type: BlockType) => {
-    const friendly = FRIENDLY_BLOCKS[type];
     const entry = BLOCK_CATALOG_MAP[type];
-    const count = page.blocks.filter((b) => b.type === type).length;
+    const count = livePage.blocks.filter((b) => b.type === type).length;
     const atMax = count >= entry.maxPerPage;
     const disabled = atMax || atPageLimit || storageTooLarge;
     const reason = storageTooLarge
@@ -190,38 +380,14 @@ export function SectionPicker({
           : null;
 
     return (
-      <div
+      <SectionPickerCard
         key={type}
-        className={`flex flex-col justify-between gap-2 rounded-xl border p-3 ${
-          disabled
-            ? 'border-forest/10 bg-creamSoft/40 opacity-75'
-            : 'border-forest/15 bg-white hover:border-forest/40'
-        }`}
-      >
-        <div className="space-y-2">
-          <SectionThumbSvg type={type} />
-          <div>
-            <p className="text-sm font-semibold text-forestDeep">
-              {friendly.name}
-            </p>
-            <p className="text-xs text-forestDeep/75">{friendly.description}</p>
-            {reason ? (
-              <p className="mt-1 text-[11px] font-medium text-[#B8432F]">
-                {reason}
-              </p>
-            ) : null}
-          </div>
-        </div>
-        <Button
-          variant="secondary"
-          disabled={disabled}
-          aria-label={`Add ${friendly.name}`}
-          className="min-h-9! w-full px-3! py-1! text-xs!"
-          onClick={() => handleCardSelect(type)}
-        >
-          Add
-        </Button>
-      </div>
+        type={type}
+        disabled={disabled}
+        reason={reason}
+        prefersReducedMotion={prefersReducedMotion}
+        onAdd={handleCardSelect}
+      />
     );
   };
 
@@ -236,9 +402,51 @@ export function SectionPicker({
       }}
       className="fixed inset-0 z-50 flex items-start justify-center bg-forestDeep/45 px-4 pt-[8vh]"
     >
+      {flyingSections.map((section) => (
+        <motion.div
+          key={section.id}
+          aria-hidden="true"
+          initial={{ x: 0, y: 0, opacity: 0.95, scale: 0.9, rotate: -3 }}
+          animate={{
+            x: [0, section.deltaX * 0.48, section.deltaX],
+            y: [0, section.deltaY * 0.42 - 34, section.deltaY],
+            opacity: [0.95, 1, 0],
+            scale: [0.9, 1.04, 0.42],
+            rotate: [-3, 5, -8],
+          }}
+          transition={{ duration: 0.72, ease: [0.16, 1, 0.3, 1] }}
+          onAnimationComplete={() => handleFlightComplete(section.id)}
+          className="pointer-events-none fixed z-[80] w-20 rounded-lg border border-[#1A4733]/35 bg-[#FAF7EE] p-1.5 shadow-lg"
+          style={{ left: section.left - 32, top: section.top - 22 }}
+        >
+          <div className="h-2.5 w-full rounded-xs" style={{ backgroundColor: section.accent }} />
+          <div className="mt-1 h-1 w-10 rounded-full bg-[#C9C3B0]" />
+        </motion.div>
+      ))}
+
       <div className="flex h-[min(78vh,720px)] w-full max-w-4xl flex-col rounded-2xl border border-forest/20 bg-cream text-forestDeep shadow-2xl">
         <div className="flex items-center justify-between border-b border-forest/15 px-5 py-4">
-          <h2 className="font-display text-xl font-semibold">Add a section</h2>
+          <div className="flex items-center gap-3">
+            <h2 className="font-display text-xl font-semibold">Add a section</h2>
+            <motion.div
+              ref={countBadgeRef}
+              key={countPulseKey}
+              role="status"
+              aria-label={`${livePage.blocks.length} sections on page`}
+              initial={countPulseKey > 0 && !prefersReducedMotion ? { scale: 0.9 } : false}
+              animate={
+                prefersReducedMotion
+                  ? { scale: 1 }
+                  : countPulseKey > 0
+                    ? { scale: [1, 1.12, 1] }
+                    : { scale: 1 }
+              }
+              transition={{ duration: prefersReducedMotion ? 0 : 0.42, ease: [0.16, 1, 0.3, 1] }}
+              className="rounded-full border border-[#1A4733]/20 bg-white px-3 py-1.5 font-mono text-[11px] font-medium text-[#1A4733] shadow-sm"
+            >
+              {livePage.blocks.length} sections on page
+            </motion.div>
+          </div>
           <Button
             variant="ghost"
             aria-label="Close section picker"

@@ -211,7 +211,7 @@ export function TopBar({
   useDismissOnOutside(moreRef, moreOpen, () => setMoreOpen(false));
 
   return (
-    <header className="flex flex-wrap sm:flex-nowrap sm:h-14 items-center justify-between gap-1.5 sm:gap-2 border-b border-forest/15 bg-cream px-2 sm:px-3 py-1.5 sm:py-0 text-forestDeep">
+    <header className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-forest/15 bg-cream px-2 py-1.5 text-forestDeep sm:h-14 sm:flex-nowrap sm:gap-2 sm:px-3 sm:py-0">
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <KineticActionButton
           kind="exit"

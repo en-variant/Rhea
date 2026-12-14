@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence as MotionAnimatePresence } from 'motion/react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -510,11 +511,16 @@ export default function StudioClient() {
   }
 
   return (
-    <div
+    <motion.div
+      layout
+      transition={{
+        duration: prefersReduced ? 0 : 0.32,
+        ease: [0.16, 1, 0.3, 1],
+      }}
       data-tour="studio-overview"
       data-fullscreen={fullscreen ? 'true' : 'false'}
-      className={`${STUDIO_FONT_VARIABLES_CLASS} flex flex-col overflow-hidden bg-cream text-forestDeep font-sans ${
-        fullscreen ? 'fixed inset-0 z-40 h-dvh' : 'h-dvh'
+      className={`${STUDIO_FONT_VARIABLES_CLASS} flex h-dvh flex-col overflow-hidden bg-cream text-forestDeep font-sans lg:h-screen lg:overflow-hidden ${
+        fullscreen ? 'fixed inset-0 z-40' : ''
       }`}
     >
       {fullscreen ? (
@@ -705,12 +711,14 @@ export default function StudioClient() {
         ) : null}
       </main>
 
-      {advancedOpen ? (
-        <LazyAdvancedDrawer
-          open={advancedOpen}
-          onClose={() => setAdvancedOpen(false)}
-        />
-      ) : null}
+      <MotionAnimatePresence initial={false}>
+        {advancedOpen ? (
+          <LazyAdvancedDrawer
+            open={advancedOpen}
+            onClose={() => setAdvancedOpen(false)}
+          />
+        ) : null}
+      </MotionAnimatePresence>
 
       {tourOpen ? (
         <LazySpotlightTour
@@ -904,6 +912,6 @@ export default function StudioClient() {
           </motion.div>
         ) : null}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 }

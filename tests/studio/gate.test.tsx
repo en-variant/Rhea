@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pushMock = vi.fn();
 const replaceMock = vi.fn();
+let pathname = '/studio/gate';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock, replace: replaceMock }),
+  usePathname: () => pathname,
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -34,6 +36,7 @@ describe('Spec 4 A: Design gate, skip, and knowledge level', () => {
     });
     pushMock.mockReset();
     replaceMock.mockReset();
+    pathname = '/studio/gate';
     window.localStorage.clear();
     useDesignStore.getState().clearAll();
     useRheaStore.setState({
@@ -70,6 +73,29 @@ describe('Spec 4 A: Design gate, skip, and knowledge level', () => {
     });
     expect(window.localStorage.getItem(STUDIO_LEVEL_KEY)).toBe('basic');
     expect(pushMock).toHaveBeenCalledWith('/studio');
+  });
+
+  it('clears a pending action and unlocks both buttons when re-entering the gate', () => {
+    vi.useFakeTimers();
+    const view = render(<DesignGate />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start designing' }));
+    expect(
+      screen.getByRole('button', { name: 'Opening canvas...' }),
+    ).toBeTruthy();
+
+    pathname = '/workspace';
+    view.rerender(<DesignGate />);
+    pathname = '/studio/gate';
+    view.rerender(<DesignGate />);
+
+    expect(screen.getByRole('button', { name: 'Start designing' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Skip this part' })).toBeTruthy();
+
+    act(() => {
+      vi.advanceTimersByTime(520);
+    });
+    expect(pushMock).not.toHaveBeenCalled();
   });
 
   it('Skip this part logs decision, sets designSkipped, preserves saved design, and shows Brief wording', () => {

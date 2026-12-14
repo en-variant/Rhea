@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import fs from 'node:fs';
 import path from 'node:path';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AddPagePicker } from '@/components/studio/AddPagePicker';
 import { BlockRenderer } from '@/components/studio/blocks/BlockRenderer';
@@ -112,6 +112,43 @@ describe('Spec 4 E: Tier A catalogue, thumbnails, picker, and payment safety', (
     expect(NEVER_SUGGEST_ALWAYS.has('shopGrid')).toBe(true);
   });
 
+  it('flies an added section to the live count and marks it as already on the page', async () => {
+    const seededDoc = seedFromAnswers(null, [], {
+      requestText: 'We run a cosy cafe.',
+    });
+    const page = seededDoc.pages[0];
+    const cleanPage = {
+      ...page,
+      blocks: page.blocks.filter((block) => block.type !== 'announcementBar'),
+    };
+    const doc = {
+      ...seededDoc,
+      pages: seededDoc.pages.map((entry) => entry.id === page.id ? cleanPage : entry),
+    };
+    useDesignStore.setState({ doc, history: [], future: [] });
+    const previousCount = cleanPage.blocks.length;
+
+    render(
+      <SectionPicker
+        open
+        page={cleanPage}
+        storageTooLarge={false}
+        onSelect={(type) => useDesignStore.getState().addBlock(cleanPage.id, type).ok}
+        onClose={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole('status', { name: `${previousCount} sections on page` })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Notice strip' }));
+
+    expect((await screen.findByRole('button', { name: 'Added Notice strip to page' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(await screen.findByRole('status', { name: `${previousCount + 1} sections on page` })).toBeTruthy();
+    const noticeCard = screen.getByText('Notice strip').closest('div.flex.flex-col');
+    await waitFor(() => {
+      expect(noticeCard?.querySelector('button')?.textContent).toContain('Already on this page');
+    }, { timeout: 1500 });
+  });
+
   it('has zero network calls, external embeds, or payment libraries in blocks/*.tsx', () => {
     const dir = path.resolve(process.cwd(), 'components/studio/blocks');
     const files = fs.readdirSync(dir).filter((f) => f.endsWith('.tsx'));
@@ -162,6 +199,28 @@ describe('Spec 4 E: Tier A catalogue, thumbnails, picker, and payment safety', (
     expect(pageNames).toContain('Checkout');
     expect(pageNames).toContain('Cart');
     expect(pageNames).toContain('Order confirmed');
+  });
+
+  it('keeps the page picker open and updates the deck badge after adding a template', () => {
+    const doc = seedFromAnswers(null, [], { siteName: 'Rhea' });
+    useDesignStore.setState({ doc, history: [], future: [] });
+
+    render(
+      <AddPagePicker
+        open={true}
+        pages={doc.pages}
+        onClose={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add About' }));
+
+    expect(useDesignStore.getState().doc?.pages).toHaveLength(doc.pages.length + 1);
+    expect(screen.getByRole('dialog', { name: 'Add a page' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Added About to Pages' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain(
+      `${doc.pages.length + 1} pages in deck`,
+    );
   });
 
   it('enforces raised limits of 12 pages and 24 blocks per page', () => {

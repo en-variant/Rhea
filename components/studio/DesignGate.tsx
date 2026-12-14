@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'motion/react';
 import { HandUnderline } from '@/components/HandUnderline';
 import { useRheaStore } from '@/lib/store';
@@ -35,6 +35,7 @@ const LEVEL_OPTIONS: ReadonlyArray<{
 ];
 
 export function DesignGate() {
+  const pathname = usePathname();
   const router = useRouter();
   const prefersReducedMotion = useReducedMotion() ?? false;
   const savedAt = useDesignStore((s) => s.doc?.savedAt);
@@ -52,6 +53,12 @@ export function DesignGate() {
     'start' | 'skip' | null
   >(null);
   const actionTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [lastPathname, setLastPathname] = useState(pathname);
+
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname);
+    setPendingAction(null);
+  }
 
   useEffect(() => {
     if (savedAt) {
@@ -59,14 +66,16 @@ export function DesignGate() {
     }
   }, [savedAt, router]);
 
-  useEffect(
-    () => () => {
-      if (actionTimeout.current) {
+  useEffect(() => {
+    if (pathname !== '/studio/gate') return;
+
+    return () => {
+      if (actionTimeout.current !== null) {
         clearTimeout(actionTimeout.current);
+        actionTimeout.current = null;
       }
-    },
-    [],
-  );
+    };
+  }, [pathname]);
 
   const handleStart = () => {
     setStudioLevel(level);
@@ -77,10 +86,11 @@ export function DesignGate() {
   const beginStart = () => {
     if (pendingAction) return;
     setPendingAction('start');
-    actionTimeout.current = setTimeout(
-      handleStart,
-      prefersReducedMotion ? 0 : 520,
-    );
+    actionTimeout.current = setTimeout(() => {
+      actionTimeout.current = null;
+      setPendingAction(null);
+      handleStart();
+    }, prefersReducedMotion ? 0 : 520);
   };
 
   const handleSkip = () => {
@@ -100,10 +110,11 @@ export function DesignGate() {
   const beginSkip = () => {
     if (pendingAction) return;
     setPendingAction('skip');
-    actionTimeout.current = setTimeout(
-      handleSkip,
-      prefersReducedMotion ? 0 : 420,
-    );
+    actionTimeout.current = setTimeout(() => {
+      actionTimeout.current = null;
+      setPendingAction(null);
+      handleSkip();
+    }, prefersReducedMotion ? 0 : 420);
   };
 
   const handleDecideLater = () => {

@@ -7,7 +7,6 @@ import {
   Check,
   CheckCircle2,
   Plus,
-  SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
@@ -23,6 +22,7 @@ import {
 } from '@/lib/studio/colour';
 import { contrast, onColor } from '@/lib/studio/contrast';
 import { STEP_PRIMARY_LABELS } from '@/lib/studio/copy';
+import { NextStepMorphButton } from '@/components/NextStepMorphButton';
 import { tokensToCssVars, tokensToDataAttrs } from '@/lib/studio/cssVars';
 import { deriveGradientCss } from '@/lib/studio/derive';
 import { STUDIO_FONT_STACKS } from '@/lib/studio/fontsLoader';
@@ -147,8 +147,12 @@ export function StepLook({ device, answers }: StepLookProps) {
   const applyCustomBlend = useDesignStore((s) => s.applyCustomBlend);
   const setStep = useDesignStore((s) => s.setStep);
   const setAdvancedOpen = useDesignStore((s) => s.setAdvancedOpen);
+  const advancedOpen = useDesignStore((s) => s.ui.advancedOpen);
 
   const prefersReduced = useReducedMotion() ?? false;
+  const [advancedHovered, setAdvancedHovered] = useState(false);
+  const [advancedFocused, setAdvancedFocused] = useState(false);
+  const advancedActive = advancedOpen || advancedHovered || advancedFocused;
   const [selectedLookId, setSelectedLookId] = useState<string | null>(null);
   const [textSizePulse, setTextSizePulse] = useState<{
     id: string;
@@ -296,7 +300,7 @@ export function StepLook({ device, answers }: StepLookProps) {
       {/* Left 40%: Look & Make it yours */}
       <div
         style={{ overflowAnchor: 'none' }}
-        className="min-h-0 overflow-x-hidden overflow-y-auto border-r border-forest/15 bg-cream p-5 pb-16 space-y-6"
+        className="min-h-0 overflow-x-hidden overflow-y-auto border-r border-forest/15 bg-cream p-5 space-y-6"
       >
         <section data-tour="look-cards">
           <div className="flex items-center justify-between gap-2">
@@ -1248,25 +1252,155 @@ export function StepLook({ device, answers }: StepLookProps) {
             )}
           </AnimatePresence>
 
-          <button
+          <motion.button
             type="button"
             data-tour="advanced"
-            onClick={() => setAdvancedOpen(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 text-xs font-medium text-forest underline underline-offset-4 hover:text-forestDeep cursor-pointer"
+            aria-expanded={advancedOpen}
+            onClick={() => setAdvancedOpen(!advancedOpen)}
+            onMouseEnter={() => setAdvancedHovered(true)}
+            onMouseLeave={() => setAdvancedHovered(false)}
+            onFocus={() => setAdvancedFocused(true)}
+            onBlur={() => setAdvancedFocused(false)}
+            className="group relative inline-flex min-h-10 cursor-pointer items-center gap-1.5 py-1 text-xs font-medium text-[#0B3B2E] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0B3B2E]"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            More options
-          </button>
+            <svg
+              viewBox="0 0 20 22"
+              className="h-4 w-4 overflow-visible"
+              fill="none"
+              aria-hidden="true"
+            >
+              <motion.line
+                y1="4.5"
+                y2="4.5"
+                animate={{ x1: advancedActive ? 1 : 2, x2: advancedActive ? 19 : 18 }}
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              <motion.circle
+                cy="4.5"
+                r="1.7"
+                fill="#F6F3EA"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                animate={{ cx: advancedActive ? 13 : 7 }}
+                transition={{
+                  type: prefersReduced ? 'tween' : 'spring',
+                  stiffness: 380,
+                  damping: 22,
+                  duration: prefersReduced ? 0 : undefined,
+                }}
+              />
+              <motion.line
+                y1="9.5"
+                y2="9.5"
+                animate={{ x1: advancedActive ? 1 : 2, x2: advancedActive ? 19 : 18 }}
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              <motion.circle
+                cy="9.5"
+                r="1.7"
+                fill="#F6F3EA"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                animate={{ cx: advancedActive ? 6 : 12.5 }}
+                transition={{
+                  type: prefersReduced ? 'tween' : 'spring',
+                  stiffness: 380,
+                  damping: 22,
+                  delay: prefersReduced ? 0 : 0.03,
+                }}
+              />
+              <motion.line
+                y1="14.5"
+                y2="14.5"
+                animate={{ x1: advancedActive ? 1 : 2, x2: advancedActive ? 19 : 18 }}
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              <motion.circle
+                cy="14.5"
+                r="1.7"
+                fill="#F6F3EA"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                animate={{ cx: advancedActive ? 14 : 9 }}
+                transition={{
+                  type: prefersReduced ? 'tween' : 'spring',
+                  stiffness: 380,
+                  damping: 22,
+                  delay: prefersReduced ? 0 : 0.06,
+                }}
+              />
+              <motion.line
+                x1="4"
+                y1="18.5"
+                x2="16"
+                y2="18.5"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                initial={false}
+                animate={{
+                  opacity: advancedActive ? 0.65 : 0,
+                  scaleX: advancedActive ? 1 : 0.3,
+                }}
+                transition={{ duration: prefersReduced ? 0 : 0.2 }}
+                style={{ transformOrigin: 'center' }}
+              />
+              <motion.path
+                d="M10 17.4v2.2m-1.1-1.1h2.2"
+                stroke="currentColor"
+                strokeWidth="1"
+                strokeLinecap="round"
+                initial={false}
+                animate={{
+                  opacity: advancedActive ? 0.8 : 0,
+                  scale: advancedActive ? 1 : 0.5,
+                }}
+                transition={{ duration: prefersReduced ? 0 : 0.18, delay: prefersReduced ? 0 : 0.06 }}
+                style={{ transformOrigin: 'center' }}
+              />
+            </svg>
+            <span className="relative inline-flex items-center gap-1">
+              <span>
+                More options
+              </span>
+              <motion.span
+                aria-hidden="true"
+                initial={false}
+                animate={{
+                  opacity: advancedActive ? 1 : 0,
+                  x: advancedActive ? 0 : -4,
+                  width: advancedActive ? 'auto' : 0,
+                }}
+                transition={{ duration: prefersReduced ? 0 : 0.18 }}
+                className="overflow-hidden font-bold text-[#1A4733]"
+              >
+                {advancedOpen ? '−' : '+'}
+              </motion.span>
+              <motion.span
+                aria-hidden="true"
+                initial={false}
+                animate={{ scaleX: advancedActive ? 1.06 : 1 }}
+                transition={{
+                  duration: prefersReduced ? 0 : 0.22,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="absolute -bottom-0.5 left-0 right-0 h-[1.5px] origin-center bg-[#0B3B2E]"
+              />
+            </span>
+          </motion.button>
         </section>
 
         <div className="flex justify-end pt-2">
-          <Button
-            variant="primary"
-            className="min-h-11! px-4! py-2! text-xs!"
+          <NextStepMorphButton
             onClick={() => setStep(2)}
-          >
-            {STEP_PRIMARY_LABELS[1]}
-          </Button>
+            secondaryLabel={STEP_PRIMARY_LABELS[1].slice('Next'.length)}
+          />
         </div>
       </div>
 

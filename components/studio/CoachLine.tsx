@@ -26,7 +26,7 @@ export function CoachLine({ step }: CoachLineProps) {
   return (
     <div
       aria-live="polite"
-      className="flex h-10 items-center gap-2 border-b border-forest/15 bg-creamSoft/60 px-4 text-xs font-medium text-forestDeep"
+      className="flex h-10 shrink-0 items-center gap-2 border-b border-forest/15 bg-creamSoft/60 px-4 text-xs font-medium text-forestDeep"
     >
       <Sparkles className="h-3.5 w-3.5 shrink-0 text-forest" aria-hidden="true" />
       <span className="truncate">{text}</span>

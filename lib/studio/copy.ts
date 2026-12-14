@@ -389,7 +389,7 @@ export const EMPTY_COPY = {
   addSection: '+ Add a section',
   addSectionHere: '+ Add a section here',
   tryingBanner:
-    'You are trying your site. Click around. Nothing is sent or saved.',
+    'Try-it mode: Click buttons, menu links, and actions as your visitors will.',
   nothingToFix: 'Nothing to fix. Looks good.',
   socketPrefix: 'You have not decided on',
   socketSuffix: 'yet.',
