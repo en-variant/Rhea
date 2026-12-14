@@ -38,7 +38,7 @@ export default function WorkspaceClient({ user }: { user: AuthUser }) {
     setAuthUser(null);
     setUser(null);
     setAuthChecked(true);
-    router.replace('/choose');
+    router.replace('/');
   }, [router, setAuthChecked, setAuthUser, setUser, user.id]);
 
   if (user.role === 'freelancer') {

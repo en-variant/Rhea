@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Copy, ExternalLink, FileCheck2, Globe, Printer, RefreshCw, Send } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { Check, Copy, ExternalLink, FileCheck2, Globe, Printer, RefreshCw, Rocket } from 'lucide-react';
+import { AnimatedButtonLabel } from '@/components/AnimatedButtonLabel';
 import { Button } from '@/components/ui/AuthPrimitives';
 import type { BriefSnapshotRecord, BriefSnapshotState } from '@/lib/snapshots/schema';
 import { useRheaStore } from '@/lib/store';
@@ -13,6 +15,7 @@ import { authFetch } from '@/lib/authFetch';
 
 export function BriefPackCard() {
   const router = useRouter();
+  const prefersReducedMotion = useReducedMotion() ?? false;
   const user = useRheaStore((s) => s.user);
   const analysis = useRheaStore((s) => s.analysis);
   const text = useRheaStore((s) => s.text);
@@ -33,6 +36,18 @@ export function BriefPackCard() {
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishedJobId, setPublishedJobId] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [sendPhase, setSendPhase] = useState<'idle' | 'flying' | 'sent'>('idle');
+  const openTimer = useRef<number | null>(null);
+  const sendTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (openTimer.current !== null) window.clearTimeout(openTimer.current);
+      if (sendTimer.current !== null) window.clearTimeout(sendTimer.current);
+    },
+    [],
+  );
 
   const confirmedSummary = answers
     .filter((a) => a.status === 'confirmed' && a.value)
@@ -117,15 +132,17 @@ export function BriefPackCard() {
     }
   };
 
-  const handleFindFreelancer = async () => {
+  const handleFindFreelancer = async (): Promise<boolean> => {
     if (isGuest) {
       router.push('/freelancers');
-      return;
+      return true;
     }
     const snap = snapshot && JSON.stringify(snapshot.state) === JSON.stringify(buildCurrentState()) ? snapshot : await createOrUpdateSnapshot();
     if (snap) {
       router.push(`/freelancers?snapshot=${encodeURIComponent(snap.id)}`);
+      return true;
     }
+    return false;
   };
 
   const handlePublishJob = async () => {
@@ -172,6 +189,47 @@ export function BriefPackCard() {
   };
 
   const printHref = snapshot ? `/brief/${snapshot.id}/print` : '/brief/local/print';
+  const handleOpenPrint = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    if (
+      prefersReducedMotion ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    if (opening || openTimer.current !== null) return;
+    setOpening(true);
+    openTimer.current = window.setTimeout(() => {
+      openTimer.current = null;
+      router.push(printHref);
+    }, 380);
+  };
+
+  const completeSend = async () => {
+    setSendPhase('sent');
+    const succeeded = await handleFindFreelancer();
+    if (!succeeded) setSendPhase('idle');
+  };
+
+  const handleSendClick = () => {
+    if (saving || sendPhase !== 'idle') return;
+    if (prefersReducedMotion) {
+      void completeSend();
+      return;
+    }
+
+    setSendPhase('flying');
+    sendTimer.current = window.setTimeout(() => {
+      sendTimer.current = null;
+      void completeSend();
+    }, 760);
+  };
 
   async function copyPrintLink() {
     try {
@@ -240,10 +298,23 @@ export function BriefPackCard() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href={printHref}
+            onClick={handleOpenPrint}
+            aria-busy={opening || undefined}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft"
           >
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            Open
+            <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center">
+              <ExternalLink
+                className={`h-3.5 w-3.5 ${
+                  opening ? 'animate-brief-open-launch text-[#1A3C2B]' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </span>
+            <AnimatedButtonLabel
+              idleText="Open"
+              activeText="Opening…"
+              isActive={opening}
+            />
           </Link>
           <Link
             href={printHref}
@@ -284,12 +355,48 @@ export function BriefPackCard() {
           ) : null}
           <button
             type="button"
-            disabled={saving}
-            onClick={() => void handleFindFreelancer()}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-forest px-3.5 py-1.5 text-xs font-semibold text-cream hover:bg-forestDeep disabled:opacity-50 cursor-pointer"
+            disabled={saving || sendPhase !== 'idle'}
+            aria-busy={sendPhase === 'flying' || saving || undefined}
+            onClick={handleSendClick}
+            className="brief-rocket-button relative inline-flex min-h-10 items-center gap-1.5 overflow-visible rounded-xl bg-forest px-3.5 py-1.5 text-xs font-semibold text-cream hover:bg-forestDeep disabled:opacity-60 cursor-pointer"
           >
-            <Send className="h-3.5 w-3.5" aria-hidden="true" />
-            Send to a freelancer
+            <span className="relative inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center overflow-visible">
+              <AnimatePresence mode="wait" initial={false}>
+                {sendPhase === 'sent' ? (
+                  <motion.span
+                    key="sent-check"
+                    initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.6 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.7 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
+                    className="inline-flex"
+                  >
+                    <Check className="h-3.5 w-3.5 text-[#8FD3A8]" aria-hidden="true" />
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="send-rocket"
+                    initial={false}
+                    className={`relative inline-flex ${
+                      sendPhase === 'flying' ? 'animate-brief-rocket-flight text-[#FCD34D]' : ''
+                    }`}
+                  >
+                    {sendPhase === 'flying' ? (
+                      <span
+                        className="animate-brief-rocket-trail pointer-events-none absolute -left-0.5 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-[#F59E0B]/80 blur-[1px]"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <Rocket className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </span>
+            <AnimatedButtonLabel
+              idleText="Send to a freelancer"
+              activeText="Sent!"
+              isActive={sendPhase === 'sent'}
+            />
           </button>
         </div>
       </div>

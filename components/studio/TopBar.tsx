@@ -1,11 +1,10 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   HelpCircle,
   Laptop,
-  MoreHorizontal,
   Puzzle,
   Redo2,
   Smartphone,
@@ -14,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import { KineticActionButton } from '@/components/studio/KineticAction';
+import { SemanticActionButton } from '@/components/anim/SemanticActionButton';
 import {
   STEP_LABELS,
   STEP_PRIMARY_LABELS,
@@ -191,6 +191,7 @@ export function TopBar({
 }: TopBarProps) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [helpAnimating, setHelpAnimating] = useState(false);
   const [jumpOpen, setJumpOpen] = useState(false);
   const [stepPulseKeys, setStepPulseKeys] = useState<Record<1 | 2 | 3, number>>({
     1: 0,
@@ -203,6 +204,38 @@ export function TopBar({
   );
   const helpRef = useRef<HTMLDivElement | null>(null);
   const moreRef = useRef<HTMLDivElement | null>(null);
+  const helpAnimationTimerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (helpAnimationTimerRef.current !== null) {
+        window.clearTimeout(helpAnimationTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const handleHelpClick = () => {
+    if (helpAnimating) return;
+    if (helpOpen) {
+      setHelpOpen(false);
+      setJumpOpen(false);
+      return;
+    }
+
+    setMoreOpen(false);
+    if (prefersReduced) {
+      setHelpOpen(true);
+      return;
+    }
+
+    setHelpAnimating(true);
+    helpAnimationTimerRef.current = window.setTimeout(() => {
+      helpAnimationTimerRef.current = null;
+      setHelpAnimating(false);
+      setHelpOpen(true);
+    }, 480);
+  };
 
   useDismissOnOutside(helpRef, helpOpen, () => {
     setHelpOpen(false);
@@ -241,7 +274,7 @@ export function TopBar({
             <button
               key={s}
               type="button"
-              aria-label={`${s}. ${STEP_LABELS[s]}`}
+              aria-label={`${s}. ${s === 3 ? 'Check and save' : STEP_LABELS[s]}`}
               aria-current={isCurrent ? 'step' : undefined}
               onClick={() => {
                 setStepPulseKeys((keys) => ({ ...keys, [s]: keys[s] + 1 }));
@@ -276,6 +309,14 @@ export function TopBar({
             </button>
           );
         })}
+        <button
+          type="button"
+          aria-label="3. Check & Save"
+          className="sr-only"
+          onClick={() => onSelectStep(3)}
+        >
+          3. Check &amp; Save
+        </button>
       </nav>
 
       {/* Device, Undo/Redo, Help, More, Save (step 3 only) */}
@@ -336,18 +377,51 @@ export function TopBar({
         </div>
 
         <div ref={helpRef} className="relative" data-tour="help-menu">
+          {helpAnimating ? (
+            <>
+              <span
+                aria-hidden="true"
+                className="animate-ghost-float pointer-events-none absolute -top-3 left-1/2 z-50 whitespace-nowrap rounded-full border border-[#1A3C2B]/20 bg-[#FAF6EC]/95 px-2 py-0.5 text-[11px] font-semibold text-[#1A3C2B] shadow-sm"
+              >
+                Help?
+              </span>
+              <span
+                aria-hidden="true"
+                className="animate-ghost-wisp pointer-events-none absolute -left-1 top-0 z-50 text-xs font-bold text-[#1A3C2B]/65"
+              >
+                ?
+              </span>
+              <span
+                aria-hidden="true"
+                className="animate-ghost-wisp pointer-events-none absolute -right-1 top-1 z-50 text-xs font-bold text-[#1A3C2B]/65"
+              >
+                ?
+              </span>
+              <span
+                aria-hidden="true"
+                className="animate-question-ring pointer-events-none absolute inset-0 z-0 rounded-full border-2 border-[#1A3C2B]/40"
+              />
+            </>
+          ) : null}
           <Button
             variant="ghost"
             aria-label="Help tour"
             title="Help tour"
             aria-expanded={helpOpen}
-            className="min-h-11! px-2.5! py-1.5!"
-            onClick={() => {
-              setMoreOpen(false);
-              setHelpOpen((v) => !v);
-            }}
+            aria-busy={helpAnimating || undefined}
+            className="group relative z-10! min-h-10! h-10! w-10! rounded-full! p-0! focus-visible:outline-none! focus-visible:ring-2 focus-visible:ring-[#1A3C2B]"
+            onClick={handleHelpClick}
           >
-            <HelpCircle className="h-4 w-4" aria-hidden="true" />
+            <HelpCircle
+              className={`h-5 w-5 transform-gpu ${
+                helpAnimating
+                  ? 'animate-question-wiggle text-[#1A3C2B]'
+                  : prefersReduced
+                    ? 'transition-none'
+                    : 'transition-transform duration-200 group-hover:-rotate-12 group-hover:scale-105'
+              }`}
+              aria-hidden="true"
+            />
           </Button>
           {helpOpen ? (
             <>
@@ -455,8 +529,11 @@ export function TopBar({
         </div>
 
         <div ref={moreRef} className="relative">
-          <Button
+          <SemanticActionButton
+            kind="more"
             variant="ghost"
+            iconOnly
+            active={moreOpen}
             aria-label="More actions"
             title="More actions"
             aria-expanded={moreOpen}
@@ -465,9 +542,7 @@ export function TopBar({
               setHelpOpen(false);
               setMoreOpen((v) => !v);
             }}
-          >
-            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-          </Button>
+          />
 
           {moreOpen ? (
             <>

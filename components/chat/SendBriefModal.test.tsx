@@ -56,4 +56,13 @@ describe('send brief from directory', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('You already sent this brief');
     expect(push).not.toHaveBeenCalled();
   });
+  it('reports an HTTP server failure instead of mislabeling it as a network error', async () => {
+    authFetch.mockResolvedValue({ ok:false, status:500, json:async()=>{throw new Error('not JSON');} });
+    mount();
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button',{name:'Send my brief'}));
+    expect(await screen.findByRole('alert')).toHaveTextContent('server could not send your brief');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Network error');
+    expect(push).not.toHaveBeenCalled();
+  });
 });

@@ -35,6 +35,16 @@ export interface FreelancerProfile {
   published?: boolean;
 }
 
+export const EMPTY_FREELANCER_PROFILE: FreelancerProfile = {
+  headline: '',
+  bio: '',
+  skills: [],
+  experienceYears: 0,
+  availability: 'available',
+  portfolioUrl: '',
+  published: false,
+};
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -91,6 +101,9 @@ export type AuthErrorCode =
   | 'invalid_credentials'
   | 'rate_limited'
   | 'unauthorized'
+  | 'forbidden'
+  | 'not_found'
+  | 'invalid_state'
   | 'disabled'
   | 'service_unavailable';
 
@@ -103,6 +116,18 @@ export function toPublicUser(user: UserRecord): AuthUser {
     ...(user.business ? { business: user.business } : {}),
     ...(user.focus ? { focus: user.focus } : {}),
     ...(user.hourlyRate ? { hourlyRate: user.hourlyRate } : {}),
-    ...(user.role === 'freelancer' && user.freelancerProfile ? { freelancerProfile: user.freelancerProfile } : {}),
+    ...(user.role === 'freelancer'
+      ? {
+          freelancerProfile: user.freelancerProfile ?? {
+            headline: '',
+            bio: '',
+            skills: [],
+            experienceYears: 0,
+            availability: 'available',
+            portfolioUrl: '',
+            published: false,
+          },
+        }
+      : {}),
   };
 }

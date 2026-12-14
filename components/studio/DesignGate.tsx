@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'motion/react';
+import { Check } from 'lucide-react';
 import { HandUnderline } from '@/components/HandUnderline';
 import { useRheaStore } from '@/lib/store';
 import {
@@ -11,7 +12,6 @@ import {
   type StudioKnowledgeLevel,
 } from '@/lib/studio/level';
 import { useDesignStore } from '@/lib/studio/store';
-import { StudioNavigation } from './StudioNavigation';
 
 const LEVEL_OPTIONS: ReadonlyArray<{
   value: StudioKnowledgeLevel;
@@ -51,7 +51,7 @@ export function DesignGate() {
     null,
   );
   const [pendingAction, setPendingAction] = useState<
-    'start' | 'skip' | null
+    'start' | 'skip' | 'later' | null
   >(null);
   const actionTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [lastPathname, setLastPathname] = useState(pathname);
@@ -123,6 +123,16 @@ export function DesignGate() {
     router.push('/workspace');
   };
 
+  const beginDecideLater = () => {
+    if (pendingAction) return;
+    setPendingAction('later');
+    actionTimeout.current = setTimeout(() => {
+      actionTimeout.current = null;
+      setPendingAction(null);
+      handleDecideLater();
+    }, prefersReducedMotion ? 0 : 420);
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent, idx: number) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
       e.preventDefault();
@@ -140,10 +150,8 @@ export function DesignGate() {
   };
 
   return (
-    <div className="min-h-dvh bg-cream text-forestDeep">
-      <StudioNavigation />
-
-      <main className="min-h-[calc(100dvh-65px)] bg-cream text-forestDeep flex items-center justify-center px-4 py-10">
+    <div className="flex min-h-0 flex-1 flex-col bg-cream text-forestDeep">
+      <main className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 py-10">
       <div className="w-full max-w-2xl rounded-2xl border border-forest/15 bg-creamSoft/60 p-6 sm:p-8 shadow-sm space-y-6">
         <div className="space-y-2">
           <h1 className="font-serif text-2xl sm:text-3xl text-forestDeep">
@@ -173,18 +181,28 @@ export function DesignGate() {
                   tabIndex={checked ? 0 : -1}
                   onClick={() => setLevel(opt.value)}
                   onKeyDown={(e) => handleKeyDown(e, idx)}
-                  className={`rounded-2xl border p-4 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
+                  className={`flex cursor-pointer items-center justify-between gap-4 rounded-2xl border p-4 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A3C2B] focus-visible:ring-offset-2 ${
                     checked
-                      ? 'border-forest bg-white ring-2 ring-forest'
-                      : 'border-forest/15 bg-white/70 hover:border-forest/40'
+                      ? 'border-[#1A3C2B] bg-[#1A3C2B] text-white'
+                      : 'border-[#E3DEC9] bg-[#FAF8F2] text-[#153022] hover:border-[#1A3C2B]/50 hover:bg-white'
                   }`}
                 >
-                  <p className="text-sm font-semibold text-forestDeep">
-                    {opt.title}
-                  </p>
-                  <p className="mt-0.5 text-xs text-forestDeep/75">
-                    {opt.description}
-                  </p>
+                  <div>
+                    <p className={`text-sm font-semibold ${checked ? 'text-white' : 'text-[#153022]'}`}>
+                      {opt.title}
+                    </p>
+                    <p className={`mt-0.5 text-xs ${checked ? 'text-[#DCE5DF]' : 'text-[#586A5E]'}`}>
+                      {opt.description}
+                    </p>
+                  </div>
+                  {checked && (
+                    <span
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/15 text-white"
+                      aria-hidden="true"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                    </span>
+                  )}
                 </div>
               );
             })}
@@ -402,11 +420,37 @@ export function DesignGate() {
           </motion.button>
           <button
             type="button"
-            onClick={handleDecideLater}
+            onClick={beginDecideLater}
             disabled={pendingAction !== null}
-            className="text-xs font-medium text-forest underline cursor-pointer px-2 py-2"
+            aria-label="Decide later from the brief page"
+            aria-busy={pendingAction === 'later'}
+            className="decide-later-link relative isolate inline-flex cursor-pointer items-center rounded-md px-2 py-2 text-xs font-medium text-[#2F4538] disabled:cursor-wait"
           >
-            Decide later from the brief page
+            {pendingAction === 'later' && (
+              <span
+                aria-hidden="true"
+                className="decide-later-link__highlight"
+              />
+            )}
+            <span className="decide-later-link__label">
+              {'Decide later from the brief page'.split('').map((char, idx) => (
+                <span
+                  key={idx}
+                  className={
+                    pendingAction === 'later'
+                      ? 'decide-later-link__character decide-later-link__character--animating'
+                      : 'decide-later-link__character'
+                  }
+                  style={
+                    pendingAction === 'later'
+                      ? { animationDelay: `${Math.min(idx * 4, 60)}ms` }
+                      : undefined
+                  }
+                >
+                  {char}
+                </span>
+              ))}
+            </span>
           </button>
         </div>
       </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, Menu, User, X } from 'lucide-react';
@@ -9,6 +9,7 @@ import { Logo } from '@/components/Logo';
 import { NotificationCenter } from '@/components/NotificationCenter';
 import { ThreeBackdrop } from '@/components/anim/ThreeBackdrop';
 import type { AuthUser } from '@/lib/auth';
+import { clearFreelancerGuestStorage } from '@/lib/freelancer-guest-storage';
 
 const NAV_ITEMS = [
   { href: '/freelancer', label: 'Home', exact: true },
@@ -30,19 +31,45 @@ export function FreelancerShell({
   const router = useRouter();
   const { authFetch, setUser } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutDialogOpen, setSignOutDialogOpen] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  async function handleLogout() {
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (signOutDialogOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!signOutDialogOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [signOutDialogOpen]);
+
+  function requestSignOut() {
+    setSignOutError(null);
+    setMobileOpen(false);
+    setSignOutDialogOpen(true);
+  }
+
+  async function confirmSignOut() {
     setSigningOut(true);
     try {
-      await fetch('/api/auth/logout', {
+      const response = await fetch('/api/auth/logout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: '{}',
       });
+      if (!response.ok) {
+        throw new Error('Sign out request failed.');
+      }
+      if (user.guest) clearFreelancerGuestStorage(user.id);
       setUser(null);
-      router.replace('/login');
-      router.refresh();
+      router.replace('/');
+    } catch {
+      setSignOutError('Could not sign out. Please try again.');
     } finally {
       setSigningOut(false);
     }
@@ -54,9 +81,15 @@ export function FreelancerShell({
       <header className="sticky top-0 z-30 border-b border-forest/15 bg-cream/95 backdrop-blur-xs">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-6">
-            <Link href="/freelancer" className="shrink-0">
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={requestSignOut}
+              aria-label="Open sign-out confirmation"
+              className="shrink-0 rounded-lg transition-colors hover:bg-forest/5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest disabled:opacity-60"
+            >
               <Logo variant="light" width={96} />
-            </Link>
+            </button>
 
             <nav className="hidden items-center gap-1 md:flex" aria-label="Freelancer navigation">
               {NAV_ITEMS.map((item) => {
@@ -94,12 +127,11 @@ export function FreelancerShell({
 
             <button
               type="button"
-              disabled={signingOut}
-              onClick={() => void handleLogout()}
+              onClick={requestSignOut}
               className="hidden items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3 py-2 text-sm font-medium text-forestDeep hover:bg-forest/5 disabled:opacity-60 sm:inline-flex cursor-pointer"
             >
               <LogOut className="h-4 w-4 text-forest" aria-hidden="true" />
-              <span>{signingOut ? 'Signing out...' : 'Sign out'}</span>
+              <span>Sign out</span>
             </button>
 
             <button
@@ -145,11 +177,10 @@ export function FreelancerShell({
                 </Link>
                 <button
                   type="button"
-                  disabled={signingOut}
-                  onClick={() => void handleLogout()}
+                  onClick={requestSignOut}
                   className="rounded-xl border border-forest/20 px-3 py-2 text-sm font-medium text-forestDeep cursor-pointer"
                 >
-                  {signingOut ? 'Signing out...' : 'Sign out'}
+                  Sign out
                 </button>
               </div>
             </nav>
@@ -160,6 +191,79 @@ export function FreelancerShell({
       <div className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         {children}
       </div>
+
+      <dialog
+        ref={dialogRef}
+        aria-labelledby="freelancer-signout-title"
+        aria-describedby="freelancer-signout-description"
+        aria-busy={signingOut}
+        className="freelancer-signout-dialog m-auto w-[calc(100%-2rem)] max-w-md border-0 bg-transparent p-0 text-[#153022]"
+        onCancel={(event) => {
+          event.preventDefault();
+          if (!signingOut) setSignOutDialogOpen(false);
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget && !signingOut) {
+            setSignOutDialogOpen(false);
+          }
+        }}
+      >
+        <div className="rounded-3xl border border-[#153022]/15 bg-[#FAF6EC] p-6 shadow-2xl sm:p-8">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2
+                id="freelancer-signout-title"
+                className="font-display text-2xl font-semibold tracking-tight text-[#153022]"
+              >
+                Sign out of Freelancer demo?
+              </h2>
+              <p
+                id="freelancer-signout-description"
+                className="mt-2 text-sm leading-relaxed text-[#153022]/80"
+              >
+                You will exit the Freelancer workspace and return to the start page.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={() => setSignOutDialogOpen(false)}
+              aria-label="Close sign-out confirmation"
+              className="rounded-lg p-1.5 text-[#153022]/70 transition-colors hover:bg-[#153022]/8 hover:text-[#153022] disabled:opacity-60"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+          {signOutError && (
+            <p
+              role="alert"
+              className="mt-4 rounded-xl border border-[#153022]/20 bg-white px-3.5 py-2 text-sm text-[#153022]"
+            >
+              {signOutError}
+            </p>
+          )}
+          <div className="mt-7 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              autoFocus
+              disabled={signingOut}
+              onClick={() => setSignOutDialogOpen(false)}
+              className="rounded-xl border border-[#153022]/20 bg-white px-4 py-2.5 text-sm font-medium text-[#153022] transition-colors hover:bg-[#153022]/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153022] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={() => void confirmSignOut()}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#153022] px-4 py-2.5 text-sm font-medium text-[#FAF6EC] transition-colors hover:bg-[#10251B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153022] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              {signingOut ? 'Signing out...' : 'Sign out'}
+            </button>
+          </div>
+        </div>
+      </dialog>
     </div>
   );
 }

@@ -149,10 +149,6 @@ describe('Auth routes & security invariants', () => {
     });
     expect(await repo.findUserByEmail('freelancer@example.com')).toMatchObject({
       role: 'freelancer',
-      freelancerProfile: {
-        headline: '',
-        published: false,
-      },
     });
     expect(repo.sessions.size).toBe(1);
     expect(extractCookie(response, getAccessCookieName())).toBeTruthy();

@@ -11,6 +11,7 @@ import {
   Maximize2,
   Redo2,
   Save,
+  Trash2,
   Undo2,
   X,
 } from 'lucide-react';
@@ -47,7 +48,6 @@ import { StepPages } from './StepPages';
 import { StepPlan, type StepPlanAiState } from './StepPlan';
 import { KineticActionButton } from './KineticAction';
 import { TopBar } from './TopBar';
-import { StudioNavigation } from './StudioNavigation';
 
 const LazyAdvancedDrawer = dynamic(
   () => import('./AdvancedDrawer').then((m) => m.AdvancedDrawer),
@@ -126,6 +126,7 @@ export default function StudioClient() {
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [activeToast, setActiveToast] = useState<ActiveToast | null>(null);
   const [toastPaused, setToastPaused] = useState(false);
+  const deletingBlockIds = useRef(new Set<string>());
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const [photosEnabled, setPhotosEnabled] = useState(false);
   const [rheaHydrated, setRheaHydrated] = useState(() =>
@@ -191,7 +192,7 @@ export default function StudioClient() {
 
   useEffect(() => {
     if (!visibleToast || toastPaused) return;
-    const ms = 6000;
+    const ms = visibleToast.kind === 'delete' ? 3000 : 6000;
     const timer = window.setTimeout(() => setActiveToast(null), ms);
     return () => window.clearTimeout(timer);
   }, [visibleToast, toastPaused]);
@@ -417,25 +418,54 @@ export default function StudioClient() {
     [openTopic, router, setCurrentStep],
   );
 
+  const showDeleteToast = useCallback(
+    (message: string) => {
+      setToastPaused(false);
+      setActiveToast({
+        id: Date.now(),
+        kind: 'delete',
+        message,
+        contextKey: toastContextKey,
+        actionSeq: useDesignStore.getState().lastActionSeq,
+      });
+    },
+    [toastContextKey],
+  );
+
   const handleDeleteWithToast = useCallback(
     (pageId: string, blockId: string, friendlyName: string) => {
+      if (deletingBlockIds.current.has(blockId)) return;
+      deletingBlockIds.current.add(blockId);
       const pageName =
         useDesignStore.getState().doc?.pages.find((p) => p.id === pageId)?.name ??
         'page';
-      const res = removeBlock(pageId, blockId);
-      if (res.ok) {
-        setToastPaused(false);
-        setActiveToast({
-          id: Date.now(),
-          kind: 'delete',
-          message: `${friendlyName} removed from ${pageName}.`,
-          contextKey: toastContextKey,
-          actionSeq: useDesignStore.getState().lastActionSeq,
-        });
+      const targets = Array.from(
+        document.querySelectorAll<HTMLElement>('.sc-block-wrap[data-block-id]'),
+      ).filter((element) => element.dataset.blockId === blockId);
+      const finishDelete = () => {
+        const res = removeBlock(pageId, blockId);
+        deletingBlockIds.current.delete(blockId);
+        if (!res.ok) {
+          targets.forEach((element) =>
+            element.classList.remove('studio-delete-exit'),
+          );
+          return;
+        }
+        showDeleteToast(`${friendlyName} removed from ${pageName}.`);
         setCoachMessage(COACH_MESSAGES.sectionRemoved(friendlyName));
+      };
+
+      if ((prefersReduced ?? false) || targets.length === 0) {
+        finishDelete();
+        return;
       }
+
+      targets.forEach((element) =>
+        element.classList.add('studio-delete-exit'),
+      );
+      window.setTimeout(finishDelete, 240);
     },
-    [removeBlock, setCoachMessage, toastContextKey],
+    [prefersReduced, removeBlock, setCoachMessage, showDeleteToast],
   );
 
   const handleSave = useCallback(() => {
@@ -507,7 +537,7 @@ export default function StudioClient() {
 
   if (!doc) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-cream text-forestDeep">
+      <div className="flex min-h-0 flex-1 items-center justify-center bg-cream text-forestDeep">
         <p className="text-sm font-medium">Preparing your Studio...</p>
       </div>
     );
@@ -522,11 +552,10 @@ export default function StudioClient() {
       }}
       data-tour="studio-overview"
       data-fullscreen={fullscreen ? 'true' : 'false'}
-      className={`${STUDIO_FONT_VARIABLES_CLASS} flex h-dvh flex-col overflow-hidden bg-cream text-forestDeep font-sans lg:h-screen lg:overflow-hidden ${
+      className={`${STUDIO_FONT_VARIABLES_CLASS} flex min-h-0 flex-1 flex-col bg-cream text-forestDeep font-sans lg:overflow-hidden ${
         fullscreen ? 'fixed inset-0 z-40' : ''
       }`}
     >
-      {!fullscreen && <StudioNavigation />}
       {fullscreen ? (
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-forest/15 bg-cream px-4 py-2 text-xs">
           <div className="flex items-center gap-3">
@@ -677,7 +706,7 @@ export default function StudioClient() {
         </div>
       ) : null}
 
-      <main className="flex min-h-0 flex-1 flex-col">
+      <main className="flex min-h-0 flex-1 flex-col lg:overflow-hidden">
         {step === 0 ? (
           <StepPlan
             requestText={requestText}
@@ -695,6 +724,7 @@ export default function StudioClient() {
                   }
                 : undefined
             }
+            onDeleteNotice={showDeleteToast}
           />
         ) : null}
         {step === 1 ? <StepLook device={device} answers={answers} /> : null}
@@ -711,6 +741,7 @@ export default function StudioClient() {
             answers={answers}
             onOpenQuestion={handleOpenQuestion}
             onSaveDesign={handleSave}
+            onFindFreelancer={() => router.push('/freelancers')}
           />
         ) : null}
       </main>
@@ -818,20 +849,49 @@ export default function StudioClient() {
             key={visibleToast.id}
             role="status"
             aria-live="polite"
-            onMouseEnter={() => setToastPaused(true)}
+            onMouseEnter={() => {
+              if (visibleToast.kind !== 'delete') setToastPaused(true);
+            }}
             onMouseLeave={() => setToastPaused(false)}
-            onFocus={() => setToastPaused(true)}
+            onFocus={() => {
+              if (visibleToast.kind !== 'delete') setToastPaused(true);
+            }}
             onBlur={() => setToastPaused(false)}
-            initial={prefersReduced ? false : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
+            initial={
+              prefersReduced
+                ? false
+                : { opacity: 0, y: 16, scale: 0.95 }
+            }
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={
+              prefersReduced
+                ? { opacity: 0 }
+                : {
+                    opacity: 0,
+                    y: 12,
+                    scale: 0.96,
+                    transition: {
+                      duration: 0.22,
+                      ease: [0.4, 0, 1, 1],
+                    },
+                  }
+            }
             transition={{
-              duration: prefersReduced ? 0 : 0.2,
+              duration: prefersReduced ? 0 : 0.26,
               ease: [0.33, 1, 0.68, 1],
             }}
-            className="fixed top-24 right-4 z-40 flex max-w-md flex-wrap items-center gap-3 rounded-2xl border border-cream/25 bg-forestDeep px-4 py-2.5 text-cream shadow-2xl"
+            className={`fixed top-24 right-4 z-40 flex max-w-md flex-wrap items-center gap-3 overflow-hidden rounded-2xl px-4 py-2.5 shadow-2xl ${
+              visibleToast.kind === 'delete'
+                ? 'border border-[#1A3C2B]/20 bg-[#1A3C2B] text-[#FAF6EC]'
+                : 'border border-cream/25 bg-forestDeep text-cream'
+            }`}
           >
-            {visibleToast.kind === 'saved' ? (
+            {visibleToast.kind === 'delete' ? (
+              <Trash2
+                className="h-4 w-4 shrink-0 text-[#8FD3A8]"
+                aria-hidden="true"
+              />
+            ) : visibleToast.kind === 'saved' ? (
               <CheckCircle2
                 className="h-4 w-4 text-coral shrink-0"
                 aria-hidden="true"
@@ -851,6 +911,17 @@ export default function StudioClient() {
               >
                 Use them
               </Button>
+            ) : null}
+            {visibleToast.kind === 'delete' ? (
+              <div className="absolute inset-x-0 bottom-0 h-1 bg-white/15">
+                <div
+                  key={visibleToast.id}
+                  className="studio-delete-toast__progress h-full bg-[#8FD3A8]"
+                  style={{
+                    animationPlayState: toastPaused ? 'paused' : 'running',
+                  }}
+                />
+              </div>
             ) : null}
             <span className="text-sm font-medium">{visibleToast.message}</span>
             {visibleToast.kind === 'delete' ? (

@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -16,7 +17,6 @@ import { ThreeDecisionOrb } from '@/components/anim/ThreeDecisionOrb';
 import { BriefActionBar } from '@/components/brief/BriefActionBar';
 import { BriefCard, BriefPoint } from '@/components/brief/BriefKit';
 import { BriefPackCard } from '@/components/brief/BriefPackCard';
-import { ChangeRequestPanel } from '@/components/ChangeRequestPanel';
 import { YourSiteSoFar } from '@/components/stage/YourSiteSoFar';
 import { DeliveryCheck } from '@/components/DeliveryCheck';
 import { EMPTY_STATES, ERROR_STATES, STEP_INTROS, pickCopy } from '@/lib/copy';
@@ -30,6 +30,7 @@ import { VisualDirectionSection } from '@/components/studio/VisualDirectionSecti
 import { appendOpenedAiBriefSections } from './aiBrief';
 
 export function StepBrief() {
+  const router = useRouter();
   const prefersReduced = useReducedMotion();
   const analysis = useRheaStore((s) => s.analysis);
   const answers = useRheaStore((s) => s.answers);
@@ -47,12 +48,18 @@ export function StepBrief() {
   const decisionLog = useRheaStore((s) => s.boardLog);
 
   const [exportingWord, setExportingWord] = useState(false);
+  const [editingDesign, setEditingDesign] = useState(false);
+  const [goingBack, setGoingBack] = useState(false);
   const wordPending = useRef(false);
   const [inspectedStamp, setInspectedStamp] = useState<{ topicId: string; seq: number } | null>(null);
   const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const editTimer = useRef<number | null>(null);
+  const backTimer = useRef<number | null>(null);
   useEffect(() => () => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
+    if (editTimer.current !== null) window.clearTimeout(editTimer.current);
+    if (backTimer.current !== null) window.clearTimeout(backTimer.current);
   }, []);
 
   const baseBrief = useMemo(() => {
@@ -114,6 +121,43 @@ export function StepBrief() {
     toastTimer.current = setTimeout(() => setToast(null), 2600);
   }
 
+  const designHref = designDoc?.savedAt ? '/studio?from=brief' : '/studio/gate';
+  function handleEditDesign(event: ReactMouseEvent<HTMLAnchorElement>) {
+    if (
+      prefersReduced ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    if (editingDesign) return;
+    setEditingDesign(true);
+    editTimer.current = window.setTimeout(() => {
+      editTimer.current = null;
+      router.push(designHref);
+    }, 480);
+  }
+
+  function handleBackToReview() {
+    if (goingBack) return;
+    if (prefersReduced) {
+      setCurrentStep(2);
+      return;
+    }
+
+    setGoingBack(true);
+    backTimer.current = window.setTimeout(() => {
+      backTimer.current = null;
+      setCurrentStep(2);
+    }, 300);
+  }
+
   async function copyToClipboard(content: string) {
     try {
       await navigator.clipboard.writeText(content);
@@ -162,29 +206,30 @@ export function StepBrief() {
     return success;
   }
 
-  function handleDownloadJson() {
-    let payload: string;
+  function handleDownloadJson(): boolean {
     try {
       const state = createBriefArchive({ ...briefPayload(), ...(designDoc && !designSkipped ? { design: designDoc } : {}) }).state;
-      payload = JSON.stringify(state);
+      const payload = JSON.stringify(state);
       if (new TextEncoder().encode(payload).byteLength > 500_000) throw new Error('The brief is too large to export.');
+
+      const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `rhea-${projectType}-brief.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      showToastMessage('JSON download started.');
+      return true;
     } catch (error) {
       showToastMessage(error instanceof Error ? error.message : 'Could not export brief.', true);
-      return;
+      return false;
     }
-    const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `rhea-${projectType}-brief.json`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
-    showToastMessage('JSON download started.');
   }
 
-  async function handleDownloadDocx() {
-    if (!liveBrief || wordPending.current) return;
+  async function handleDownloadDocx(): Promise<boolean> {
+    if (!liveBrief || wordPending.current) return false;
     wordPending.current = true;
     setExportingWord(true);
     try {
@@ -212,7 +257,14 @@ export function StepBrief() {
       anchor.remove();
       URL.revokeObjectURL(url);
       showToastMessage(previewWarning ? 'Word brief saved without rendered images. The design specification and interactive Rhea data are included.' : 'Word brief download started.', previewWarning);
-    } catch (error) { showToastMessage(error instanceof Error ? error.message : 'Could not export Word brief.', true); } finally { wordPending.current = false; setExportingWord(false); }
+      return true;
+    } catch (error) {
+      showToastMessage(error instanceof Error ? error.message : 'Could not export Word brief.', true);
+      return false;
+    } finally {
+      wordPending.current = false;
+      setExportingWord(false);
+    }
   }
 
   async function handleCopyBrief(): Promise<boolean> {
@@ -222,19 +274,25 @@ export function StepBrief() {
     return success;
   }
 
-  function handleDownloadMarkdown() {
-    if (!liveBrief) return;
-    const md = briefToMarkdown(liveBrief, { hasDraftEstimates });
-    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `rhea-${liveBrief.projectType}-brief.md`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    showToastMessage(`Downloading rhea-${liveBrief.projectType}-brief.md.`);
+  function handleDownloadMarkdown(): boolean {
+    if (!liveBrief) return false;
+    try {
+      const md = briefToMarkdown(liveBrief, { hasDraftEstimates });
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rhea-${liveBrief.projectType}-brief.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToastMessage(`Downloading rhea-${liveBrief.projectType}-brief.md.`);
+      return true;
+    } catch (error) {
+      showToastMessage(error instanceof Error ? error.message : 'Could not export brief.', true);
+      return false;
+    }
   }
 
   return (
@@ -279,19 +337,40 @@ export function StepBrief() {
               size={68}
             />
             <Link
-              href={designDoc?.savedAt ? '/studio?from=brief' : '/studio/gate'}
+              href={designHref}
+              onClick={handleEditDesign}
+              aria-busy={editingDesign || undefined}
+              aria-disabled={editingDesign || undefined}
               className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-forest/25 bg-cream px-3.5 py-2 text-xs font-medium text-forestDeep hover:border-forest hover:bg-creamSoft/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
             >
-              <Puzzle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center">
+                <Puzzle
+                  className={`h-3.5 w-3.5 ${
+                    editingDesign ? 'animate-brief-puzzle-jump text-[#1A3C2B]' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </span>
               {designDoc?.savedAt ? 'Edit my design' : 'Design your layout'}
             </Link>
             <button
               type="button"
-              onClick={() => setCurrentStep(2)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors cursor-pointer"
+              onClick={handleBackToReview}
+              disabled={goingBack}
+              aria-busy={goingBack || undefined}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-forest/20 bg-cream px-3.5 py-2.5 text-xs font-medium text-forestDeep hover:bg-creamSoft transition-colors disabled:cursor-wait"
             >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Back to review</span>
+              <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center">
+                <ArrowLeft
+                  className={`h-3.5 w-3.5 ${
+                    goingBack ? 'animate-brief-back-glide' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </span>
+              <span className={goingBack ? 'animate-brief-back-glide' : ''}>
+                Back to review
+              </span>
             </button>
           </div>
         </div>
@@ -647,10 +726,6 @@ export function StepBrief() {
       {hasDraftEstimates && (
         <p className="mt-4 text-xs text-forestDeep/70">Some estimates are drafts.</p>
       )}
-
-      <div className="mt-6">
-        <ChangeRequestPanel />
-      </div>
 
       {process.env.NEXT_PUBLIC_ENABLE_DELIVERY === 'true' && (
         <DeliveryCheck />

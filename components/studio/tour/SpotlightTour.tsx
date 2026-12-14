@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { RotateCcw, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
+import { SemanticActionButton } from '@/components/anim/SemanticActionButton';
 import type { StudioStep } from '@/lib/studio/copy';
 import type { StudioKnowledgeLevel } from '@/lib/studio/level';
 import type { DesignDoc } from '@/lib/studio/schema';
@@ -44,6 +45,107 @@ interface TargetRect {
   left: number;
   width: number;
   height: number;
+}
+
+interface TourCardPosition {
+  top: number;
+  left: number;
+  maxWidth: number;
+  maxHeight: number;
+  transform: 'none';
+}
+
+function getTourCardPosition(
+  targetRect: TargetRect | null,
+  viewportWidth: number,
+  viewportHeight: number,
+  measuredHeight: number,
+): TourCardPosition {
+  const margin = 16;
+  const gap = 16;
+  const bottomSafe = 88;
+  const rightEdge = Math.max(margin, viewportWidth - margin);
+  const bottomEdge = Math.max(margin, viewportHeight - bottomSafe);
+  const availableWidth = Math.max(0, rightEdge - margin);
+  const availableHeight = Math.max(0, bottomEdge - margin * 2);
+  const cardWidth = Math.min(460, availableWidth);
+  const cardHeight = Math.min(measuredHeight || 280, availableHeight);
+
+  if (!targetRect) {
+    return {
+      top: margin + (availableHeight - cardHeight) / 2,
+      left: (viewportWidth - cardWidth) / 2,
+      maxWidth: cardWidth,
+      maxHeight: availableHeight,
+      transform: 'none',
+    };
+  }
+
+  const targetRight = targetRect.left + targetRect.width;
+  const targetBottom = targetRect.top + targetRect.height;
+  const sideSlots = [
+    {
+      side: 'below',
+      width: availableWidth,
+      height: Math.max(0, bottomEdge - margin - targetBottom - gap),
+    },
+    {
+      side: 'right',
+      width: Math.max(0, rightEdge - targetRight - gap),
+      height: availableHeight,
+    },
+    {
+      side: 'left',
+      width: Math.max(0, targetRect.left - gap - margin),
+      height: availableHeight,
+    },
+    {
+      side: 'above',
+      width: availableWidth,
+      height: Math.max(0, targetRect.top - gap - margin),
+    },
+  ] as const;
+  const slot =
+    sideSlots.find(
+      (candidate) =>
+        candidate.width >= cardWidth && candidate.height >= cardHeight,
+    ) ??
+    sideSlots.reduce((best, candidate) =>
+      candidate.width * candidate.height > best.width * best.height
+        ? candidate
+        : best,
+    );
+  const maxWidth = Math.min(cardWidth, slot.width);
+  const maxHeight = slot.height;
+  const placedWidth = Math.min(cardWidth, maxWidth);
+  const placedHeight = Math.min(cardHeight, maxHeight);
+  const clamp = (value: number, min: number, max: number) =>
+    Math.min(Math.max(value, min), Math.max(min, max));
+  const centeredLeft = targetRect.left + targetRect.width / 2 - placedWidth / 2;
+  const centeredTop = targetRect.top + targetRect.height / 2 - placedHeight / 2;
+  let top = margin;
+  let left = margin;
+
+  switch (slot.side) {
+    case 'below':
+      top = targetBottom + gap;
+      left = clamp(centeredLeft, margin, rightEdge - placedWidth);
+      break;
+    case 'right':
+      left = targetRight + gap;
+      top = clamp(centeredTop, margin, bottomEdge - margin - placedHeight);
+      break;
+    case 'left':
+      left = targetRect.left - gap - placedWidth;
+      top = clamp(centeredTop, margin, bottomEdge - margin - placedHeight);
+      break;
+    case 'above':
+      top = targetRect.top - gap - placedHeight;
+      left = clamp(centeredLeft, margin, rightEdge - placedWidth);
+      break;
+  }
+
+  return { top, left, maxWidth, maxHeight, transform: 'none' };
 }
 
 interface DemoCue {
@@ -215,61 +317,6 @@ function syncPagesUiForTourStep(stepId: string): void {
   if (s.ui.openSectionId !== null) s.setOpenSectionId(null);
 }
 
-function computeCardPosition(
-  rect: TargetRect | null,
-  vwW: number,
-  vwH: number,
-): React.CSSProperties {
-  if (vwW < 640) {
-    return {};
-  }
-  if (!rect) {
-    return {
-      top: '50%',
-      left: '50%',
-      transform: 'translate(-50%, -50%)',
-    };
-  }
-  const cardW = 320;
-  const cardH = 280;
-  const gap = 14;
-  const margin = 16;
-
-  // 1. Right of target
-  if (rect.left + rect.width + gap + cardW <= vwW - margin) {
-    return {
-      top: Math.min(Math.max(margin, rect.top), Math.max(margin, vwH - cardH - margin)),
-      left: rect.left + rect.width + gap,
-    };
-  }
-  // 2. Left of target
-  if (rect.left - gap - cardW >= margin) {
-    return {
-      top: Math.min(Math.max(margin, rect.top), Math.max(margin, vwH - cardH - margin)),
-      left: rect.left - gap - cardW,
-    };
-  }
-  // 3. Below target
-  if (rect.top + rect.height + gap + cardH <= vwH - margin) {
-    return {
-      top: rect.top + rect.height + gap,
-      left: Math.min(Math.max(margin, rect.left), vwW - cardW - margin),
-    };
-  }
-  // 4. Above target
-  if (rect.top - gap - cardH >= margin) {
-    return {
-      top: rect.top - gap - cardH,
-      left: Math.min(Math.max(margin, rect.left), vwW - cardW - margin),
-    };
-  }
-  // 5. Safe bottom-right floating corner for full-screen views
-  return {
-    bottom: 20,
-    right: 20,
-  };
-}
-
 export function SpotlightTour({
   open,
   level,
@@ -281,9 +328,11 @@ export function SpotlightTour({
   onClose,
 }: SpotlightTourProps) {
   const prefersReduced = useReducedMotion() ?? false;
+  const overlayRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const snapshotRef = useRef<TourSnapshot | null>(null);
   const zoomedElRef = useRef<HTMLElement | null>(null);
+  const lastTargetRectRef = useRef<TargetRect | null>(null);
   const closedRef = useRef(false);
   const demoActiveDocRef = useRef<DesignDoc | null>(null);
   const deviceRef = useRef(device);
@@ -335,10 +384,7 @@ export function SpotlightTour({
 
   const [stepIdx, setStepIdx] = useState(initialIdx);
   const [targetRect, setTargetRect] = useState<TargetRect | null>(null);
-  const [viewport, setViewport] = useState<{ w: number; h: number }>({
-    w: typeof window !== 'undefined' ? window.innerWidth : 1280,
-    h: typeof window !== 'undefined' ? window.innerHeight : 800,
-  });
+  const [cardPosition, setCardPosition] = useState<TourCardPosition | null>(null);
   const [showMeActive, setShowMeActive] = useState(false);
   const [stepWarning, setStepWarning] = useState<TourWarning | null>(null);
   const [keepPromptPending, setKeepPromptPending] = useState<{
@@ -382,6 +428,63 @@ export function SpotlightTour({
 
   const safeStepIdx = Math.min(stepIdx, Math.max(0, steps.length - 1));
   const currentStep = steps[safeStepIdx] ?? null;
+
+  const updateCardPosition = useCallback(() => {
+    const card = cardRef.current;
+    if (!open || !card) return;
+
+    if (targetRect) {
+      lastTargetRectRef.current = targetRect;
+    }
+    const hasMissingTargetWarning = stepWarning?.kind === 'target';
+    const positionTarget =
+      currentStep?.id === 'studio-overview' || hasMissingTargetWarning
+        ? null
+        : targetRect ?? lastTargetRectRef.current;
+    if (currentStep?.id === 'studio-overview' || hasMissingTargetWarning) {
+      lastTargetRectRef.current = null;
+    }
+
+    const rect = card.getBoundingClientRect();
+    const nextPosition = getTourCardPosition(
+      positionTarget,
+      window.innerWidth,
+      window.innerHeight,
+      rect.height,
+    );
+    setCardPosition((current) =>
+      current &&
+      current.top === nextPosition.top &&
+      current.left === nextPosition.left &&
+      current.maxWidth === nextPosition.maxWidth &&
+      current.maxHeight === nextPosition.maxHeight
+        ? current
+        : nextPosition,
+    );
+  }, [open, targetRect, currentStep?.id, stepWarning?.kind]);
+
+  useLayoutEffect(() => {
+    updateCardPosition();
+  }, [updateCardPosition, showMeActive]);
+
+  useEffect(() => {
+    if (!open) {
+      lastTargetRectRef.current = null;
+      return;
+    }
+
+    const reposition = () => updateCardPosition();
+    window.addEventListener('resize', reposition);
+    const observer =
+      typeof ResizeObserver === 'undefined' || !cardRef.current
+        ? null
+        : new ResizeObserver(reposition);
+    if (observer && cardRef.current) observer.observe(cardRef.current);
+    return () => {
+      window.removeEventListener('resize', reposition);
+      observer?.disconnect();
+    };
+  }, [open, updateCardPosition]);
 
   const restoreDemoBaselineIfUnedited = useCallback(() => {
     const snap = snapshotRef.current;
@@ -454,7 +557,6 @@ export function SpotlightTour({
       if (cancelled) return;
       const vwW = window.innerWidth;
       const vwH = window.innerHeight;
-      setViewport({ w: vwW, h: vwH });
 
       if (currentStep.id === 'studio-overview') {
         cleanupZoom();
@@ -1168,9 +1270,9 @@ export function SpotlightTour({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Tab' && cardRef.current) {
+      if (e.key === 'Tab' && overlayRef.current) {
         const focusables = Array.from(
-          cardRef.current.querySelectorAll<HTMLElement>(
+          overlayRef.current.querySelectorAll<HTMLElement>(
             'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
           ),
         );
@@ -1294,13 +1396,7 @@ export function SpotlightTour({
             >
               Start over
             </Button>
-            <Button
-              variant="ghost"
-              className="min-h-10! px-3! py-1.5! text-xs!"
-              onClick={handleSkip}
-            >
-              Skip tour
-            </Button>
+            <SemanticActionButton kind="skip" variant="ghost" className="min-h-10! px-3! py-1.5! text-xs!" onClick={handleSkip} label="Skip tour" />
           </div>
         </div>
       </div>
@@ -1311,14 +1407,21 @@ export function SpotlightTour({
 
   const progressPct = Math.round(((safeStepIdx + 1) / steps.length) * 100);
   const isLast = safeStepIdx === steps.length - 1;
-  const desktopCardStyle = computeCardPosition(targetRect, viewport.w, viewport.h);
   const activeDemoCue =
     demoCue && demoCue.stepId === currentStep.id ? demoCue : null;
   const activeTourCue =
     tourCue && tourCue.stepId === currentStep.id ? tourCue : null;
 
   return (
-    <div data-tour-ui="true" className="fixed inset-0 z-[60] pointer-events-auto">
+    <div
+      ref={overlayRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={currentStep.title}
+      tabIndex={-1}
+      data-tour-ui="true"
+      className="fixed inset-0 z-[60] pointer-events-auto"
+    >
       {activeDemoCue?.rect ? (
         <div
           aria-hidden="true"
@@ -1362,148 +1465,139 @@ export function SpotlightTour({
 
       <div
         ref={cardRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={currentStep.title}
         tabIndex={-1}
-        style={desktopCardStyle}
-        data-tour-ui="true"
-        className="fixed z-[62] w-full max-w-[320px] rounded-2xl border border-forest/25 bg-cream p-5 text-forestDeep shadow-2xl outline-none transition-[top,left,bottom,right] duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto! max-sm:left-3! max-sm:right-3! max-sm:w-auto max-sm:max-w-none max-sm:max-h-[45vh] max-sm:overflow-y-auto"
+        data-tour-card="true"
+        style={
+          cardPosition ?? {
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+          }
+        }
+        className="fixed z-[62] flex max-h-[calc(100dvh-7rem)] w-[min(460px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-forest/25 bg-cream text-forestDeep shadow-2xl outline-none transition-[top,left,transform] duration-300 ease-out motion-reduce:transition-none"
       >
         <div className="sr-only" aria-live="polite">
           Step {safeStepIdx + 1} of {steps.length}. {currentStep.title}.{' '}
           {currentStep.text}
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] text-forestDeep/70">
-            Step {safeStepIdx + 1} of {steps.length}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={resetView}
-              className="inline-flex items-center gap-1 text-xs font-medium text-forestDeep/80 underline hover:text-forestDeep cursor-pointer"
-            >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              <span>Reset view</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleSkip}
-              className="text-xs font-medium text-forestDeep/80 underline hover:text-forestDeep cursor-pointer"
-            >
-              Skip tour
-            </button>
-          </div>
-        </div>
-
-        <div
-          role="progressbar"
-          aria-label="Tour progress"
-          aria-valuenow={safeStepIdx + 1}
-          aria-valuemin={1}
-          aria-valuemax={steps.length}
-          className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-forest/15"
-        >
-          <div
-            className="h-full bg-forest transition-all duration-300"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-
-        <AnimatePresence mode="sync" initial={false}>
-          <motion.div
-            key={currentStep.id}
-            initial={prefersReduced ? false : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
-            transition={{ duration: 0.18 }}
-          >
-            <h2 className="mt-3 font-display text-base font-semibold text-forestDeep">
-              {currentStep.title}
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-forestDeep/85">
-              {currentStep.text}
-            </p>
-          </motion.div>
-        </AnimatePresence>
-
-        {stepWarning ? (
-          <div
-            role="alert"
-            className="mt-3 rounded-xl border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950"
-          >
-            <p className="font-semibold">{stepWarning.message}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Button
-                variant="primary"
-                disabled={stepWarning.recoveryIndex === null}
-                className="min-h-9! px-3! py-1.5! text-xs!"
-                onClick={handleWarningBack}
-              >
-                Go to previous step
-              </Button>
-              <Button
-                variant="secondary"
-                className="min-h-9! px-3! py-1.5! text-xs!"
-                onClick={handleContinueAnyway}
-              >
-                Continue anyway
-              </Button>
+        <div className="min-h-0 flex-1 overflow-y-auto p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] text-forestDeep/70">
+              Step {safeStepIdx + 1} of {steps.length}
+            </span>
+            <div className="flex items-center gap-2">
+              <SemanticActionButton kind="reset" variant="link" onClick={resetView} label="Reset view" className="px-1! py-0.5! text-forestDeep/80!" />
+              <SemanticActionButton kind="skip" variant="link" onClick={handleSkip} label="Skip tour" className="px-1! py-0.5! text-forestDeep/80!" />
             </div>
           </div>
-        ) : null}
 
-        {currentStep.hasShowMe ? (
-          <div className="mt-3 space-y-2">
-            <Button
-              variant="secondary"
-              className="min-h-8! px-2.5! py-1! text-xs!"
-              onClick={() => setShowMeActive((v) => !v)}
-            >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              {showMeActive ? 'Hide example' : 'Show me'}
-            </Button>
-            {showMeActive ? (
-              <div
-                aria-label="Sandbox preview"
-                className="rounded-xl border border-forest/15 bg-white p-2.5 text-[11px] space-y-1.5"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="h-4 w-4 rounded-full bg-[#1F4D3A]" />
-                  <span className="h-4 w-4 rounded-full bg-[#B8432F]" />
-                  <span className="h-4 w-4 rounded-full bg-[#FAF6ED] border border-black/10" />
-                  <span className="font-medium text-forestDeep">
-                    Sandbox copy (discarded after this step)
-                  </span>
-                </div>
-                <p className="text-forestDeep/75">
-                  Your real design stays unchanged while you preview.
-                </p>
-              </div>
-            ) : null}
+          <div
+            role="progressbar"
+            aria-label="Tour progress"
+            aria-valuenow={safeStepIdx + 1}
+            aria-valuemin={1}
+            aria-valuemax={steps.length}
+            className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-forest/15"
+          >
+            <div
+              className="h-full bg-forest transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
           </div>
-        ) : null}
 
-        <div className="mt-4 flex items-center justify-between gap-2">
-          <Button
-            variant="secondary"
-            disabled={safeStepIdx === 0}
-            className="min-h-10! px-3! py-1.5! text-xs!"
-            onClick={handleBack}
-          >
-            Back
-          </Button>
-          <Button
-            variant="primary"
-            className="min-h-10! px-4! py-1.5! text-xs!"
-            onClick={handleNext}
-          >
-            {isLast ? 'Done' : 'Next'}
-          </Button>
+          <AnimatePresence mode="sync" initial={false}>
+            <motion.div
+              key={currentStep.id}
+              initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={{ duration: 0.18 }}
+            >
+              <h2 className="mt-3 font-display text-base font-semibold text-forestDeep">
+                {currentStep.title}
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-forestDeep/85">
+                {currentStep.text}
+              </p>
+            </motion.div>
+          </AnimatePresence>
+
+          {stepWarning ? (
+            <div
+              role="alert"
+              className="mt-3 rounded-xl border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950"
+            >
+              <p className="font-semibold">{stepWarning.message}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button
+                  variant="primary"
+                  disabled={stepWarning.recoveryIndex === null}
+                  className="min-h-9! px-3! py-1.5! text-xs!"
+                  onClick={handleWarningBack}
+                >
+                  Go to previous step
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="min-h-9! px-3! py-1.5! text-xs!"
+                  onClick={handleContinueAnyway}
+                >
+                  Continue anyway
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {currentStep.hasShowMe ? (
+            <div className="mt-3 space-y-2">
+              <Button
+                variant="secondary"
+                className="min-h-8! px-2.5! py-1! text-xs!"
+                onClick={() => setShowMeActive((v) => !v)}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                {showMeActive ? 'Hide example' : 'Show me'}
+              </Button>
+              {showMeActive ? (
+                <div
+                  aria-label="Sandbox preview"
+                  className="rounded-xl border border-forest/15 bg-white p-2.5 text-[11px] space-y-1.5"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="h-4 w-4 rounded-full bg-[#1F4D3A]" />
+                    <span className="h-4 w-4 rounded-full bg-[#B8432F]" />
+                    <span className="h-4 w-4 rounded-full bg-[#FAF6ED] border border-black/10" />
+                    <span className="font-medium text-forestDeep">
+                      Sandbox copy (discarded after this step)
+                    </span>
+                  </div>
+                  <p className="text-forestDeep/75">
+                    Your real design stays unchanged while you preview.
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
+
       </div>
+
+      <Button
+        variant="secondary"
+        disabled={safeStepIdx === 0}
+        className="fixed bottom-6 left-6 z-50 min-h-10! px-3! py-1.5! text-xs! shadow-lg"
+        onClick={handleBack}
+      >
+        Back
+      </Button>
+      <Button
+        variant="primary"
+        className="fixed bottom-6 right-6 z-50 min-h-10! px-4! py-1.5! text-xs! shadow-lg"
+        onClick={handleNext}
+      >
+        {isLast ? 'Finish' : 'Next'}
+      </Button>
     </div>
   );
 }

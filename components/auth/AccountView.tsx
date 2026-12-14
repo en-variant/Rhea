@@ -21,6 +21,7 @@ import {
   type FocusArea,
 } from '@/lib/auth';
 import { evaluatePassword } from '@/lib/auth/password-policy';
+import { clearFreelancerGuestStorage } from '@/lib/freelancer-guest-storage';
 
 const FOCUS_OPTIONS: readonly { value: FocusArea; label: string }[] = [
   { value: 'websites', label: 'Websites' },
@@ -107,8 +108,11 @@ export function AccountView({ initialUser }: { initialUser: AuthUser }) {
           body: '{}',
         });
         if (!response.ok) throw new Error('Could not sign out of guest mode. Please retry.');
+        if (accountUser.role === 'freelancer') {
+          clearFreelancerGuestStorage(accountUser.id);
+        }
         setUser(null);
-        router.push('/login');
+        router.replace('/');
       } catch (cause) {
         setAccountActionError(
           cause instanceof Error ? cause.message : 'Could not sign out of guest mode. Please retry.',
@@ -318,8 +322,7 @@ export function AccountView({ initialUser }: { initialUser: AuthUser }) {
       if (!response.ok) throw new Error('Could not sign out. Please retry.');
       if (accountUser.role === 'client') closeClientProject();
       setUser(null);
-      router.push('/login');
-      router.refresh();
+      router.replace('/');
     } catch (cause) {
       setAccountActionError(
         cause instanceof Error ? cause.message : 'Could not sign out. Please retry.',

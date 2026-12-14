@@ -3,6 +3,8 @@ import { Suspense } from 'react';
 import { Caveat, DM_Sans, Fraunces, JetBrains_Mono, Kalam } from 'next/font/google';
 import { AuthProvider } from '@/components/auth/AuthProvider';
 import { InteractiveEffects } from '@/components/InteractiveEffects';
+import { LoadingProvider } from '@/components/LoadingProvider';
+import { RheaIllusionLoader } from '@/components/RheaIllusionLoader';
 import { TransitionProvider } from '@/components/TransitionProvider';
 import './globals.css';
 import '../lib/rhea-motion.css';
@@ -86,12 +88,21 @@ export default function RootLayout({
     >
       <body className="paper-grain min-h-full flex flex-col text-forestDeep font-sans selection:bg-coral/25 selection:text-forestDeep">
         <AuthProvider>
-          <Suspense fallback={null}>
-            <TransitionProvider>
-              <div className="relative flex flex-1 flex-col">{children}</div>
-              <InteractiveEffects />
-            </TransitionProvider>
-          </Suspense>
+          <LoadingProvider initialBootMs={1800}>
+            <Suspense
+              fallback={
+                <RheaIllusionLoader
+                  variant="inline"
+                  label="Loading your project…"
+                />
+              }
+            >
+              <TransitionProvider>
+                <div className="relative flex flex-1 flex-col">{children}</div>
+                <InteractiveEffects />
+              </TransitionProvider>
+            </Suspense>
+          </LoadingProvider>
         </AuthProvider>
       </body>
     </html>

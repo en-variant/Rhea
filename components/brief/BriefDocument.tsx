@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { SnapshotScopeChanges } from '@/components/brief/ApprovedScopeChanges';
 import Link from 'next/link';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
@@ -356,6 +357,7 @@ export function BriefDocument({
           <span>Rhea Project Brief</span>
           <span>Version {snapshot.version}</span>
         </footer>
+        <SnapshotScopeChanges snapshotId={snapshot.id} />
       </main>
     </div>
   );

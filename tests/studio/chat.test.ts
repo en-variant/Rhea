@@ -87,7 +87,7 @@ describe('Spec 5 H-I, K: Brief requests, inbox, and chat security', () => {
     // Stranger cannot read
     const stranger = await getConversationForParticipant(c1.conversation.id, 'stranger_1');
     expect(stranger.ok).toBe(false);
-    if (!stranger.ok) expect(stranger.status).toBe(403);
+    if (!stranger.ok) expect(stranger.status).toBe(404);
 
     // Freelancer accepts and sends message
     const accepted = await updateConversationAction(c1.conversation.id, 'free_1', 'accept');
@@ -105,6 +105,7 @@ describe('Spec 5 H-I, K: Brief requests, inbox, and chat security', () => {
     expect(msgs.ok).toBe(true);
     if (msgs.ok) {
       expect(msgs.messages.length).toBe(2);
+      expect(msgs.conversation.clientUnread).toBe(0);
     }
     const inbox = await listConversationsForUser('client_1');
     const row = inbox.conversations.find((c) => c.id === c1.conversation.id);
@@ -158,6 +159,42 @@ describe('Spec 5 H-I, K: Brief requests, inbox, and chat security', () => {
     const afterBlock = await sendMessageInConversation(c2.conversation.id, 'client_b', 'blocked');
     expect(afterBlock.ok).toBe(false);
     if (!afterBlock.ok) expect(afterBlock.status).toBe(403);
+  });
+
+  it('cursor polling includes an out-of-order insert instead of permanently missing it', async () => {
+    const c1 = await createConversationRequest({
+      clientUserId: 'cursor_client',
+      clientName: 'Cursor Client',
+      freelancerUserId: 'cursor_free',
+      freelancerName: 'Cursor Free',
+      snapshotId: 'cursor_snap',
+      note: 'Hi',
+      isDemo: false,
+    });
+    expect(c1.ok).toBe(true);
+    if (!c1.ok) return;
+    await updateConversationAction(c1.conversation.id, 'cursor_free', 'accept');
+
+    const first = await sendMessageInConversation(c1.conversation.id, 'cursor_free', 'sequence one');
+    const second = await sendMessageInConversation(c1.conversation.id, 'cursor_free', 'sequence two');
+    expect(first.ok && second.ok).toBe(true);
+    if (!first.ok || !second.ok) return;
+
+    const mem = (globalThis as typeof globalThis & {
+      __rheaMessagesMem?: Array<{ conversationId: string }>;
+    }).__rheaMessagesMem;
+    mem?.reverse();
+
+    const initial = await listMessagesForParticipant(c1.conversation.id, 'cursor_client');
+    expect(initial.ok).toBe(true);
+    if (!initial.ok) return;
+    const firstId = initial.messages[0]?.id;
+    const polled = await listMessagesForParticipant(c1.conversation.id, 'cursor_client', firstId);
+    expect(polled.ok).toBe(true);
+    if (polled.ok) {
+      expect(polled.messages.map((message) => message.body)).toContain('sequence one');
+      expect(polled.messages.map((message) => message.body)).toContain('sequence two');
+    }
   });
 });
 

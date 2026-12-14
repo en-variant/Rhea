@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatedButtonLabel } from '@/components/AnimatedButtonLabel';
 import { Check, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import {
@@ -142,7 +143,7 @@ export function ArtisticAddPageCard({
           }}
           className="relative z-10 inline-flex items-center justify-center gap-2.5 whitespace-nowrap"
         >
-          <span className="relative inline-flex h-5 w-5 items-center justify-center" aria-hidden="true">
+          <span className="relative inline-flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden" aria-hidden="true">
             <AnimatePresence initial={false} mode="wait">
               {justAdded ? (
                 <motion.span
@@ -219,12 +220,12 @@ export function ArtisticAddPageCard({
               )}
             </AnimatePresence>
           </span>
-          <span>
-            {disabled
-              ? '12 page limit reached'
-              : justAdded
-                ? `Added ${template.name} to Pages`
-                : `Add ${template.name}`}
+          <span className="min-w-0 overflow-hidden whitespace-nowrap">
+            <AnimatedButtonLabel
+              idleText={disabled ? '12 page limit reached' : `Add ${template.name}`}
+              activeText={`Added ${template.name} to Pages`}
+              isActive={justAdded && !disabled}
+            />
           </span>
         </motion.span>
       </motion.button>

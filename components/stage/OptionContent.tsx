@@ -8,6 +8,7 @@ import { previewRegistry } from './registry';
 import { ProcessStrip } from './examples/ProcessStrip';
 import { TradeoffBars } from './examples/TradeoffBars';
 import { TopicIllustration } from './examples/TopicIllustration';
+import { AnimatedTryHint } from '@/components/anim/SemanticActionButton';
 
 interface OptionContentProps {
   topic: ChecklistTopic;
@@ -125,11 +126,5 @@ function InteractionHint({
   visible: boolean;
   className?: string;
 }) {
-  if (!visible) return null;
-  return (
-    <p className={`mb-2 inline-flex items-center gap-2 text-xs text-neutral-700 ${className}`}>
-      <span className="h-2 w-2 rounded-full bg-[#1F4D3A]" aria-hidden="true" />
-      Try clicking
-    </p>
-  );
+  return <AnimatedTryHint visible={visible} label="Try clicking" className={className} />;
 }

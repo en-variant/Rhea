@@ -15,6 +15,7 @@ import type {
   SessionRecord,
   UserRecord,
 } from './types';
+import { ensureMongoIndex } from '@/lib/mongo-indexes';
 
 const globalForMongo = globalThis as typeof globalThis & {
   __rheaMongoClient?: MongoClient;
@@ -54,33 +55,13 @@ export async function ensureAuthIndexes(db?: Db): Promise<void> {
     const run = async () => {
       const targetDb = db ?? (await getDb());
       await Promise.all([
-        targetDb
-          .collection<UserRecord>('users')
-          .createIndex({ email: 1 }, { unique: true, name: 'users_email_unique' }),
-        targetDb
-          .collection<SessionRecord>('sessions')
-          .createIndex(
-            { expiresAt: 1 },
-            { expireAfterSeconds: 0, name: 'sessions_expires_ttl' },
-          ),
-        targetDb
-          .collection<SessionRecord>('sessions')
-          .createIndex({ userId: 1 }, { name: 'sessions_user_id' }),
-        targetDb
-          .collection<SessionRecord>('sessions')
-          .createIndex({ refreshHash: 1 }, { name: 'sessions_refresh_hash' }),
-        targetDb
-          .collection<RateLimitRecord>('rate_limits')
-          .createIndex(
-            { expiresAt: 1 },
-            { expireAfterSeconds: 0, name: 'rate_limits_expires_ttl' },
-          ),
-        targetDb
-          .collection<RateLimitRecord>('rate_limits')
-          .createIndex({ key: 1 }, { unique: true, name: 'rate_limits_key_unique' }),
-        targetDb
-          .collection<BriefRecord>('briefs')
-          .createIndex({ userId: 1 }, { name: 'briefs_user_id' }),
+        ensureMongoIndex(targetDb.collection<UserRecord>('users'), 'users', { email: 1 }, { unique: true }),
+        ensureMongoIndex(targetDb.collection<SessionRecord>('sessions'), 'sessions', { expiresAt: 1 }, { expireAfterSeconds: 0 }),
+        ensureMongoIndex(targetDb.collection<SessionRecord>('sessions'), 'sessions', { userId: 1 }),
+        ensureMongoIndex(targetDb.collection<SessionRecord>('sessions'), 'sessions', { refreshHash: 1 }),
+        ensureMongoIndex(targetDb.collection<RateLimitRecord>('rate_limits'), 'rate_limits', { expiresAt: 1 }, { expireAfterSeconds: 0 }),
+        ensureMongoIndex(targetDb.collection<RateLimitRecord>('rate_limits'), 'rate_limits', { key: 1 }, { unique: true }),
+        ensureMongoIndex(targetDb.collection<BriefRecord>('briefs'), 'briefs', { userId: 1 }),
       ]);
     };
     const promise = run().catch((error) => {
@@ -334,6 +315,34 @@ class MongoAuthRepo implements AuthRepo {
   async countBriefsByUserId(userId: string): Promise<number> {
     const { briefs } = await this.collections();
     return briefs.countDocuments({ userId });
+  }
+
+  async createBriefIfMissing(input: SaveBriefInput): Promise<BriefRecord> {
+    const { briefs } = await this.collections();
+    const id = input._id ?? randomUUID();
+    const now = new Date();
+    try {
+      await briefs.updateOne(
+        { _id: id, userId: input.userId },
+        {
+          $setOnInsert: {
+            _id: id,
+            userId: input.userId,
+            title: input.title,
+            state: input.state,
+            updatedAt: now,
+          },
+        },
+        { upsert: true },
+      );
+    } catch (error) {
+      if (!(error instanceof MongoServerError) || error.code !== 11000) throw error;
+    }
+    const existing = await briefs.findOne({ _id: id });
+    if (!existing || existing.userId !== input.userId) {
+      throw new Error('Could not create the received project for this account.');
+    }
+    return existing;
   }
 
   async saveBrief(input: SaveBriefInput): Promise<BriefRecord> {

@@ -1,15 +1,22 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { DecisionPuzzleTeaser } from '@/components/steps/DecisionPuzzleTeaser';
 import { StepBrief } from '@/components/steps/StepBrief';
 import { useRheaStore } from '@/lib/store';
 
+const pushMock = vi.hoisted(() => vi.fn());
+
 vi.mock('@/components/anim/ThreeDecisionOrb', () => ({ ThreeDecisionOrb: () => null }));
 vi.mock('@/components/stage/YourSiteSoFar', () => ({ YourSiteSoFar: () => null }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock, replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 beforeEach(() => {
+  pushMock.mockReset();
   useRheaStore.setState(useRheaStore.getInitialState(), true);
   useRheaStore.getState().setUser({ id: 'client-1', name: 'Client', email: 'client@example.com', role: 'client' });
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -26,6 +33,7 @@ beforeEach(() => {
   } });
 });
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
@@ -80,6 +88,34 @@ function renderBrief() {
 }
 
 describe('Brief feedback', () => {
+  it('animates Brief navigation before continuing and respects the action order', () => {
+    vi.useFakeTimers();
+    renderBrief();
+
+    const designLink = screen.getByRole('link', { name: /Design your layout/ });
+    fireEvent.click(designLink);
+    expect(designLink).toHaveAttribute('aria-busy', 'true');
+    expect(pushMock).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(479);
+    });
+    expect(pushMock).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(pushMock).toHaveBeenCalledWith('/studio/gate');
+
+    const backButton = screen.getByRole('button', { name: 'Back to review' });
+    fireEvent.click(backButton);
+    expect(useRheaStore.getState().currentStep).toBe(4);
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(useRheaStore.getState().currentStep).toBe(2);
+  });
+
   it('shows the five handoff actions without obsolete question formats', () => {
     renderBrief();
 

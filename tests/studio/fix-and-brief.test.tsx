@@ -53,7 +53,7 @@ describe('Studio Fix for me & Brief reference photos', () => {
     expect(contrast(fixed.text, fixed.surface)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('fixes contrast issues and shows a visible popup when clicking Fix for me', () => {
+  it('fixes contrast issues and shows a visible popup when clicking Fix for me', async () => {
     const doc = useDesignStore.getState().doc!;
     useDesignStore.getState().setTokenGroup('colors', {
       ...doc.tokens.colors,
@@ -67,13 +67,14 @@ describe('Studio Fix for me & Brief reference photos', () => {
         answers={[]}
         onOpenQuestion={() => {}}
         onSaveDesign={() => {}}
+        onFindFreelancer={() => {}}
       />,
     );
 
     const fixBtn = screen.getByRole('button', { name: 'Fix for me' });
     fireEvent.click(fixBtn);
 
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText('Contrast issues fixed')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
