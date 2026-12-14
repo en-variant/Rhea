@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import Link from 'next/link';
 import { ChevronRight, FileText, LogIn, LogOut, Menu, MessageSquare, RotateCcw, SlidersHorizontal, Sparkles, UserCircle2, UserPlus, Users } from 'lucide-react';
 import { Logo, LogoIcon } from '@/components/Logo';
@@ -138,7 +139,6 @@ export function AppHeader({
             aiConsent={aiConsent}
             aiEnabled={aiEnabled}
             onSetAiEnabled={onSetAiEnabled}
-            unreadCount={unreadCount}
           /></div>
         }
       />
