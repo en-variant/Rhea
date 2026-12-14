@@ -44,6 +44,7 @@ export const LoginSchema = z
     email: EmailSchema,
     password: z.string().min(1).max(128),
     remember: z.boolean().optional(),
+    expectedRole: RoleSchema.optional(),
   })
   .strict();
 

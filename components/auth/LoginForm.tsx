@@ -108,10 +108,21 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
     setSubmitting(true);
 
     try {
+      const expectedRole =
+        nextPath.startsWith('/freelancer')
+          ? 'freelancer'
+          : nextPath.startsWith('/client')
+            ? 'client'
+            : undefined;
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), password, remember }),
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+          remember,
+          ...(expectedRole ? { expectedRole } : {}),
+        }),
       });
 
       const payload = (await response.json().catch(() => ({}))) as {
@@ -144,6 +155,19 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
             fieldId: 'login-email',
             message:
               'Accounts are unavailable right now. Please try again later.',
+          },
+        ]);
+        focusSummary();
+        return;
+      }
+
+      if (response.status === 403 || payload.code === 'forbidden') {
+        setSummaryErrors([
+          {
+            fieldId: 'login-email',
+            message:
+              payload.message ||
+              'This account belongs to the other role. Please sign in on the matching side.',
           },
         ]);
         focusSummary();

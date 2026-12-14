@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
       return authError(400, 'invalid_input', 'Enter a valid email and password.');
     }
 
-    const { email, password, remember } = parsed.data;
+    const { email, password, remember, expectedRole } = parsed.data;
     const ip = getClientIp(request);
     const rateKey = makeRateLimitKey(ip, 'login', email);
     const limit = await checkRateLimit(repo, rateKey, LOGIN_MAX_FAILURES);
@@ -71,6 +71,15 @@ export async function POST(request: NextRequest) {
     }
 
     await clearRateLimit(repo, rateKey);
+
+    if (expectedRole && user.role !== expectedRole) {
+      const accountSide = user.role === 'client' ? 'Client' : 'Freelancer';
+      return authError(
+        403,
+        'forbidden',
+        `This account is registered as a ${accountSide}. Please sign in through the ${accountSide} side.`,
+      );
+    }
 
     const family = randomUUID();
     const accessToken = await signAccessToken({ sub: user._id, role: user.role });
