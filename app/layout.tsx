@@ -4,6 +4,7 @@ import { Caveat, DM_Sans, Fraunces, JetBrains_Mono, Kalam } from 'next/font/goog
 import { AuthProvider } from '@/components/auth/AuthProvider';
 import { DevClearStorageButton } from '@/components/DevClearStorageButton';
 import { InteractiveEffects } from '@/components/InteractiveEffects';
+import { RheaIllusionLoaderGate } from '@/components/RheaIllusionLoaderGate';
 import { TransitionProvider } from '@/components/TransitionProvider';
 import './globals.css';
 import '../lib/rhea-motion.css';
@@ -92,6 +93,7 @@ export default function RootLayout({
               <div className="relative flex flex-1 flex-col">{children}</div>
               <InteractiveEffects />
               <DevClearStorageButton />
+              <RheaIllusionLoaderGate />
             </TransitionProvider>
           </Suspense>
         </AuthProvider>

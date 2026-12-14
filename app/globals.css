@@ -1243,6 +1243,118 @@ button[data-interactive-selected="true"] {
   animation: skipForwardGlide 320ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
+/* Notebook drafting canvas and optical-illusion loader */
+.bg-drafting-dots {
+  background-color: #F5F1E6;
+  background-image: radial-gradient(rgba(26, 60, 43, 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@keyframes illusionOrbitCW {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.03); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+@keyframes illusionOrbitCCW {
+  0% { transform: rotate(0deg) scale(0.98); }
+  50% { transform: rotate(-180deg) scale(1.04); }
+  100% { transform: rotate(-360deg) scale(0.98); }
+}
+
+@keyframes facetDepthFlip {
+  0%, 100% {
+    transform: perspective(260px) rotateY(0deg) rotateX(0deg) scale(1);
+    opacity: 0.88;
+  }
+  25% {
+    transform: perspective(260px) rotateY(28deg) rotateX(14deg) scale(0.92);
+    opacity: 1;
+  }
+  50% {
+    transform: perspective(260px) rotateY(0deg) rotateX(22deg) scale(1.06);
+    opacity: 0.78;
+  }
+  75% {
+    transform: perspective(260px) rotateY(-28deg) rotateX(-12deg) scale(0.94);
+    opacity: 1;
+  }
+}
+
+@keyframes maskTextReveal {
+  0% { transform: translateY(115%); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes bracketLeftIn {
+  0% { transform: translateX(12px); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes bracketRightIn {
+  0% { transform: translateX(-12px); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes bracketBreatheLeft {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-3px); }
+}
+
+@keyframes bracketBreatheRight {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(3px); }
+}
+
+@keyframes loaderCaptionIn {
+  from { transform: translateY(4px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.animate-illusion-cw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: illusionOrbitCW 14s linear infinite;
+}
+
+.animate-illusion-ccw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: illusionOrbitCCW 10s linear infinite;
+}
+
+.animate-facet-flip {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: facetDepthFlip 3.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.animate-mask-reveal {
+  animation: maskTextReveal 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-bracket-left {
+  animation: bracketLeftIn 700ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+
+.animate-bracket-right {
+  animation: bracketRightIn 700ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+
+.animate-bracket-breathe-left {
+  display: inline-block;
+  animation: bracketBreatheLeft 4s ease-in-out 900ms infinite;
+}
+
+.animate-bracket-breathe-right {
+  display: inline-block;
+  animation: bracketBreatheRight 4s ease-in-out 900ms infinite;
+}
+
+.animate-loader-caption {
+  animation: loaderCaptionIn 180ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-gear-spin,
   .animate-gear-spin-reverse,
@@ -1255,6 +1367,18 @@ button[data-interactive-selected="true"] {
   .animate-plus-rotate,
   .animate-card-skip-out,
   .animate-skip-forward {
+    animation: none !important;
+  }
+
+  .animate-illusion-cw,
+  .animate-illusion-ccw,
+  .animate-facet-flip,
+  .animate-mask-reveal,
+  .animate-bracket-left,
+  .animate-bracket-right,
+  .animate-bracket-breathe-left,
+  .animate-bracket-breathe-right,
+  .animate-loader-caption {
     animation: none !important;
   }
 
