@@ -2,17 +2,26 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const motionPreference = vi.hoisted(() => ({ reduced: false }));
+
+vi.mock('motion/react', () => ({
+  useReducedMotion: () => motionPreference.reduced,
+}));
+
 import { ChangeRequestPanel } from './ChangeRequestPanel';
 import { useRheaStore } from '@/lib/store';
 
 describe('ChangeRequestPanel add action', () => {
   beforeEach(() => {
+    motionPreference.reduced = false;
     useRheaStore.setState(useRheaStore.getInitialState(), true);
   });
 
   afterEach(() => {
     vi.useRealTimers();
     cleanup();
+    vi.unstubAllGlobals();
     useRheaStore.setState(useRheaStore.getInitialState(), true);
   });
 
@@ -60,5 +69,23 @@ describe('ChangeRequestPanel add action', () => {
 
     expect(screen.getByRole('button', { name: 'Add change request' })).toBeDisabled();
     expect(screen.queryByText('+1')).not.toBeInTheDocument();
+  });
+
+  it('adds immediately without motion when reduced motion is preferred', () => {
+    vi.useFakeTimers();
+    motionPreference.reduced = true;
+    render(<ChangeRequestPanel />);
+
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'New request' } });
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Additional work' } });
+    const button = screen.getByRole('button', { name: 'Add change request' });
+    fireEvent.click(button);
+
+    expect(useRheaStore.getState().changeRequests).toMatchObject([
+      { title: 'New request', description: 'Additional work' },
+    ]);
+    expect(screen.getByRole('button', { name: 'Added!' })).toBeInTheDocument();
+    expect(screen.queryByText('+1')).not.toBeInTheDocument();
+    expect(button.querySelector('.animate-plus-pop')).not.toBeInTheDocument();
   });
 });

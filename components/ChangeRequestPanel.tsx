@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Check, Plus } from 'lucide-react';
+import { useReducedMotion } from 'motion/react';
 import { AnimatedButtonLabel } from '@/components/AnimatedButtonLabel';
 import { impactForChange, requestBecomesAgreed } from '@/lib/changeRequests';
 import type { ChangeRequest } from '@/lib/schemas';
 import { useRheaStore } from '@/lib/store';
 
 export function ChangeRequestPanel() {
+  const prefersReducedMotion = useReducedMotion() ?? false;
   const projectType = useRheaStore((s) => s.projectType);
   const analysis = useRheaStore((s) => s.analysis);
   const requests = useRheaStore((s) => s.changeRequests);
@@ -46,6 +48,15 @@ export function ChangeRequestPanel() {
 
   function animateAddRequest() {
     if (!canAddRequest || addPhase !== 'idle') return;
+    if (prefersReducedMotion) {
+      setAddPhase('done');
+      addRequest();
+      resetTimeoutRef.current = window.setTimeout(() => {
+        setAddPhase('idle');
+      }, 1500);
+      return;
+    }
+
     setAddPhase('adding');
     addTimeoutRef.current = window.setTimeout(() => {
       setAddPhase('done');
@@ -84,7 +95,7 @@ export function ChangeRequestPanel() {
         </label>
       </div>
       <div className="relative mt-3 inline-flex">
-        {addPhase !== 'idle' && (
+        {addPhase !== 'idle' && !prefersReducedMotion && (
           <span
             aria-hidden="true"
             className="animate-plus-one-rise pointer-events-none absolute -top-5 right-2 z-20 rounded-full bg-[#153022] px-1.5 py-0.5 font-mono text-[11px] font-bold text-white shadow-xs"
