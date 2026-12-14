@@ -6,8 +6,6 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  Plus,
-  Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import type { Answer } from '@/lib/schemas';
@@ -47,6 +45,7 @@ import { BlockRenderer } from './blocks/BlockRenderer';
 import { CanvasRoot } from './CanvasRoot';
 import { DeviceFrame, type DeviceMode } from './DeviceFrame';
 import { applyTokensToElement } from './useCanvasTokens';
+import { SemanticActionButton } from '@/components/anim/SemanticActionButton';
 
 function getPreviewCanvasRoot(): HTMLElement | null {
   if (typeof document === 'undefined') return null;
@@ -308,21 +307,8 @@ export function StepLook({ device, answers }: StepLookProps) {
               Choose a look
             </h2>
             <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setSuggestLookHint((v) => !v)}
-                className="inline-flex items-center gap-1 text-xs font-medium text-forest underline cursor-pointer"
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Suggest a look
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowAllLooks((v) => !v)}
-                className="text-xs font-medium text-forest underline cursor-pointer"
-              >
-                {showAllLooks ? 'Show top 4' : 'Show all 12 looks'}
-              </button>
+              <SemanticActionButton kind="suggest" variant="link" active={suggestLookHint} onClick={() => setSuggestLookHint((value) => !value)} label="Suggest a look" className="px-1.5! py-1!" />
+              <SemanticActionButton kind="more-looks" variant="link" active={showAllLooks} onClick={() => setShowAllLooks((value) => !value)} label={showAllLooks ? 'Show top 4' : 'Show all 12 looks'} className="px-1.5! py-1!" />
             </div>
           </div>
           {suggestLookHint ? (
@@ -486,22 +472,8 @@ export function StepLook({ device, answers }: StepLookProps) {
             </div>
 
             <div data-tour="colour-suggest" className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="secondary"
-                className="min-h-9! px-2.5! py-1! text-xs!"
-                onClick={() => setSuggestColoursOpen((v) => !v)}
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Suggest a main colour</span>
-              </Button>
-              <Button
-                variant="secondary"
-                className="min-h-9! px-2.5! py-1! text-xs!"
-                onClick={() => setSuggestMatchingOpen((v) => !v)}
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Suggest matching colours</span>
-              </Button>
+              <SemanticActionButton kind="suggest" variant="secondary" active={suggestColoursOpen} className="min-h-9! px-2.5! py-1!" onClick={() => setSuggestColoursOpen((value) => !value)} label="Suggest a main colour" />
+              <SemanticActionButton kind="suggest" variant="secondary" active={suggestMatchingOpen} className="min-h-9! px-2.5! py-1!" onClick={() => setSuggestMatchingOpen((value) => !value)} label="Suggest matching colours" />
             </div>
 
             {suggestColoursOpen ? (
@@ -714,13 +686,7 @@ export function StepLook({ device, answers }: StepLookProps) {
                     ? '1 colour is set by hand. Reset it to follow Main colour.'
                     : `${doc.colorSystem!.manual.length} colours are set by hand. Reset them to follow Main colour.`}
                 </span>
-                <Button
-                  variant="secondary"
-                  className="min-h-8! shrink-0 px-2! py-1! text-xs!"
-                  onClick={() => resetAllManualTokens()}
-                >
-                  Reset
-                </Button>
+                <SemanticActionButton kind="reset" variant="secondary" onClick={() => resetAllManualTokens()} label="Reset" className="min-h-8! shrink-0 px-2! py-1!" />
               </div>
             ) : null}
 
@@ -736,17 +702,17 @@ export function StepLook({ device, answers }: StepLookProps) {
                   <span>Button text may be hard to read</span>
                 </p>
                 <div className="flex items-center gap-2">
-                  <Button
+                  <SemanticActionButton
+                    kind="fix"
                     variant="secondary"
-                    className="min-h-9! px-2.5! py-1! text-xs!"
+                    className="min-h-9! px-2.5! py-1!"
                     onClick={() =>
                       setSuggestedPrimary(
                         suggestAccessiblePrimary(tokens.colors.primary),
                       )
                     }
-                  >
-                    Fix for me
-                  </Button>
+                    label="Fix for me"
+                  />
                   {suggestedPrimary ? (
                     <Button
                       variant="primary"
@@ -769,14 +735,7 @@ export function StepLook({ device, answers }: StepLookProps) {
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold">Fonts</span>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSuggestFontsOpen((v) => !v)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-forest underline cursor-pointer"
-                >
-                  <Sparkles className="h-3 w-3" aria-hidden="true" />
-                  Suggest fonts
-                </button>
+                <SemanticActionButton kind="suggest" variant="link" active={suggestFontsOpen} onClick={() => setSuggestFontsOpen((value) => !value)} label="Suggest fonts" className="px-1!" />
                 <span className="text-forestDeep/80">
                   {activeFontPair ? activeFontPair.name : 'Custom'}
                 </span>
@@ -1178,8 +1137,9 @@ export function StepLook({ device, answers }: StepLookProps) {
                         ))}
                       </div>
                       {canAddBlendColour ? (
-                        <button
-                          type="button"
+                        <SemanticActionButton
+                          kind="add-page"
+                          variant="secondary"
                           onClick={() => {
                             if (!nextBlendColour) return;
                             const colours = [
@@ -1195,11 +1155,9 @@ export function StepLook({ device, answers }: StepLookProps) {
                             const result = applyCustomBlend(stops);
                             setBlendError(result.ok ? null : result.reason);
                           }}
-                          className="ml-2.5 inline-flex min-h-8 items-center gap-1 rounded-full border border-forest/20 bg-white px-2.5 py-1 text-[11px] font-semibold text-forestDeep transition-colors hover:border-forest hover:bg-cream cursor-pointer"
-                        >
-                          <Plus className="h-3 w-3" aria-hidden="true" />
-                          Add colour
-                        </button>
+                          label="Add colour"
+                          className="ml-2.5 min-h-8! rounded-full! px-2.5! py-1! text-[11px]!"
+                        />
                       ) : (
                         <span className="ml-2.5 text-[11px] text-forestDeep/65">
                           Maximum 3 colours

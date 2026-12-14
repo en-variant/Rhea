@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/AuthPrimitives';
 import { TOUR_STOPS, TOUR_STORAGE_KEY } from '@/lib/studio/copy';
+import { SemanticActionButton } from '@/components/anim/SemanticActionButton';
 
 interface TourModalProps {
   open: boolean;
@@ -67,33 +67,33 @@ export function TourModal({ open, onClose }: TourModalProps) {
         </label>
 
         <div className="mt-4 flex items-center justify-between gap-2">
-          <Button
+          <SemanticActionButton
+            kind="skip"
             variant="ghost"
             className="min-h-10! px-3! py-1.5! text-xs!"
             onClick={finish}
-          >
-            Skip
-          </Button>
+            label="Skip"
+          />
           <div className="flex items-center gap-2">
             {stopIdx > 0 ? (
-              <Button
+              <SemanticActionButton
+                kind="back"
                 variant="secondary"
                 className="min-h-10! px-3! py-1.5! text-xs!"
                 onClick={() => setStopIdx((i) => i - 1)}
-              >
-                Back
-              </Button>
+                label="Back"
+              />
             ) : null}
-            <Button
+            <SemanticActionButton
+              kind={isLast ? 'fix' : 'go'}
               variant="primary"
               className="min-h-10! px-3.5! py-1.5! text-xs!"
               onClick={() => {
                 if (isLast) finish();
                 else setStopIdx((i) => i + 1);
               }}
-            >
-              {isLast ? 'Done' : 'Next'}
-            </Button>
+              label={isLast ? 'Done' : 'Next'}
+            />
           </div>
         </div>
       </div>

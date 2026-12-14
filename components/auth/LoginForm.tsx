@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/AuthPrimitives';
 import type { AuthUser, UserRole } from '@/lib/auth';
 import { LoginSchema } from '@/lib/auth/schemas';
 import { continueAsGuest } from '@/lib/auth-client';
+import { SemanticActionButton } from '@/components/anim/SemanticActionButton';
 
 export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
   const router = useRouter();
@@ -261,33 +262,34 @@ export function LoginForm({ nextPath = '/workspace' }: { nextPath?: string }) {
             >
               Create an account
             </Link>
-            <Button
+            <SemanticActionButton
               id="login-guest-btn"
+              kind="go"
               variant="secondary"
               disabled={guestPending !== null}
               onClick={() => void handleGuest('client', 'guest')}
-            >
-              {guestPending === 'guest' ? 'Opening guest…' : 'Continue as guest'}
-            </Button>
+              label={guestPending === 'guest' ? 'Opening guest…' : 'Continue as guest'}
+              className="min-h-11! px-4! text-sm!"
+            />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <Button
+            <SemanticActionButton
+              kind="try"
               variant="secondary"
               disabled={guestPending !== null}
               onClick={() => void handleGuest('client', 'client')}
-              className="w-full"
-            >
-              {guestPending === 'client' ? 'Opening…' : 'Try demo as Client'}
-            </Button>
-            <Button
+              label={guestPending === 'client' ? 'Opening…' : 'Try demo as Client'}
+              className="w-full min-h-11! px-4! text-sm!"
+            />
+            <SemanticActionButton
+              kind="try"
               variant="secondary"
               disabled={guestPending !== null}
               onClick={() => void handleGuest('freelancer', 'freelancer')}
-              className="w-full"
-            >
-              {guestPending === 'freelancer' ? 'Opening…' : 'Try demo as Freelancer'}
-            </Button>
+              label={guestPending === 'freelancer' ? 'Opening…' : 'Try demo as Freelancer'}
+              className="w-full min-h-11! px-4! text-sm!"
+            />
           </div>
         </div>
       </div>

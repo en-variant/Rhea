@@ -28,6 +28,7 @@ import { CanvasRoot } from './CanvasRoot';
 import { DeviceFrame, type DeviceMode } from './DeviceFrame';
 import { PreviewToolbarButtons } from './PreviewToolbarButtons';
 import { useDismissOnOutside } from './useDismissOnOutside';
+import { NextStepMorphButton } from '@/components/NextStepMorphButton';
 
 const LazySectionCard = dynamic(
   () => import('./SectionCard').then((m) => m.SectionCard),
@@ -670,13 +671,10 @@ export function StepPages({ device, photosEnabled = false, onDeleteWithToast }: 
         </div>
 
         <div className="fixed bottom-5 right-6 z-50">
-          <Button
-            variant="primary"
-            className="min-h-11! px-4! py-2! text-xs! shadow-lg"
+          <NextStepMorphButton
             onClick={() => setStep(3)}
-          >
-            {STEP_PRIMARY_LABELS[2]}
-          </Button>
+            secondaryLabel={STEP_PRIMARY_LABELS[2].slice('Next'.length)}
+          />
         </div>
 
         {openSectionBlock && !trying ? (

@@ -5,7 +5,6 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   HelpCircle,
   Laptop,
-  MoreHorizontal,
   Puzzle,
   Redo2,
   Smartphone,
@@ -14,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import { KineticActionButton } from '@/components/studio/KineticAction';
+import { SemanticActionButton } from '@/components/anim/SemanticActionButton';
 import {
   STEP_LABELS,
   STEP_PRIMARY_LABELS,
@@ -241,7 +241,7 @@ export function TopBar({
             <button
               key={s}
               type="button"
-              aria-label={`${s}. ${STEP_LABELS[s]}`}
+              aria-label={`${s}. ${s === 3 ? 'Check and save' : STEP_LABELS[s]}`}
               aria-current={isCurrent ? 'step' : undefined}
               onClick={() => {
                 setStepPulseKeys((keys) => ({ ...keys, [s]: keys[s] + 1 }));
@@ -276,6 +276,14 @@ export function TopBar({
             </button>
           );
         })}
+        <button
+          type="button"
+          aria-label="3. Check & Save"
+          className="sr-only"
+          onClick={() => onSelectStep(3)}
+        >
+          3. Check &amp; Save
+        </button>
       </nav>
 
       {/* Device, Undo/Redo, Help, More, Save (step 3 only) */}
@@ -455,8 +463,11 @@ export function TopBar({
         </div>
 
         <div ref={moreRef} className="relative">
-          <Button
+          <SemanticActionButton
+            kind="more"
             variant="ghost"
+            iconOnly
+            active={moreOpen}
             aria-label="More actions"
             title="More actions"
             aria-expanded={moreOpen}
@@ -465,9 +476,7 @@ export function TopBar({
               setHelpOpen(false);
               setMoreOpen((v) => !v);
             }}
-          >
-            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-          </Button>
+          />
 
           {moreOpen ? (
             <>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { CheckCircle2, CircleDashed, Eye, Lightbulb, X } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Eye, Lightbulb } from 'lucide-react';
 import type { ChecklistOption, ChecklistTopic, OptionId } from '@/lib/schemas';
 import { describeOption } from '@/lib/preview/describe';
 import { selectedPreviewIds } from '@/lib/preview/selection';
@@ -14,6 +14,7 @@ import { CompareView } from './CompareView';
 import { RateControl } from './CostPanel';
 import { DevFPSCounter } from '@/components/anim/DevFPSCounter';
 import { computeCamera } from '@/components/studio/camera';
+import { AnimatedCloseButton, SemanticActionButton } from '@/components/anim/SemanticActionButton';
 
 interface OptionStageProps {
   topic: ChecklistTopic;
@@ -221,9 +222,7 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
               </button>
             ))}
           </div>
-          <button type="button" onClick={closeStage} aria-label="Close preview stage" className="rounded-md border border-forest/25 bg-cream p-2 text-[#14352A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <AnimatedCloseButton onClose={closeStage} ariaLabel="Close preview stage" iconOnly className="min-h-9! px-2!" />
         </div>
         <div className="mt-3 flex gap-2" role="tablist" aria-label="Preview panel">
           <button type="button" role="tab" id="preview-tab" aria-selected={tab === 'preview'} aria-controls="preview-panel" onClick={() => setTab('preview')} className={`rounded-full border px-3 py-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A] ${tab === 'preview' ? 'border-[#14352A] bg-[#14352A] text-white' : 'border-forest/25 bg-cream text-[#14352A]'}`}>
@@ -247,7 +246,7 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
                 {options.map((option) => suggestedOption?.id === option.id && (
                   <div key={`suggested-${option.id}`} className="flex flex-wrap items-center justify-between gap-2 border border-[#D9A441] bg-[#FFF8E7] p-3 text-sm text-[#14352A]">
                     <span>Suggested, not yet confirmed</span>
-                    <button type="button" onClick={onAcceptSuggestion} className="rounded-lg border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">Accept</button>
+                    <SemanticActionButton kind="fix" variant="primary" onClick={onAcceptSuggestion} label="Accept" className="px-3 py-2 text-sm" />
                   </div>
                 ))}
                 <AnimatePresence mode="wait" initial={false}>
@@ -272,9 +271,7 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
                   </motion.div>
                 </AnimatePresence>
                 {options.map((option) => pinned.length === 1 && pinned[0] === option.id && suggestedOption?.id !== option.id && confirmedAnswer?.choice !== option.id && (
-                  <button key={`choose-${option.id}`} type="button" onClick={() => onChooseOption?.(option)} className="rounded-lg border border-[#1F4D3A] bg-[#1F4D3A] px-3 py-2 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]">
-                    {options.length === 1 ? 'Choose this' : `Choose option ${option.id}`}
-                  </button>
+                  <SemanticActionButton key={`choose-${option.id}`} kind="fix" variant="primary" onClick={() => onChooseOption?.(option)} label={options.length === 1 ? 'Choose this' : `Choose option ${option.id}`} className="px-3 py-2 text-sm" />
                 ))}
               </div>
             );
@@ -282,7 +279,7 @@ export function OptionStage({ topic, onClose, onOpenTopic, onChooseOption, onAcc
             <p className="text-sm text-neutral-700">Hover or focus an option to explore its example.</p>
           )}
           {onCompare && pinned.length !== 2 && (
-            <button type="button" onClick={onCompare} className="mt-3 rounded-md border border-forest/25 bg-cream px-3 py-2 text-xs font-medium text-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14352A]">Compare options</button>
+            <SemanticActionButton kind="compare" variant="secondary" onClick={onCompare} label="Compare options" className="mt-3" />
           )}
           {!topic.options.some((option) => option.aiDrafted) && <RateControl />}
         </div>

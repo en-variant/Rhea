@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { RotateCcw, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
+import { SemanticActionButton } from '@/components/anim/SemanticActionButton';
 import type { StudioStep } from '@/lib/studio/copy';
 import type { StudioKnowledgeLevel } from '@/lib/studio/level';
 import type { DesignDoc } from '@/lib/studio/schema';
@@ -1294,13 +1295,7 @@ export function SpotlightTour({
             >
               Start over
             </Button>
-            <Button
-              variant="ghost"
-              className="min-h-10! px-3! py-1.5! text-xs!"
-              onClick={handleSkip}
-            >
-              Skip tour
-            </Button>
+            <SemanticActionButton kind="skip" variant="ghost" className="min-h-10! px-3! py-1.5! text-xs!" onClick={handleSkip} label="Skip tour" />
           </div>
         </div>
       </div>
@@ -1380,21 +1375,8 @@ export function SpotlightTour({
             Step {safeStepIdx + 1} of {steps.length}
           </span>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={resetView}
-              className="inline-flex items-center gap-1 text-xs font-medium text-forestDeep/80 underline hover:text-forestDeep cursor-pointer"
-            >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
-              <span>Reset view</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleSkip}
-              className="text-xs font-medium text-forestDeep/80 underline hover:text-forestDeep cursor-pointer"
-            >
-              Skip tour
-            </button>
+            <SemanticActionButton kind="reset" variant="link" onClick={resetView} label="Reset view" className="px-1! py-0.5! text-forestDeep/80!" />
+            <SemanticActionButton kind="skip" variant="link" onClick={handleSkip} label="Skip tour" className="px-1! py-0.5! text-forestDeep/80!" />
           </div>
         </div>
 

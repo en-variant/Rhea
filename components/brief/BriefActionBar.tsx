@@ -9,6 +9,7 @@ import {
   FileText,
   Link2,
 } from 'lucide-react';
+import { SemanticActionButton } from '@/components/anim/SemanticActionButton';
 
 type ActionKey = 'link' | 'brief' | 'markdown';
 
@@ -149,16 +150,10 @@ export function BriefActionBar({
           </span>
         </motion.button>
         {onDownloadDocx && (
-          <button type="button" disabled={exportingWord} onClick={() => void onDownloadDocx()} className={`inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-forest/20 bg-cream px-4 text-sm font-medium text-forestDeep hover:bg-creamSoft disabled:opacity-50 ${FOCUS_STYLES}`}>
-            <Download className="h-4 w-4" aria-hidden="true" />
-            {exportingWord ? 'Preparing Word brief…' : 'Download .docx'}
-          </button>
+          <SemanticActionButton kind="download" variant="secondary" disabled={exportingWord} onClick={() => void onDownloadDocx()} label={exportingWord ? 'Preparing Word brief…' : 'Download .docx'} className="h-10 shrink-0 px-4 text-sm" />
         )}
         {onDownloadJson && (
-          <button type="button" onClick={onDownloadJson} className={`inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-forest/20 bg-cream px-4 text-sm font-medium text-forestDeep hover:bg-creamSoft ${FOCUS_STYLES}`}>
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Download .json
-          </button>
+          <SemanticActionButton kind="download" variant="secondary" onClick={onDownloadJson} label="Download .json" className="h-10 shrink-0 px-4 text-sm" />
         )}
         <DownloadButton
           action="markdown"
