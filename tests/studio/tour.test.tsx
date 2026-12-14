@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeCamera } from '@/components/studio/camera';
 import { SpotlightTour } from '@/components/studio/tour/SpotlightTour';
+import { StepPlan } from '@/components/studio/StepPlan';
 import { seedFromAnswers } from '@/lib/studio/seed';
 import { useDesignStore } from '@/lib/studio/store';
 import {
   getTourStepsForLevel,
+  readTourDismissed,
   readTourMemory,
   TOUR_STEPS_25,
+  writeTourDismissed,
 } from '@/lib/studio/tourSteps';
 
 describe('Spec 4 G: SpotlightTour', () => {
@@ -27,6 +30,36 @@ describe('Spec 4 G: SpotlightTour', () => {
     expect(getTourStepsForLevel('new')).toHaveLength(25);
     expect(getTourStepsForLevel('basic')).toHaveLength(9);
     expect(getTourStepsForLevel('expert')).toHaveLength(0);
+  });
+
+  it('advances fallback plan Next to What we understood and Back returns to the sketch space', () => {
+    const doc = { ...seedFromAnswers(null, []), plan: null };
+    useDesignStore.setState({ doc, history: [], future: [] });
+
+    render(
+      <div>
+        <div data-tour="studio-overview">Overview</div>
+        <StepPlan
+          requestText="Build a small business website"
+          analysis={null}
+          answers={[]}
+          siteName="Test business"
+        />
+        <SpotlightTour
+          open
+          level="new"
+          onSelectStudioStep={() => {}}
+          onClose={() => {}}
+        />
+      </div>,
+    );
+
+    expect(screen.getByText('Your sketch space')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('What we understood')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('Your sketch space')).toBeTruthy();
   });
 
   it('skips missing targets, runs Show me sandbox without mutating DesignDoc, and Esc skips with memory', () => {
@@ -65,6 +98,15 @@ describe('Spec 4 G: SpotlightTour', () => {
     const mem = readTourMemory();
     expect(mem?.done).toBe(false);
     expect(mem?.lastStep).toBeGreaterThanOrEqual(0);
+    expect(readTourDismissed()).toBe(true);
+  });
+
+  it('keeps tour dismissal persistent until an explicit replay clears it', () => {
+    writeTourDismissed(true);
+    expect(readTourDismissed()).toBe(true);
+
+    writeTourDismissed(false);
+    expect(readTourDismissed()).toBe(false);
   });
 
   it('offers Continue the tour from step N when reopened after leaving early', () => {
@@ -87,6 +129,80 @@ describe('Spec 4 G: SpotlightTour', () => {
       screen.getByRole('button', { name: 'Continue from step 4' }),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start over' })).toBeTruthy();
+  });
+
+  it('syncs the Advanced drawer to the tour step and recovers an unfinished demo', async () => {
+    function StudioTourHarness() {
+      const advancedOpen = useDesignStore((s) => s.ui.advancedOpen);
+      return (
+        <>
+          <div data-tour="studio-overview">
+            {advancedOpen ? (
+              <div role="dialog" aria-modal="true" data-tour="advanced-panel">
+                Advanced panel
+              </div>
+            ) : (
+              <button data-tour="advanced">Open Advanced</button>
+            )}
+            <div data-tour="preview">Preview</div>
+          </div>
+          <SpotlightTour
+            open
+            level="new"
+            jumpToStepId="advanced"
+            onSelectStudioStep={(studioStep, advancedSettingsOpen) => {
+              useDesignStore.getState().setStep(studioStep);
+              useDesignStore.getState().setAdvancedOpen(advancedSettingsOpen);
+            }}
+            onClose={() => {}}
+          />
+        </>
+      );
+    }
+
+    render(<StudioTourHarness />);
+    expect(useDesignStore.getState().ui.step).toBe(1);
+    expect(useDesignStore.getState().ui.advancedOpen).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      "Previous demo step wasn't completed yet.",
+    );
+    expect(useDesignStore.getState().ui.advancedOpen).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Go to previous step' }));
+    await waitFor(() => {
+      expect(screen.getByText('Advanced options')).toBeTruthy();
+      expect(useDesignStore.getState().ui.advancedOpen).toBe(true);
+    });
+  });
+
+  it('offers a recovery path rather than silently skipping a missing spotlight target', async () => {
+    render(
+      <>
+        <div data-tour="studio-overview">
+          <div data-tour="page-list">Page list</div>
+        </div>
+        <SpotlightTour
+          open
+          level="new"
+          jumpToStepId="pages-tab"
+          onSelectStudioStep={(studioStep, advancedSettingsOpen) => {
+            useDesignStore.getState().setStep(studioStep);
+            useDesignStore.getState().setAdvancedOpen(advancedSettingsOpen);
+          }}
+          onClose={() => {}}
+        />
+      </>,
+    );
+
+    expect(
+      (await screen.findByRole('alert', {}, { timeout: 3000 })).textContent,
+    ).toContain('This step is not ready yet');
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('14');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue anyway' }));
+    expect(screen.getByText('Add, rename, reorder')).toBeTruthy();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('15');
   });
 
   it('camera property test: always produces finite transforms within limits and falls back for tiny targets', () => {

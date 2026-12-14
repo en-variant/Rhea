@@ -24,7 +24,23 @@ import {
   signAccessToken,
   signRefreshToken,
 } from '@/lib/auth/tokens';
-import { toPublicUser, type Currency } from '@/lib/auth/types';
+import {
+  toPublicUser,
+  type Currency,
+  type FreelancerProfile,
+} from '@/lib/auth/types';
+
+const EMPTY_FREELANCER_PROFILE: FreelancerProfile = {
+  headline: '',
+  bio: '',
+  skills: [],
+  experienceYears: 0,
+  availability: 'available',
+  portfolioUrl: '',
+  completedProjects: 0,
+  portfolioProjects: [],
+  published: false,
+};
 
 export async function POST(request: NextRequest) {
   const originError = validateOriginAndContentType(request);
@@ -84,6 +100,9 @@ export async function POST(request: NextRequest) {
             currency: input.hourlyRate.currency as Currency,
           }
         : undefined,
+      ...(input.role === 'freelancer'
+        ? { freelancerProfile: EMPTY_FREELANCER_PROFILE }
+        : {}),
     });
 
     const family = randomUUID();

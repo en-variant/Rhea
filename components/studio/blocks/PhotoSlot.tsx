@@ -19,7 +19,7 @@ export function PhotoSlot({
   context,
   minHeight = 140,
   width = 800,
-  aspectRatio,
+  aspectRatio = '4 / 3',
   className = '',
   label = 'Image',
 }: PhotoSlotProps) {

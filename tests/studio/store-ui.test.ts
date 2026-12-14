@@ -82,4 +82,37 @@ describe('Studio store UI slice and guided actions', () => {
     expect(useDesignStore.getState().doc!.tokens.gradient.enabled).toBe(true);
     expect(useDesignStore.getState().history).toHaveLength(5);
   });
+
+  it('applies custom blend stops to the hero and primary button within the schema limit', () => {
+    const store = useDesignStore.getState();
+    store.ensureSeeded(null, [ans('pages', 'A')]);
+    store.applyBlend('sunset');
+    const presetStops = useDesignStore.getState().doc!.tokens.gradient.stops;
+
+    const result = useDesignStore.getState().applyCustomBlend([
+      { color: presetStops[0].color, pos: 0 },
+      { color: '#14B8A6', pos: 50 },
+      { color: presetStops[1].color, pos: 100 },
+    ]);
+
+    expect(result.ok).toBe(true);
+    const gradient = useDesignStore.getState().doc!.tokens.gradient;
+    expect(gradient.enabled).toBe(true);
+    expect(gradient.stops).toHaveLength(3);
+    expect(gradient.stops[1]).toEqual({ color: '#14B8A6', pos: 50 });
+    expect(gradient.usedOn).toEqual(['hero', 'primaryButton']);
+
+    const beforeInvalidUpdate = useDesignStore.getState().doc;
+    const invalidResult = useDesignStore.getState().applyCustomBlend([
+      { color: '#111111', pos: 0 },
+      { color: '#222222', pos: 25 },
+      { color: '#333333', pos: 50 },
+      { color: '#444444', pos: 100 },
+    ]);
+    expect(invalidResult).toEqual({
+      ok: false,
+      reason: 'Invalid custom colour blend.',
+    });
+    expect(useDesignStore.getState().doc).toBe(beforeInvalidUpdate);
+  });
 });

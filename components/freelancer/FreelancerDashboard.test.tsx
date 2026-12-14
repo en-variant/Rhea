@@ -66,6 +66,19 @@ afterEach(() => {
 });
 
 describe("freelancer dashboard", () => {
+  it("provides home navigation and an explicit guest exit action", () => {
+    render(<FreelancerDashboard user={guest} onLogout={vi.fn()} />);
+
+    expect(screen.getByRole("link", { name: "Rhea home" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("button", { name: "Exit guest mode" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "My profile" }));
+    expect(screen.getByRole("link", { name: "Create account" })).toHaveAttribute(
+      "href",
+      "/register?role=freelancer&next=/workspace",
+    );
+  });
+
   it("imports a guest brief, avoids duplicate imports and restores it after remount", async () => {
     const { unmount } = render(
       <FreelancerDashboard user={guest} onLogout={vi.fn()} />,

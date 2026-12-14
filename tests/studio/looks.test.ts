@@ -21,4 +21,14 @@ describe('Studio looks', () => {
       expect(contrast(onPrimary, primary)).toBeGreaterThanOrEqual(4.5);
     }
   });
+
+  it('provides theme-specific, readable hover colors for every core look', () => {
+    for (const look of STUDIO_LOOKS) {
+      expect(look.hoverTokens.btnBg).toBe(look.tokens.colors.primary);
+      expect(look.hoverTokens.btnHoverBg).toBe(look.tokens.colors.secondary);
+      expect(look.hoverTokens.cardHoverBg).toBe(look.tokens.colors.surface);
+      expect(contrast(look.hoverTokens.btnHoverText, look.hoverTokens.btnHoverBg))
+        .toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

@@ -31,6 +31,7 @@ import { BlockRenderer } from './blocks/BlockRenderer';
 import { CanvasRoot } from './CanvasRoot';
 import { DeviceFrame, type DeviceMode } from './DeviceFrame';
 import { useDismissOnOutside } from './useDismissOnOutside';
+import { KineticActionButton } from './KineticAction';
 
 interface StepCheckSaveProps {
   device: DeviceMode;
@@ -242,14 +243,15 @@ export function StepCheckSave({
         {/* Top quick actions: Save, Find a freelancer, Download */}
         <section className="space-y-3 rounded-2xl border border-forest/15 bg-white p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button
+            <KineticActionButton
+              kind="save"
+              label={STEP_PRIMARY_LABELS[3]}
+              feedbackLabel="Design stamped!"
               variant="primary"
               data-tour-target="save"
               className="min-h-10! px-4! py-1.5! text-xs!"
               onClick={onSaveDesign}
-            >
-              {STEP_PRIMARY_LABELS[3]}
-            </Button>
+            />
             <a
               href="/freelancers"
               className="inline-flex min-h-10 items-center rounded-xl border border-forest/20 bg-cream px-3.5 py-1.5 text-xs font-medium text-forestDeep hover:bg-creamSoft"
@@ -459,7 +461,7 @@ export function StepCheckSave({
       </div>
 
       {/* Right: full-page preview with page tabs */}
-      <div className="min-h-0 overflow-y-auto bg-creamSoft/30 p-4">
+      <div className="stable-scroll-canvas min-h-0 overflow-y-auto bg-creamSoft/30 p-4">
         <div className="mb-3 flex flex-wrap gap-1 border-b border-forest/15 pb-2">
           {doc.pages.map((p) => (
             <button

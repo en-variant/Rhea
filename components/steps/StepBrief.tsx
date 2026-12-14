@@ -48,6 +48,7 @@ export function StepBrief() {
 
   const [exportingWord, setExportingWord] = useState(false);
   const wordPending = useRef(false);
+  const [inspectedStamp, setInspectedStamp] = useState<{ topicId: string; seq: number } | null>(null);
   const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
@@ -343,18 +344,174 @@ export function StepBrief() {
                 ? 'not mentioned yet'
                 : 'still need your answer';
 
+            const isInspected = inspectedStamp?.topicId === section.topicId;
+
             return (
-              <BriefCard
+              <motion.div
                 key={section.topicId}
-                title={section.topic}
-                note={cardNote}
-                tone={pointKind === 'confirmed' ? 'cream' : 'coral'}
-                tilt={index % 2 === 0 ? -0.8 : 0.8}
-                order={index}
+                animate={
+                  !prefersReduced && isInspected && isTbc
+                    ? { x: [0, -6, 6, -4, 4, 0] }
+                    : !prefersReduced && isInspected && !isTbc
+                      ? { scale: [1, 1.015, 1] }
+                      : undefined
+                }
+                transition={{ duration: 0.36, ease: 'easeOut' }}
+                onClick={(event) => {
+                  const target = event.target as HTMLElement;
+                  if (target.closest('textarea, button, a')) return;
+                  setInspectedStamp((prev) => ({
+                    topicId: section.topicId,
+                    seq: (prev?.seq ?? 0) + 1,
+                  }));
+                }}
+                className="cursor-pointer"
               >
-                <BriefPoint kind={pointKind} showLabel order={index}>
-                  {pointText}
-                </BriefPoint>
+                <BriefCard
+                  title={section.topic}
+                  note={cardNote}
+                  tone={pointKind === 'confirmed' ? 'cream' : 'coral'}
+                  tilt={index % 2 === 0 ? -0.8 : 0.8}
+                  order={index}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <BriefPoint kind={pointKind} showLabel order={index}>
+                        {pointText}
+                      </BriefPoint>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInspectedStamp((prev) => ({
+                          topicId: section.topicId,
+                          seq: (prev?.seq ?? 0) + 1,
+                        }))
+                      }
+                      aria-label={isTbc ? `Check unconfirmed status for ${section.topic}` : `Verify confirmed receipt for ${section.topic}`}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors cursor-pointer ${
+                        isTbc
+                          ? 'border-coral/45 bg-coral/15 text-coralInk hover:bg-coral/25'
+                          : 'border-forest/30 bg-forest/12 text-forest hover:bg-forest/20'
+                      }`}
+                    >
+                      {isTbc ? 'Unconfirmed · ×' : 'Verified · ✓'}
+                    </button>
+                  </div>
+
+                  <AnimatePresence mode="wait">
+                    {isInspected && (
+                      <motion.div
+                        key={`${section.topicId}-${inspectedStamp?.seq}`}
+                        initial={prefersReduced ? false : { opacity: 0, y: -6, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={prefersReduced ? undefined : { opacity: 0, y: -4 }}
+                        transition={{ duration: prefersReduced ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+                        className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
+                          isTbc
+                            ? 'border-coral/50 bg-coral/15 text-coralInk'
+                            : 'border-forest/30 bg-forest/10 text-forestDeep'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          {isTbc ? (
+                            <svg viewBox="0 0 28 28" className="h-7 w-7 shrink-0" aria-hidden="true">
+                              <motion.circle
+                                cx="14"
+                                cy="14"
+                                r="12"
+                                fill="#FF6F59"
+                                fillOpacity="0.18"
+                                stroke="#B43B29"
+                                strokeWidth="1.8"
+                                initial={prefersReduced ? false : { scale: 0.5, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                transition={{ type: 'spring', stiffness: 360, damping: 18 }}
+                              />
+                              <motion.path
+                                d="M9.5 9.5 L18.5 18.5"
+                                fill="none"
+                                stroke="#B43B29"
+                                strokeWidth="2.4"
+                                strokeLinecap="round"
+                                initial={prefersReduced ? false : { pathLength: 0 }}
+                                animate={{ pathLength: 1 }}
+                                transition={{ duration: 0.22, delay: 0.06 }}
+                              />
+                              <motion.path
+                                d="M18.5 9.5 L9.5 18.5"
+                                fill="none"
+                                stroke="#B43B29"
+                                strokeWidth="2.4"
+                                strokeLinecap="round"
+                                initial={prefersReduced ? false : { pathLength: 0 }}
+                                animate={{ pathLength: 1 }}
+                                transition={{ duration: 0.22, delay: 0.2 }}
+                              />
+                            </svg>
+                          ) : (
+                            <svg viewBox="0 0 28 28" className="h-7 w-7 shrink-0" aria-hidden="true">
+                              <motion.circle
+                                cx="14"
+                                cy="14"
+                                r="12"
+                                fill="#1F4D3A"
+                                initial={prefersReduced ? false : { scale: 0.4, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                transition={{ type: 'spring', stiffness: 360, damping: 16 }}
+                              />
+                              <motion.circle
+                                cx="14"
+                                cy="14"
+                                r="9.5"
+                                fill="none"
+                                stroke="#D9A441"
+                                strokeWidth="1.2"
+                                strokeDasharray="2 2"
+                                initial={prefersReduced ? false : { rotate: -30, opacity: 0 }}
+                                animate={{ rotate: 0, opacity: 1 }}
+                                transition={{ duration: 0.35, delay: 0.1 }}
+                              />
+                              <motion.path
+                                d="M8.5 14.5 L12.2 18.2 L19.8 10.5"
+                                fill="none"
+                                stroke="#FFF8E9"
+                                strokeWidth="2.4"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                initial={prefersReduced ? false : { pathLength: 0 }}
+                                animate={{ pathLength: 1 }}
+                                transition={{ duration: 0.28, delay: 0.14 }}
+                              />
+                            </svg>
+                          )}
+                          <div className="text-xs">
+                            <p className="font-semibold">
+                              {isTbc ? 'Not confirmed yet' : 'Confirmed receipt locked'}
+                            </p>
+                            <p className="opacity-85">
+                              {isTbc
+                                ? 'Needs a decision in Step 3 or a typed value below.'
+                                : section.quote
+                                  ? `Quoted directly: “${section.quote}”`
+                                  : 'Backed by your confirmed selection.'}
+                            </p>
+                          </div>
+                        </div>
+
+                        {isTbc && (
+                          <button
+                            type="button"
+                            onClick={() => setCurrentStep(3)}
+                            className="rounded-lg bg-coralInk px-3 py-1.5 text-[11px] font-medium text-cream hover:bg-forestDeep transition-colors cursor-pointer"
+                          >
+                            Decide now →
+                          </button>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
 
                 {section.origin === 'ai' && (
                   <p className="mb-2 inline-flex items-center gap-1.5 font-mono text-[11px] text-forestDeep/75">
@@ -387,6 +544,7 @@ export function StepBrief() {
                   </p>
                 )}
               </BriefCard>
+              </motion.div>
             );
           })}
         </div>

@@ -1,11 +1,12 @@
 'use client';
 
 import { memo, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  SlidersHorizontal,
+  Plus,
   Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
@@ -21,7 +22,9 @@ import {
 } from '@/lib/studio/colour';
 import { contrast, onColor } from '@/lib/studio/contrast';
 import { STEP_PRIMARY_LABELS } from '@/lib/studio/copy';
+import { NextStepMorphButton } from '@/components/NextStepMorphButton';
 import { tokensToCssVars, tokensToDataAttrs } from '@/lib/studio/cssVars';
+import { deriveGradientCss } from '@/lib/studio/derive';
 import { STUDIO_FONT_STACKS } from '@/lib/studio/fontsLoader';
 import { GRADIENT_PRESETS } from '@/lib/studio/gradients';
 import {
@@ -66,6 +69,8 @@ function suggestAccessiblePrimary(primary: string): string | null {
   }
   return '#1F4D3A';
 }
+
+const EXTRA_BLEND_COLOURS = ['#EC4899', '#8B5CF6', '#14B8A6'] as const;
 
 const LookMiniPreview = memo(function LookMiniPreview({
   look,
@@ -131,25 +136,37 @@ interface StepLookProps {
 
 export function StepLook({ device, answers }: StepLookProps) {
   const doc = useDesignStore((s) => s.doc);
-  const applyLook = useDesignStore((s) => s.applyLook);
+  const applyExtendedLook = useDesignStore((s) => s.applyExtendedLook);
   const applyMainColour = useDesignStore((s) => s.applyMainColour);
-  const applyScheme = useDesignStore((s) => s.applyScheme);
   const applySuggestedMatch = useDesignStore((s) => s.applySuggestedMatch);
   const resetAllManualTokens = useDesignStore((s) => s.resetAllManualTokens);
   const applyFontPair = useDesignStore((s) => s.applyFontPair);
   const applyTextSize = useDesignStore((s) => s.applyTextSize);
   const applyCorners = useDesignStore((s) => s.applyCorners);
   const applyBlend = useDesignStore((s) => s.applyBlend);
+  const applyCustomBlend = useDesignStore((s) => s.applyCustomBlend);
   const setStep = useDesignStore((s) => s.setStep);
   const setAdvancedOpen = useDesignStore((s) => s.setAdvancedOpen);
+  const advancedOpen = useDesignStore((s) => s.ui.advancedOpen);
 
+  const prefersReduced = useReducedMotion() ?? false;
+  const [advancedHovered, setAdvancedHovered] = useState(false);
+  const [advancedFocused, setAdvancedFocused] = useState(false);
+  const advancedActive = advancedOpen || advancedHovered || advancedFocused;
   const [selectedLookId, setSelectedLookId] = useState<string | null>(null);
+  const [textSizePulse, setTextSizePulse] = useState<{
+    id: string;
+    seq: number;
+  } | null>(null);
+  const [cornersPulseId, setCornersPulseId] = useState<string | null>(null);
   const [showAllLooks, setShowAllLooks] = useState(false);
+  const [hoveredLookId, setHoveredLookId] = useState<string | null>(null);
   const [previewsReady, setPreviewsReady] = useState(false);
   const [suggestedPrimary, setSuggestedPrimary] = useState<string | null>(null);
   const [suggestColoursOpen, setSuggestColoursOpen] = useState(false);
   const [suggestMatchingOpen, setSuggestMatchingOpen] = useState(false);
   const [suggestFontsOpen, setSuggestFontsOpen] = useState(false);
+  const [blendError, setBlendError] = useState<string | null>(null);
   const [suggestLookHint, setSuggestLookHint] = useState(false);
   const [matchIdeas, setMatchIdeas] = useState<{
     active: { harmony: HarmonyId; scheme: SchemeId; reason: string };
@@ -192,6 +209,42 @@ export function StepLook({ device, answers }: StepLookProps) {
   if (!doc || !firstPage) return null;
 
   const tokens: Tokens = doc.tokens;
+  const activeBlendPreset = tokens.gradient.enabled
+    ? GRADIENT_PRESETS.find(
+        (preset) =>
+          preset.kind === tokens.gradient.kind &&
+          preset.angle === tokens.gradient.angle &&
+          preset.stops.length === tokens.gradient.stops.length &&
+          preset.stops.every(
+            (stop, index) =>
+              stop.color === tokens.gradient.stops[index]?.color &&
+              stop.pos === tokens.gradient.stops[index]?.pos,
+          ),
+      )
+    : undefined;
+  const blendGradient = deriveGradientCss(tokens.gradient);
+  const flowingBlendGradient = `linear-gradient(${
+    tokens.gradient.kind === 'linear' ? tokens.gradient.angle : 110
+  }deg, ${tokens.gradient.stops
+    .map((stop) => `${stop.color} ${stop.pos}%`)
+    .join(', ')})`;
+  const nextBlendColour = EXTRA_BLEND_COLOURS.find(
+    (colour) => !tokens.gradient.stops.some((stop) => stop.color === colour),
+  );
+  const canAddBlendColour =
+    tokens.gradient.enabled &&
+    tokens.gradient.stops.length < 3 &&
+    nextBlendColour !== undefined;
+  const activeLookId =
+    EXTENDED_LOOKS.find(
+      (look) =>
+        look.baseLookId === doc.colorSystem?.look &&
+        look.tokens.colors.primary === tokens.colors.primary &&
+        look.tokens.typography.headingFont === tokens.typography.headingFont &&
+        look.tokens.shape.radius === tokens.shape.radius &&
+        (look.scheme ?? 'light') === (doc.colorSystem?.scheme ?? 'light'),
+    )?.id ??
+    selectedLookId;
   const primaryContrast = contrast(
     onColor(tokens.colors.primary),
     tokens.colors.primary,
@@ -245,7 +298,10 @@ export function StepLook({ device, answers }: StepLookProps) {
   return (
     <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(360px,40%)_minmax(0,60%)]">
       {/* Left 40%: Look & Make it yours */}
-      <div className="min-h-0 overflow-y-auto border-r border-forest/15 bg-cream p-5 pb-16 space-y-6">
+      <div
+        style={{ overflowAnchor: 'none' }}
+        className="min-h-0 overflow-x-hidden overflow-y-auto border-r border-forest/15 bg-cream p-5 space-y-6"
+      >
         <section data-tour="look-cards">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-lg font-semibold text-forestDeep">
@@ -283,42 +339,48 @@ export function StepLook({ device, answers }: StepLookProps) {
                     ?.plan?.type,
                 )
             ).map((look: ExtendedStudioLook) => {
-              const isSelected = selectedLookId === look.id;
+              const isSelected = activeLookId === look.id;
               const isSuggested =
-                selectedLookId === null && suggestedLookId === look.id;
+                activeLookId === null && suggestedLookId === look.id;
 
               const selectExtendedLook = () => {
                 setSelectedLookId(look.id);
                 setSuggestedPrimary(null);
-                applyLook(look.baseLookId);
-                if (look.id !== look.baseLookId) {
-                  if (look.scheme) applyScheme(look.scheme);
-                  if (doc.colorSystem?.mainSource !== 'client') {
-                    applyMainColour(look.tokens.colors.primary);
-                  }
-                  const pair = FONT_PAIRS.find(
-                    (p) =>
-                      p.headingFont === look.tokens.typography.headingFont &&
-                      p.bodyFont === look.tokens.typography.bodyFont,
-                  );
-                  if (pair) applyFontPair(pair.id);
-                }
+                setMatchIdeas(null);
+                applyExtendedLook(look);
               };
 
               return (
                 <div
                   key={look.id}
+                  data-tour-look-id={look.id}
+                  data-look-hovered={hoveredLookId === look.id}
                   role="button"
                   tabIndex={0}
                   aria-pressed={isSelected}
+                  onMouseEnter={() => setHoveredLookId(look.id)}
+                  onMouseLeave={() => setHoveredLookId(null)}
                   onClick={selectExtendedLook}
+                  style={
+                    {
+                      '--look-btn-bg': look.hoverTokens.btnBg,
+                      '--look-btn-text': look.hoverTokens.btnText,
+                      '--look-btn-border': look.hoverTokens.btnBorder,
+                      '--look-btn-hover-bg': look.hoverTokens.btnHoverBg,
+                      '--look-btn-hover-text': look.hoverTokens.btnHoverText,
+                      '--look-btn-hover-border': look.hoverTokens.btnHoverBorder,
+                      '--look-btn-hover-shadow': look.hoverTokens.btnHoverShadow,
+                      '--look-card-hover-bg': look.hoverTokens.cardHoverBg,
+                      '--look-card-hover-border': look.hoverTokens.cardHoverBorder,
+                    } as React.CSSProperties
+                  }
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       selectExtendedLook();
                     }
                   }}
-                  className={`flex flex-col gap-2 rounded-2xl border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
+                  className={`studio-look-card flex flex-col gap-2 rounded-2xl border p-3 text-left transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
                     isSelected
                       ? 'border-forest ring-2 ring-forest bg-white'
                       : 'border-forest/15 bg-creamSoft/40 hover:border-forest/50'
@@ -502,7 +564,10 @@ export function StepLook({ device, answers }: StepLookProps) {
             ) : null}
 
             {suggestMatchingOpen ? (
-              <div className="space-y-1.5 rounded-xl border border-forest/15 bg-cream/60 p-2.5 text-xs">
+              <div
+                data-tour="suggest-match-panel"
+                className="space-y-1.5 rounded-xl border border-forest/15 bg-cream/60 p-2.5 text-xs"
+              >
                 {(['calm', 'lively', 'balanced'] as readonly ColourHarmony[]).map(
                   (harmonyOption) => {
                     const previewPalette = generatePalette(
@@ -822,20 +887,86 @@ export function StepLook({ device, answers }: StepLookProps) {
             <div className="grid grid-cols-3 gap-1.5">
               {TEXT_SIZE_PRESETS.map((sz) => {
                 const isSelected = tokens.typography.baseSize === sz.baseSize;
+                const justClicked = textSizePulse?.id === sz.id ? textSizePulse.seq : 0;
+                const chars = Array.from(sz.label);
+                const targetScale =
+                  sz.id === 'small' ? 0.78 : sz.id === 'large' ? 1.28 : 1;
+                const burstScale =
+                  sz.id === 'small'
+                    ? [1, 0.66, 0.78]
+                    : sz.id === 'large'
+                      ? [1, 1.42, 1.28]
+                      : [1, 0.96, 1.02, 1];
                 return (
-                  <button
+                  <motion.button
                     key={sz.id}
                     type="button"
                     aria-pressed={isSelected}
-                    onClick={() => applyTextSize(sz.id)}
-                    className={`min-h-11 rounded-xl border text-xs font-medium cursor-pointer ${
+                    whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+                    onClick={() => {
+                      applyTextSize(sz.id);
+                      setTextSizePulse((prev) => ({
+                        id: sz.id,
+                        seq: (prev?.seq ?? 0) + 1,
+                      }));
+                    }}
+                    className={`min-h-11 rounded-xl border text-xs font-medium transition-colors duration-200 cursor-pointer ${
                       isSelected
                         ? 'border-forest bg-forest text-cream'
-                        : 'border-forest/20 bg-white text-forestDeep'
+                        : 'border-forest/20 bg-white text-forestDeep hover:border-forest/50'
                     }`}
                   >
-                    {sz.label}
-                  </button>
+                    <span className="sr-only">{sz.label}</span>
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex items-center justify-center"
+                    >
+                      {chars.map((char, idx) => (
+                        <motion.span
+                          key={`${sz.id}-${justClicked}-${idx}`}
+                          className="inline-block will-change-transform"
+                          initial={false}
+                          animate={
+                            prefersReduced
+                              ? { scale: isSelected ? targetScale : 1 }
+                              : isSelected && justClicked > 0
+                                ? {
+                                    scale: burstScale,
+                                    y:
+                                      sz.id === 'large'
+                                        ? [0, -2.5, 0]
+                                        : sz.id === 'small'
+                                          ? [0, 1.5, 0]
+                                          : [0, -1, 0],
+                                    marginInline:
+                                      sz.id === 'large'
+                                        ? '0.03em'
+                                        : sz.id === 'small'
+                                          ? '-0.02em'
+                                          : '0em',
+                                  }
+                                : {
+                                    scale: isSelected ? targetScale : 1,
+                                    y: 0,
+                                    marginInline:
+                                      isSelected && sz.id === 'large'
+                                        ? '0.03em'
+                                        : isSelected && sz.id === 'small'
+                                          ? '-0.02em'
+                                          : '0em',
+                                  }
+                          }
+                          transition={{
+                            duration: prefersReduced ? 0 : 0.36,
+                            delay: prefersReduced ? 0 : idx * 0.024,
+                            ease: [0.22, 1, 0.36, 1],
+                          }}
+                        >
+                          {char}
+                        </motion.span>
+                      ))}
+                    </span>
+                  </motion.button>
                 );
               })}
             </div>
@@ -852,35 +983,119 @@ export function StepLook({ device, answers }: StepLookProps) {
             <div className="grid grid-cols-4 gap-1.5">
               {CORNERS_PRESETS.map((c) => {
                 const isSelected = tokens.shape.radius === c.radius;
+                const isPulsing = cornersPulseId === c.id && !prefersReduced;
+                const morphAnimate =
+                  c.id === 'sharp'
+                    ? {
+                        borderRadius: [12, 0, 0, 12],
+                        scale: [1, 0.96, 1.03, 1],
+                        scaleX: [1, 1, 1, 1],
+                        scaleY: [1, 1, 1, 1],
+                      }
+                    : c.id === 'soft'
+                      ? {
+                          borderRadius: [12, 16, 14, 12],
+                          scale: [1, 1.03, 0.99, 1],
+                          scaleX: [1, 1.04, 0.99, 1],
+                          scaleY: [1, 0.95, 1.02, 1],
+                        }
+                      : c.id === 'round'
+                        ? {
+                            borderRadius: [12, 24, 22, 12],
+                            scale: [1, 1.04, 1.02, 1],
+                            scaleX: [1, 1, 1, 1],
+                            scaleY: [1, 1, 1, 1],
+                          }
+                        : {
+                            borderRadius: [12, 999, 999, 12],
+                            scale: [1, 1.02, 1, 1],
+                            scaleX: [1, 1.07, 1.04, 1],
+                            scaleY: [1, 0.9, 0.94, 1],
+                          };
                 return (
-                  <button
+                  <motion.button
                     key={c.id}
                     type="button"
                     aria-pressed={isSelected}
-                    onClick={() => applyCorners(c.id)}
-                    className={`min-h-11 rounded-xl border text-xs font-medium cursor-pointer ${
+                    whileTap={prefersReduced ? undefined : { scale: 0.96 }}
+                    animate={
+                      isPulsing
+                        ? morphAnimate
+                        : { borderRadius: 12, scale: 1, scaleX: 1, scaleY: 1 }
+                    }
+                    transition={{
+                      duration: prefersReduced ? 0 : isPulsing ? 0.95 : 0.25,
+                      times: isPulsing ? [0, 0.24, 0.72, 1] : undefined,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    onAnimationComplete={() => {
+                      if (cornersPulseId === c.id) {
+                        setCornersPulseId(null);
+                      }
+                    }}
+                    onClick={() => {
+                      applyCorners(c.id);
+                      setCornersPulseId(c.id);
+                    }}
+                    className={`min-h-11 border text-xs font-medium transition-colors duration-200 cursor-pointer will-change-transform ${
                       isSelected
                         ? 'border-forest bg-forest text-cream'
-                        : 'border-forest/20 bg-white text-forestDeep'
+                        : 'border-forest/20 bg-white text-forestDeep hover:border-forest/50'
                     }`}
                   >
                     {c.label}
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
           </div>
         </section>
 
-        {/* Quiet colour blend row */}
+        {/* Colour blend controls */}
         <section className="space-y-3 border-t border-forest/15 pt-4">
           <div className="flex min-h-11 items-center justify-between gap-3">
             <div>
-              <span className="block text-xs font-semibold text-forestDeep">
+              <span
+                className={`block text-xs font-semibold ${
+                  tokens.gradient.enabled
+                    ? 'animate-colour-blend bg-clip-text text-transparent'
+                    : 'text-forestDeep'
+                }`}
+                style={
+                  tokens.gradient.enabled
+                    ? {
+                        backgroundImage: flowingBlendGradient,
+                        backgroundClip: 'text',
+                        WebkitBackgroundClip: 'text',
+                        color: 'transparent',
+                        backgroundSize: '240% 240%',
+                      }
+                    : undefined
+                }
+              >
                 Add a colour blend
               </span>
               <span className="block text-[11px] text-forestDeep/70">
-                Applies across your opening area and main buttons
+                {tokens.gradient.enabled ? (
+                  <>
+                    Blending{' '}
+                    <span
+                      className="animate-colour-blend bg-clip-text font-semibold text-transparent"
+                      style={{
+                        backgroundImage: flowingBlendGradient,
+                        backgroundClip: 'text',
+                        WebkitBackgroundClip: 'text',
+                        color: 'transparent',
+                        backgroundSize: '240% 240%',
+                      }}
+                    >
+                      {tokens.gradient.stops.length} live colours
+                    </span>{' '}
+                    across your opening area and main buttons
+                  </>
+                ) : (
+                  'Applies across your opening area and main buttons'
+                )}
               </span>
             </div>
             <button
@@ -888,78 +1103,312 @@ export function StepLook({ device, answers }: StepLookProps) {
               role="switch"
               aria-checked={tokens.gradient.enabled}
               aria-label="Add a colour blend"
-              onClick={() =>
-                applyBlend(tokens.gradient.enabled ? null : GRADIENT_PRESETS[0].id)
+              onClick={() => {
+                const result = applyBlend(
+                  tokens.gradient.enabled ? null : GRADIENT_PRESETS[0].id,
+                );
+                setBlendError(result.ok ? null : result.reason);
+              }}
+              style={
+                tokens.gradient.enabled
+                  ? { backgroundImage: flowingBlendGradient }
+                  : undefined
               }
               className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
                 tokens.gradient.enabled
-                  ? 'border-forest bg-forest'
+                  ? 'animate-colour-blend border-transparent shadow-sm'
                   : 'border-forest/30 bg-white'
               }`}
             >
-              <span
-                className={`inline-block h-4 w-4 rounded-full transition-transform ${
-                  tokens.gradient.enabled
-                    ? 'translate-x-5.5 bg-cream'
-                    : 'translate-x-1 bg-forestDeep/45'
+              <motion.span
+                animate={{ x: tokens.gradient.enabled ? 20 : 0 }}
+                transition={{
+                  type: 'spring',
+                  stiffness: 500,
+                  damping: 32,
+                  duration: prefersReduced ? 0 : undefined,
+                }}
+                className={`ml-1 inline-block h-4 w-4 rounded-full shadow-sm ${
+                  tokens.gradient.enabled ? 'bg-white' : 'bg-forestDeep/45'
                 }`}
               />
             </button>
           </div>
 
-          {tokens.gradient.enabled ? (
-            <div className="flex flex-wrap gap-2">
-              {GRADIENT_PRESETS.map((g) => {
-                const isActive =
-                  tokens.gradient.stops.length === g.stops.length &&
-                  tokens.gradient.stops[0]?.color === g.stops[0]?.color;
-                return (
-                  <button
-                    key={g.id}
-                    type="button"
-                    aria-label={`Apply ${g.name} colour blend`}
-                    aria-pressed={isActive}
-                    onClick={() => applyBlend(g.id)}
-                    className={`h-9 w-14 rounded-xl border-2 cursor-pointer transition-transform ${
-                      isActive
-                        ? 'border-forestDeep scale-105 ring-2 ring-forest/30'
-                        : 'border-white shadow-sm hover:scale-105'
-                    }`}
-                    style={{
-                      backgroundImage: `linear-gradient(135deg, ${g.stops
-                        .map((s) => `${s.color} ${s.pos}%`)
-                        .join(', ')})`,
-                    }}
-                  />
-                );
-              })}
-            </div>
-          ) : null}
+          <AnimatePresence initial={false}>
+            {tokens.gradient.enabled && (
+              <motion.div
+                key="colour-blend-tray"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{
+                  duration: prefersReduced ? 0 : 0.28,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="overflow-hidden"
+              >
+                <div className="mt-4 border-t border-forest/15 pt-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center">
+                      <div
+                        className="flex items-center -space-x-2"
+                        role="group"
+                        aria-label={`${tokens.gradient.stops.length} colours in blend`}
+                      >
+                        {tokens.gradient.stops.map((stop, index) => (
+                          <motion.span
+                            key={`${stop.color}-${index}`}
+                            initial={
+                              prefersReduced
+                                ? false
+                                : { scale: 0, x: -10, opacity: 0 }
+                            }
+                            animate={{ scale: 1, x: 0, opacity: 1 }}
+                            transition={{
+                              delay: prefersReduced ? 0 : index * 0.06,
+                              type: 'spring',
+                              stiffness: 420,
+                              damping: 22,
+                            }}
+                            style={{ backgroundColor: stop.color }}
+                            className="h-6 w-6 rounded-full border-2 border-cream shadow-sm"
+                            aria-hidden="true"
+                          />
+                        ))}
+                      </div>
+                      {canAddBlendColour ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!nextBlendColour) return;
+                            const colours = [
+                              ...tokens.gradient.stops.map((stop) => stop.color),
+                              nextBlendColour,
+                            ];
+                            const stops = colours.map((color, index) => ({
+                              color,
+                              pos: Math.round(
+                                (index * 100) / (colours.length - 1),
+                              ),
+                            }));
+                            const result = applyCustomBlend(stops);
+                            setBlendError(result.ok ? null : result.reason);
+                          }}
+                          className="ml-2.5 inline-flex min-h-8 items-center gap-1 rounded-full border border-forest/20 bg-white px-2.5 py-1 text-[11px] font-semibold text-forestDeep transition-colors hover:border-forest hover:bg-cream cursor-pointer"
+                        >
+                          <Plus className="h-3 w-3" aria-hidden="true" />
+                          Add colour
+                        </button>
+                      ) : (
+                        <span className="ml-2.5 text-[11px] text-forestDeep/65">
+                          Maximum 3 colours
+                        </span>
+                      )}
+                    </div>
 
-          <button
+                    <label className="inline-flex items-center gap-2 text-[11px] font-medium text-forestDeep">
+                      Palette
+                      <select
+                        aria-label="Colour blend palette"
+                        value={activeBlendPreset?.id ?? 'custom'}
+                        onChange={(event) => {
+                          const preset = GRADIENT_PRESETS.find(
+                            (option) => option.id === event.currentTarget.value,
+                          );
+                          if (preset) {
+                            const result = applyBlend(preset.id);
+                            setBlendError(result.ok ? null : result.reason);
+                          }
+                        }}
+                        className="min-h-8 rounded-lg border border-forest/20 bg-white px-2 text-xs text-forestDeep focus-visible:outline-2 focus-visible:outline-forest"
+                      >
+                        {!activeBlendPreset && (
+                          <option value="custom">Custom blend</option>
+                        )}
+                        {GRADIENT_PRESETS.map((preset) => (
+                          <option key={preset.id} value={preset.id}>
+                            {preset.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  <motion.div
+                    layout
+                    aria-label="Live colour blend preview"
+                    role="img"
+                    style={{ backgroundImage: blendGradient }}
+                    className="animate-colour-blend mt-3 h-2.5 w-full rounded-full"
+                  />
+                  {blendError && (
+                    <p role="alert" className="mt-2 text-xs text-coralInk">
+                      {blendError}
+                    </p>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <motion.button
             type="button"
             data-tour="advanced"
-            onClick={() => setAdvancedOpen(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 text-xs font-medium text-forest underline underline-offset-4 hover:text-forestDeep cursor-pointer"
+            aria-expanded={advancedOpen}
+            onClick={() => setAdvancedOpen(!advancedOpen)}
+            onMouseEnter={() => setAdvancedHovered(true)}
+            onMouseLeave={() => setAdvancedHovered(false)}
+            onFocus={() => setAdvancedFocused(true)}
+            onBlur={() => setAdvancedFocused(false)}
+            className="group relative inline-flex min-h-10 cursor-pointer items-center gap-1.5 py-1 text-xs font-medium text-[#0B3B2E] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0B3B2E]"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            More options
-          </button>
+            <svg
+              viewBox="0 0 20 22"
+              className="h-4 w-4 overflow-visible"
+              fill="none"
+              aria-hidden="true"
+            >
+              <motion.line
+                y1="4.5"
+                y2="4.5"
+                animate={{ x1: advancedActive ? 1 : 2, x2: advancedActive ? 19 : 18 }}
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              <motion.circle
+                cy="4.5"
+                r="1.7"
+                fill="#F6F3EA"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                animate={{ cx: advancedActive ? 13 : 7 }}
+                transition={{
+                  type: prefersReduced ? 'tween' : 'spring',
+                  stiffness: 380,
+                  damping: 22,
+                  duration: prefersReduced ? 0 : undefined,
+                }}
+              />
+              <motion.line
+                y1="9.5"
+                y2="9.5"
+                animate={{ x1: advancedActive ? 1 : 2, x2: advancedActive ? 19 : 18 }}
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              <motion.circle
+                cy="9.5"
+                r="1.7"
+                fill="#F6F3EA"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                animate={{ cx: advancedActive ? 6 : 12.5 }}
+                transition={{
+                  type: prefersReduced ? 'tween' : 'spring',
+                  stiffness: 380,
+                  damping: 22,
+                  delay: prefersReduced ? 0 : 0.03,
+                }}
+              />
+              <motion.line
+                y1="14.5"
+                y2="14.5"
+                animate={{ x1: advancedActive ? 1 : 2, x2: advancedActive ? 19 : 18 }}
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+              <motion.circle
+                cy="14.5"
+                r="1.7"
+                fill="#F6F3EA"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                animate={{ cx: advancedActive ? 14 : 9 }}
+                transition={{
+                  type: prefersReduced ? 'tween' : 'spring',
+                  stiffness: 380,
+                  damping: 22,
+                  delay: prefersReduced ? 0 : 0.06,
+                }}
+              />
+              <motion.line
+                x1="4"
+                y1="18.5"
+                x2="16"
+                y2="18.5"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                initial={false}
+                animate={{
+                  opacity: advancedActive ? 0.65 : 0,
+                  scaleX: advancedActive ? 1 : 0.3,
+                }}
+                transition={{ duration: prefersReduced ? 0 : 0.2 }}
+                style={{ transformOrigin: 'center' }}
+              />
+              <motion.path
+                d="M10 17.4v2.2m-1.1-1.1h2.2"
+                stroke="currentColor"
+                strokeWidth="1"
+                strokeLinecap="round"
+                initial={false}
+                animate={{
+                  opacity: advancedActive ? 0.8 : 0,
+                  scale: advancedActive ? 1 : 0.5,
+                }}
+                transition={{ duration: prefersReduced ? 0 : 0.18, delay: prefersReduced ? 0 : 0.06 }}
+                style={{ transformOrigin: 'center' }}
+              />
+            </svg>
+            <span className="relative inline-flex items-center gap-1">
+              <span>
+                More options
+              </span>
+              <motion.span
+                aria-hidden="true"
+                initial={false}
+                animate={{
+                  opacity: advancedActive ? 1 : 0,
+                  x: advancedActive ? 0 : -4,
+                  width: advancedActive ? 'auto' : 0,
+                }}
+                transition={{ duration: prefersReduced ? 0 : 0.18 }}
+                className="overflow-hidden font-bold text-[#1A4733]"
+              >
+                {advancedOpen ? '−' : '+'}
+              </motion.span>
+              <motion.span
+                aria-hidden="true"
+                initial={false}
+                animate={{ scaleX: advancedActive ? 1.06 : 1 }}
+                transition={{
+                  duration: prefersReduced ? 0 : 0.22,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                className="absolute -bottom-0.5 left-0 right-0 h-[1.5px] origin-center bg-[#0B3B2E]"
+              />
+            </span>
+          </motion.button>
         </section>
 
         <div className="flex justify-end pt-2">
-          <Button
-            variant="primary"
-            className="min-h-11! px-4! py-2! text-xs!"
+          <NextStepMorphButton
             onClick={() => setStep(2)}
-          >
-            {STEP_PRIMARY_LABELS[1]}
-          </Button>
+            secondaryLabel={STEP_PRIMARY_LABELS[1].slice('Next'.length)}
+          />
         </div>
       </div>
 
       {/* Right 60%: Read-only first page preview */}
-      <div data-tour="preview" className="min-h-0 overflow-y-auto bg-creamSoft/30 p-4">
+      <div
+        data-tour="preview"
+        className="stable-scroll-canvas min-h-0 overflow-y-auto bg-creamSoft/30 p-4"
+      >
         <DeviceFrame device={device}>
           <div className="transition-colors duration-200">
             <CanvasRoot pageName={firstPage.name} editMode={false}>

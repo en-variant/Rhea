@@ -4,11 +4,11 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence as MotionAnimatePresence } from 'motion/react';
 import {
   AlertCircle,
   CheckCircle2,
   Maximize2,
-  Minimize2,
   Redo2,
   Save,
   Undo2,
@@ -32,7 +32,12 @@ import {
 } from '@/lib/studio/level';
 import type { LayoutPlan } from '@/lib/studio/plan';
 import { useDesignStore } from '@/lib/studio/store';
-import { readTourMemory } from '@/lib/studio/tourSteps';
+import {
+  readTourDismissed,
+  readTourMemory,
+  writeTourDismissed,
+  writeTourMemory,
+} from '@/lib/studio/tourSteps';
 import { CoachLine } from './CoachLine';
 import type { DeviceMode } from './DeviceFrame';
 import { autoFillPhotos, PhotoPickerModal } from './PhotoPickerModal';
@@ -40,6 +45,7 @@ import { StepCheckSave } from './StepCheckSave';
 import { StepLook } from './StepLook';
 import { StepPages } from './StepPages';
 import { StepPlan, type StepPlanAiState } from './StepPlan';
+import { KineticActionButton } from './KineticAction';
 import { TopBar } from './TopBar';
 
 const LazyAdvancedDrawer = dynamic(
@@ -129,6 +135,9 @@ export default function StudioClient() {
   const [tourLevelOverride, setTourLevelOverride] =
     useState<StudioKnowledgeLevel | null>(null);
   const [tourJumpStepId, setTourJumpStepId] = useState<string | null>(null);
+  const [tourDismissed, setTourDismissed] = useState(() =>
+    readTourDismissed(),
+  );
   const [aiPlanStatus, setAiPlanStatus] =
     useState<StepPlanAiState['status']>('idle');
   const [aiPlanNote, setAiPlanNote] = useState<string | undefined>(undefined);
@@ -136,6 +145,24 @@ export default function StudioClient() {
   const [aiRegenCount, setAiRegenCount] = useState(0);
   const [pendingAiPlan, setPendingAiPlan] = useState<LayoutPlan | null>(null);
   const lastPhotoCatRef = useRef<string | null>(null);
+
+  const openTourManually = (
+    levelOverride: StudioKnowledgeLevel | null,
+    jumpStepId: string | null = null,
+  ) => {
+    writeTourDismissed(false);
+    setTourDismissed(false);
+    setTourLevelOverride(levelOverride);
+    setTourJumpStepId(jumpStepId);
+    if (!jumpStepId) {
+      writeTourMemory({
+        level: levelOverride ?? getStudioLevel(),
+        lastStep: 0,
+        done: false,
+      });
+    }
+    setTourOpen(true);
+  };
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'test') return;
@@ -345,12 +372,17 @@ export default function StudioClient() {
 
   useEffect(() => {
     if (process.env.NODE_ENV === 'test') return;
+    if (!rheaHydrated || !doc) return;
+    if (tourDismissed) return;
     const level = getStudioLevel();
     if (level === 'expert') return;
     const mem = readTourMemory();
-    if (mem?.done) return;
+    if (mem?.done) {
+      writeTourDismissed(true);
+      return;
+    }
     setTourOpen(true);
-  }, [setTourOpen]);
+  }, [rheaHydrated, doc, setTourOpen, tourDismissed]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -479,18 +511,26 @@ export default function StudioClient() {
   }
 
   return (
-    <div
+    <motion.div
+      layout
+      transition={{
+        duration: prefersReduced ? 0 : 0.32,
+        ease: [0.16, 1, 0.3, 1],
+      }}
       data-tour="studio-overview"
       data-fullscreen={fullscreen ? 'true' : 'false'}
-      className={`${STUDIO_FONT_VARIABLES_CLASS} flex flex-col overflow-hidden bg-cream text-forestDeep font-sans ${
-        fullscreen ? 'fixed inset-0 z-40 h-dvh' : 'h-dvh'
+      className={`${STUDIO_FONT_VARIABLES_CLASS} flex h-dvh flex-col overflow-hidden bg-cream text-forestDeep font-sans lg:h-screen lg:overflow-hidden ${
+        fullscreen ? 'fixed inset-0 z-40' : ''
       }`}
     >
       {fullscreen ? (
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-forest/15 bg-cream px-4 py-2 text-xs">
           <div className="flex items-center gap-3">
-            <Button
+            <KineticActionButton
+              kind="exit"
+              label="Exit full screen"
               variant="secondary"
+              actionDelayMs={180}
               className="min-h-9! px-3! py-1! text-xs!"
               onClick={() => {
                 setFullscreen(false);
@@ -500,10 +540,7 @@ export default function StudioClient() {
                     ?.focus();
                 });
               }}
-            >
-              <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Exit full screen</span>
-            </Button>
+            />
             <span className="font-semibold text-forestDeep">
               {activePageName}
             </span>
@@ -585,24 +622,16 @@ export default function StudioClient() {
               setCoachMessage(COACH_MESSAGES.redid);
             }}
             onOpenTour={() => {
-              setTourLevelOverride(null);
-              setTourJumpStepId(null);
-              setTourOpen(true);
+              openTourManually(null);
             }}
             onOpenFullTour={() => {
-              setTourLevelOverride('new');
-              setTourJumpStepId(null);
-              setTourOpen(true);
+              openTourManually('new');
             }}
             onOpenQuickTour={() => {
-              setTourLevelOverride('basic');
-              setTourJumpStepId(null);
-              setTourOpen(true);
+              openTourManually('basic');
             }}
             onJumpToTourStep={(id) => {
-              setTourLevelOverride('new');
-              setTourJumpStepId(id);
-              setTourOpen(true);
+              openTourManually('new', id);
             }}
             onRequestReset={() => setConfirmResetOpen(true)}
             onOpenAdvanced={() => setAdvancedOpen(true)}
@@ -682,12 +711,14 @@ export default function StudioClient() {
         ) : null}
       </main>
 
-      {advancedOpen ? (
-        <LazyAdvancedDrawer
-          open={advancedOpen}
-          onClose={() => setAdvancedOpen(false)}
-        />
-      ) : null}
+      <MotionAnimatePresence initial={false}>
+        {advancedOpen ? (
+          <LazyAdvancedDrawer
+            open={advancedOpen}
+            onClose={() => setAdvancedOpen(false)}
+          />
+        ) : null}
+      </MotionAnimatePresence>
 
       {tourOpen ? (
         <LazySpotlightTour
@@ -696,10 +727,17 @@ export default function StudioClient() {
           level={tourLevelOverride ?? getStudioLevel()}
           jumpToStepId={tourJumpStepId}
           photosEnabled={photosEnabled}
-          onSelectStudioStep={setStep}
+          device={device}
+          onChangeDevice={setDevice}
+          onSelectStudioStep={(studioStep, advancedSettingsOpen) => {
+            setStep(studioStep);
+            setAdvancedOpen(advancedSettingsOpen);
+          }}
           onClose={(skipped) => {
             setTourOpen(false);
             setTourJumpStepId(null);
+            writeTourDismissed(true);
+            setTourDismissed(true);
             if (skipped) {
               setToastPaused(false);
               setActiveToast({
@@ -874,6 +912,6 @@ export default function StudioClient() {
           </motion.div>
         ) : null}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 }

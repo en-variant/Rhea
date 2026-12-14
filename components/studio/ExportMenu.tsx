@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Copy, Download, Image as ImageIcon } from 'lucide-react';
+import { Download, Image as ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/AuthPrimitives';
 import type { Answer } from '@/lib/schemas';
 import {
@@ -11,6 +11,7 @@ import {
 } from '@/lib/studio/export';
 import type { DesignDoc } from '@/lib/studio/schema';
 import { useDismissOnOutside } from './useDismissOnOutside';
+import { KineticActionButton } from './KineticAction';
 
 interface ExportMenuProps {
   doc: DesignDoc;
@@ -166,10 +167,15 @@ export function ExportMenu({ doc, answers, onAnnounce }: ExportMenuProps) {
             Download design-summary.md
           </button>
 
-          <button
+          <KineticActionButton
+            kind="copy"
+            label="Copy CSS variables"
+            feedbackLabel="Copied!"
+            variant="ghost"
             type="button"
             role="menuitem"
             className="flex w-full min-h-10 items-center gap-2 rounded-lg px-3 text-left text-xs font-medium hover:bg-creamSoft cursor-pointer"
+            actionDelayMs={450}
             onClick={async () => {
               const css = generateTokensCss(doc.tokens);
               if (navigator.clipboard?.writeText) {
@@ -178,10 +184,7 @@ export function ExportMenu({ doc, answers, onAnnounce }: ExportMenuProps) {
               onAnnounce('Copied CSS variables.');
               setOpen(false);
             }}
-          >
-            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-            Copy CSS variables
-          </button>
+          />
 
           <button
             type="button"

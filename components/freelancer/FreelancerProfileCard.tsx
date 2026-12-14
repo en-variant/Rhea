@@ -82,7 +82,7 @@ export function FreelancerProfileCard({ user, onSave, completed = 0 }: { user: A
     <UserRound size={42} className="mx-auto text-forest/70"/>
     <h2 className="mt-4 font-display text-2xl font-semibold">Create your professional profile</h2>
     <p className="mx-auto mt-2 max-w-md text-sm text-forestDeep/75">Sign in with a freelancer account to save your profile, showcase your work and make it visible to clients.</p>
-    <div className="mt-5 flex flex-wrap justify-center gap-3"><Link className={primary} href="/login?next=/workspace">Sign in</Link><Link className={button} href="/register?next=/workspace">Create account</Link></div>
+    <div className="mt-5 flex flex-wrap justify-center gap-3"><Link className={primary} href="/login?next=/workspace">Sign in</Link><Link className={button} href="/register?role=freelancer&next=/workspace">Create account</Link></div>
   </section>;
 
   return <section aria-label="Professional profile" className="space-y-4">
